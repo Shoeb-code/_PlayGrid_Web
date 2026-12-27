@@ -167,4 +167,23 @@ describe('Tower Master 3D Simulation', () => {
     // Safe stats loader when window/localStorage unavailable
     expect(loadPersistedStats().bestScore).toBe(0);
   });
+
+  it('starts directly on unlocked custom levels and scales level progression from startLevel', () => {
+    const sim = new TowerSimulation({ bestScore: 0 });
+    sim.startNewGame(3);
+    expect(sim.status).toBe('playing');
+    expect(sim.level).toBe(3);
+    expect(sim.startLevel).toBe(3);
+    expect(sim.blocks[0].w).toBeLessThan(INITIAL_BLOCK_SIZE);
+
+    for (let i = 0; i < BLOCKS_PER_LEVEL; i++) {
+      stepMs(sim, 120);
+      const top = sim.blocks[sim.blocks.length - 1];
+      const ab = sim.activeBlock!;
+      if (ab.axis === 'x') ab.x = top.x;
+      else ab.z = top.z;
+      sim.dropActiveBlock();
+    }
+    expect(sim.level).toBe(4);
+  });
 });

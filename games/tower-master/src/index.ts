@@ -14,6 +14,8 @@ export * from './types.js';
 export * from './engine/TowerSimulation.js';
 export * from './audio/TowerAudio.js';
 export * from './scene/TowerScene.js';
+export * from './scene/TowerShowcase.js';
+export * from './scene/BlockMaterials.js';
 
 export interface TowerMasterHostBridge {
   onSnapshot?: (snapshot: TowerSnapshot) => void;
@@ -188,13 +190,19 @@ export class TowerMaster3DGame implements GameInstance {
     this.emitSnapshot(true);
   }
 
-  public startPlay(): void {
+  public startPlay(startLevel = 1): void {
     if (this.disposed) return;
     this.audio.unlock();
     this.audio.playClick();
     this.scene3d?.clearRunVisuals();
     this.accumulator = 0;
-    this.sim.startNewGame();
+    this.sim.startNewGame(startLevel);
+    this.emitSnapshot(true);
+  }
+
+  public setPreviewLevel(level: number): void {
+    if (this.disposed || this.sim.status !== 'start') return;
+    this.sim.resetToPreview(level);
     this.emitSnapshot(true);
   }
 
@@ -248,11 +256,12 @@ export class TowerMaster3DGame implements GameInstance {
 
   public restart(): void {
     this.pausedByVisibility = false;
+    const activeStart = this.sim.startLevel;
     this.audio.unlock();
     this.audio.playClick();
     this.scene3d?.clearRunVisuals();
     this.accumulator = 0;
-    this.sim.startNewGame();
+    this.sim.startNewGame(activeStart);
     this.emitSnapshot(true);
   }
 

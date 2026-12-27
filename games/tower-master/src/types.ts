@@ -90,6 +90,7 @@ export interface TowerSnapshot {
   score: number;
   bestScore: number;
   level: number;
+  startLevel: number;
   levelName: string;
   floor: number;
   highestLevel: number;

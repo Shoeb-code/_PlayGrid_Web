@@ -89,10 +89,14 @@ export function GamePlayerClient({
   game,
   theme = 'default',
   onExit,
+  initialTowerLevel = 1,
+  autoStartTower = false,
 }: {
   game: GameRegistryEntry;
   theme?: 'default' | 'dark-racing';
   onExit?: () => void;
+  initialTowerLevel?: number;
+  autoStartTower?: boolean;
 }) {
   const isDarkRacing = theme === 'dark-racing';
   const isCustomUiGame = CUSTOM_UI_SLUGS.has(game.slug);
@@ -277,6 +281,11 @@ export function GamePlayerClient({
           onSnapshot: (snap) => setTowerSnapshot(snap),
           onPlacement: (res) => setTowerLastPlacement(res),
         });
+        if (autoStartTower) {
+          tm.startPlay(initialTowerLevel);
+        } else if (initialTowerLevel > 1) {
+          tm.setPreviewLevel(initialTowerLevel);
+        }
       }
       instance.start();
       setLoading(false);
@@ -459,7 +468,8 @@ export function GamePlayerClient({
             muted={prefs.muted}
             volume={prefs.volume}
             quality={prefs.quality}
-            onStartPlay={() => (instanceRef.current as TowerMaster3DGame | null)?.startPlay()}
+            onStartPlay={(lvl) => (instanceRef.current as TowerMaster3DGame | null)?.startPlay(lvl)}
+            onSelectPreviewLevel={(lvl) => (instanceRef.current as TowerMaster3DGame | null)?.setPreviewLevel(lvl)}
             onDrop={() => (instanceRef.current as TowerMaster3DGame | null)?.dropBlock()}
             onPause={handleTogglePause}
             onResume={handleTogglePause}

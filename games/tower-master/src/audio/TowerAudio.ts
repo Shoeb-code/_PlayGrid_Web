@@ -79,6 +79,8 @@ export class TowerAudio {
   }
 
   public playPlacement(grade: PlacementGrade, combo: number): void {
+    // Low tactile impact thud on every solid stack contact
+    this.playTone(108, 0.08, 'sine', 0.16, 0, 62);
     if (grade === 'perfect') {
       const idx = Math.min(COMBO_FREQS.length - 1, Math.max(0, combo - 1));
       const root = COMBO_FREQS[idx];

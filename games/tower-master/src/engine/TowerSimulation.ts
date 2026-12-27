@@ -21,16 +21,24 @@ export const DROP_COOLDOWN_SEC = 0.09;
 const STORAGE_KEY = 'playgrid-tower-master-stats-v1';
 
 const LEVEL_NAMES = [
-  'Courtyard Dawn',
-  'Limestone Rise',
-  'Terracotta Drift',
-  'Copper Horizon',
+  'Foundation',
+  'Balance',
+  'Precision',
+  'Heights',
+  'Extreme',
   'Cloud Canopy',
   'Indigo Spire',
   'Stratosphere Edge',
-  'Twilight Crown',
   'Aurora Zenith',
   'Apex Citadel',
+];
+
+export const TOWER_LEVEL_METADATA = [
+  { level: 1, code: 'LEVEL 01', name: 'Foundation', difficulty: 'Beginner', floors: 6 },
+  { level: 2, code: 'LEVEL 02', name: 'Balance', difficulty: 'Moderate', floors: 8 },
+  { level: 3, code: 'LEVEL 03', name: 'Precision', difficulty: 'Advanced', floors: 10 },
+  { level: 4, code: 'LEVEL 04', name: 'Heights', difficulty: 'Hard', floors: 12 },
+  { level: 5, code: 'LEVEL 05', name: 'Extreme', difficulty: 'Expert', floors: 14 },
 ];
 
 export function getLevelConfig(level: number): TowerLevelTheme {
@@ -95,6 +103,7 @@ export class TowerSimulation {
   public highestFloorLifetime = 0;
 
   public level = 1;
+  public startLevel = 1;
   public floor = 0;
   public combo = 0;
   public bestCombo = 0;
@@ -121,13 +130,15 @@ export class TowerSimulation {
     this.resetToPreview();
   }
 
-  public resetToPreview(): void {
+  public resetToPreview(previewLevel = 1): void {
+    const safeLevel = Math.max(1, Math.min(10, Math.floor(previewLevel)));
     this.status = 'start';
     this.blocks = [];
     this.debris = [];
     this.activeBlock = null;
     this.score = 0;
-    this.level = 1;
+    this.level = safeLevel;
+    this.startLevel = safeLevel;
     this.floor = 0;
     this.combo = 0;
     this.bestCombo = 0;
@@ -142,13 +153,14 @@ export class TowerSimulation {
     this.dropCooldown = 0;
     this.nextId = 1;
 
-    // Build attractive showcase foundation + starter floors for start screen preview
-    const base = this.makePlacedBlock(0, 0, 0, INITIAL_BLOCK_SIZE, INITIAL_BLOCK_SIZE, 'perfect', false);
+    // Slight precision footprint scaling only when starting at advanced levels (Level 1 remains exact 3.2)
+    const startSize = safeLevel === 1 ? INITIAL_BLOCK_SIZE : Math.max(2.35, INITIAL_BLOCK_SIZE - (safeLevel - 1) * 0.16);
+    const base = this.makePlacedBlock(0, 0, 0, startSize, startSize, 'perfect', false);
     this.blocks.push(base);
   }
 
-  public startNewGame(): void {
-    this.resetToPreview();
+  public startNewGame(startLevel = 1): void {
+    this.resetToPreview(startLevel);
     this.status = 'playing';
     this.gamesPlayed += 1;
     this.persist();
@@ -339,6 +351,32 @@ export class TowerSimulation {
         maxAge: 3.0,
       };
       this.debris.push(fallen);
+
+      // Subtle instability topple on the precarious upper cap if narrow on collapse
+      if (this.blocks.length >= 4 && Math.min(prev.w, prev.d) < 1.35) {
+        const cap = this.blocks.pop()!;
+        this.debris.push({
+          id: this.nextId++,
+          x: cap.x,
+          y: cap.y,
+          z: cap.z,
+          w: cap.w,
+          h: cap.h,
+          d: cap.d,
+          vx: isX ? -sign * 0.95 : 0.45,
+          vy: 0.35,
+          vz: !isX ? -sign * 0.95 : 0.45,
+          rx: 0,
+          ry: 0,
+          rz: 0,
+          vrx: !isX ? -sign * 1.9 : 0.9,
+          vrz: isX ? sign * 1.9 : -0.9,
+          colorIndex: cap.colorIndex,
+          age: 0,
+          maxAge: 2.8,
+        });
+      }
+
       this.activeBlock = null;
       this.status = 'gameover';
       this.combo = 0;
@@ -472,7 +510,7 @@ export class TowerSimulation {
       this.isNewBestScore = true;
     }
 
-    const nextLevel = Math.floor(this.floor / BLOCKS_PER_LEVEL) + 1;
+    const nextLevel = this.startLevel + Math.floor(this.floor / BLOCKS_PER_LEVEL);
     let levelUpTo: number | null = null;
     if (nextLevel > this.level) {
       this.level = nextLevel;
@@ -512,8 +550,9 @@ export class TowerSimulation {
 
   public getSnapshot(): TowerSnapshot {
     const top = this.blocks[this.blocks.length - 1];
+    const base = this.blocks[0];
     const cfg = getLevelConfig(this.level);
-    const areaPct = Math.round(((top.w * top.d) / (INITIAL_BLOCK_SIZE * INITIAL_BLOCK_SIZE)) * 100);
+    const areaPct = Math.round(((top.w * top.d) / Math.max(0.2, base.w * base.d)) * 100);
     const accuracyPct =
       this.totalPlacements > 0 ? Math.round((this.perfectCount / this.totalPlacements) * 100) : 100;
 
@@ -522,6 +561,7 @@ export class TowerSimulation {
       score: this.score,
       bestScore: this.bestScore,
       level: this.level,
+      startLevel: this.startLevel,
       levelName: cfg.name,
       floor: this.floor,
       highestLevel: this.highestLevel,

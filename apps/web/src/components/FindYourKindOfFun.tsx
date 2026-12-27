@@ -463,27 +463,27 @@ export function FindYourKindOfFun({
       ref={sectionRef}
       id="categories"
       aria-labelledby="find-your-kind-of-fun-heading"
-      className="py-16 lg:py-22 bg-[#F8FAFC] overflow-x-clip"
+      className="py-16 lg:py-22 bg-[#100F0D] border-b border-[#29221D] overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2.5 max-w-2xl">
-            <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] text-[11px] font-extrabold uppercase tracking-widest text-[#0284C7]">
+            <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#141210] border border-[#6E3218] text-[11px] font-extrabold uppercase tracking-widest text-[#A75A32]">
               EXPLORE YOUR PLAY STYLE
             </div>
 
             <div className="flex items-center gap-3">
               <h2
                 id="find-your-kind-of-fun-heading"
-                className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight"
+                className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#F5F2EF] tracking-tight"
               >
                 Find Your Kind of Fun
               </h2>
               <CategoryController3D />
             </div>
 
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#A49B93] leading-relaxed">
               From thrilling adventures to relaxing puzzles, discover the games that match your mood.
             </p>
           </div>
@@ -494,7 +494,7 @@ export function FindYourKindOfFun({
                 type="button"
                 onClick={() => rotateBy(-1)}
                 aria-label="Previous category"
-                className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:border-[#7DD3FC] hover:bg-[#F0F9FF] text-slate-700 hover:text-[#0284C7] shadow-sm flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] cursor-pointer"
+                className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] hover:bg-[#1D1814] text-[#F5F2EF] hover:text-[#A75A32] shadow-sm flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -502,7 +502,7 @@ export function FindYourKindOfFun({
                 type="button"
                 onClick={() => rotateBy(1)}
                 aria-label="Next category"
-                className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:border-[#7DD3FC] hover:bg-[#F0F9FF] text-slate-700 hover:text-[#0284C7] shadow-sm flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] cursor-pointer"
+                className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] hover:bg-[#1D1814] text-[#F5F2EF] hover:text-[#A75A32] shadow-sm flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -516,12 +516,12 @@ export function FindYourKindOfFun({
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
-                className="rounded-[1.75rem] bg-white border border-slate-200 overflow-hidden animate-pulse"
+                className="rounded-[1.75rem] bg-[#141210] border border-[#29221D] overflow-hidden animate-pulse"
               >
-                <div className="aspect-[16/10] bg-[#F0F9FF]" />
+                <div className="aspect-[16/10] bg-[#08090B]" />
                 <div className="p-5 space-y-2.5">
-                  <div className="h-5 w-1/2 rounded-lg bg-slate-200" />
-                  <div className="h-4 w-5/6 rounded-lg bg-slate-100" />
+                  <div className="h-5 w-1/2 rounded-lg bg-[#29221D]" />
+                  <div className="h-4 w-5/6 rounded-lg bg-[#29221D]/70" />
                 </div>
               </div>
             ))}
@@ -544,16 +544,16 @@ export function FindYourKindOfFun({
                 height: geometry.stageHeight,
                 perspective: tier === 'mobile' ? 1050 : 1450,
               }}
-              className="relative w-full overflow-visible touch-pan-y select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] rounded-3xl"
+              className="relative w-full overflow-visible touch-pan-y select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] rounded-3xl"
             >
-              {/* Subtle Monochromatic 3D Turntable Pedestal Arc */}
+              {/* Subtle Copper 3D Turntable Pedestal Arc */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-6 sm:inset-x-16 bottom-3 h-24 rounded-[100%] bg-[#E0F2FE]/55 blur-2xl"
+                className="pointer-events-none absolute inset-x-6 sm:inset-x-16 bottom-3 h-24 rounded-[100%] bg-[#6E3218]/20 blur-2xl"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-4 w-[min(86%,780px)] h-10 rounded-[100%] border border-[#BAE6FD]/80 bg-gradient-to-b from-white/75 to-[#F0F9FF]/60 shadow-[inset_0_2px_8px_rgba(2,132,199,0.08)]"
+                className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-4 w-[min(86%,780px)] h-10 rounded-[100%] border border-[#6E3218]/50 bg-gradient-to-b from-[#141210]/85 to-[#08090B]/70 shadow-[inset_0_2px_8px_rgba(110,50,24,0.2)]"
               />
 
               {/* Curved 3D Stage */}
@@ -593,7 +593,7 @@ export function FindYourKindOfFun({
                     type="button"
                     onClick={() => rotateBy(-1)}
                     aria-label="Rotate to previous category"
-                    className="hidden md:flex items-center justify-center w-11 h-11 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#BAE6FD] hover:border-[#0284C7] text-[#0369A1] hover:bg-[#0284C7] hover:text-white shadow-[0_10px_24px_-6px_rgba(2,132,199,0.22)] absolute left-2 lg:left-4 top-1/2 -translate-y-1/2 z-50 transition-all cursor-pointer"
+                    className="hidden md:flex items-center justify-center w-11 h-11 rounded-2xl bg-[#141210]/95 backdrop-blur-sm border border-[#6E3218] hover:border-[#A75A32] text-[#F5F2EF] hover:bg-[#6E3218] shadow-[0_10px_24px_-6px_rgba(0,0,0,0.75)] absolute left-2 lg:left-4 top-1/2 -translate-y-1/2 z-50 transition-all cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -601,7 +601,7 @@ export function FindYourKindOfFun({
                     type="button"
                     onClick={() => rotateBy(1)}
                     aria-label="Rotate to next category"
-                    className="hidden md:flex items-center justify-center w-11 h-11 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#BAE6FD] hover:border-[#0284C7] text-[#0369A1] hover:bg-[#0284C7] hover:text-white shadow-[0_10px_24px_-6px_rgba(2,132,199,0.22)] absolute right-2 lg:right-4 top-1/2 -translate-y-1/2 z-50 transition-all cursor-pointer"
+                    className="hidden md:flex items-center justify-center w-11 h-11 rounded-2xl bg-[#141210]/95 backdrop-blur-sm border border-[#6E3218] hover:border-[#A75A32] text-[#F5F2EF] hover:bg-[#6E3218] shadow-[0_10px_24px_-6px_rgba(0,0,0,0.75)] absolute right-2 lg:right-4 top-1/2 -translate-y-1/2 z-50 transition-all cursor-pointer"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -625,10 +625,10 @@ export function FindYourKindOfFun({
                       role="tab"
                       aria-selected={selected}
                       onClick={() => rotateToIndex(idx)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] ${
                         selected
-                          ? 'bg-[#0284C7] text-white shadow-[0_6px_14px_-4px_rgba(2,132,199,0.45)]'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:border-[#7DD3FC] hover:text-[#0284C7]'
+                          ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/60 shadow-[0_3px_0_#321509]'
+                          : 'bg-[#141210] text-[#A49B93] border border-[#29221D] hover:border-[#6E3218] hover:text-[#F5F2EF]'
                       }`}
                     >
                       {cat.name}
@@ -640,10 +640,10 @@ export function FindYourKindOfFun({
               {activeCategory && (
                 <p
                   aria-live="polite"
-                  className="text-xs text-slate-500 font-medium text-center"
+                  className="text-xs text-[#A49B93] font-medium text-center"
                 >
                   Focused:{' '}
-                  <span className="font-bold text-[#0369A1]">{activeCategory.name}</span>
+                  <span className="font-bold text-[#A75A32]">{activeCategory.name}</span>
                   {' · '}
                   <span className="hidden sm:inline">Drag, scroll sideways, or use arrow keys to rotate</span>
                   <span className="sm:hidden">Swipe or tap a category to rotate</span>
@@ -652,10 +652,10 @@ export function FindYourKindOfFun({
             </div>
           </div>
         ) : (
-          <div className="rounded-[1.75rem] bg-white border border-slate-200 p-10 text-center space-y-2">
-            <Compass className="w-8 h-8 text-[#0284C7] mx-auto" />
-            <p className="font-bold text-slate-900">Categories are loading</p>
-            <p className="text-sm text-slate-500">
+          <div className="rounded-[1.75rem] bg-[#141210] border border-[#29221D] p-10 text-center space-y-2">
+            <Compass className="w-8 h-8 text-[#A75A32] mx-auto" />
+            <p className="font-bold text-[#F5F2EF]">Categories are loading</p>
+            <p className="text-sm text-[#A49B93]">
               Browse all games from our catalog while categories initialize.
             </p>
           </div>

@@ -7,16 +7,21 @@ import {
   dedupeGamesByCanonicalKey,
   getCanonicalGameKey,
 } from '@playgrid/game-registry';
-import type {
-  AchievementItem,
-  AdminAnalytics,
-  CategorySummary,
-  DeveloperSubmission,
-  GameRegistryEntry,
-  GameSessionRecord,
-  LeaderboardEntry,
-  RoomSummary,
-  UserProfile,
+import {
+  createDefaultHomepageHeroConfig,
+  type AchievementItem,
+  type AdminAnalytics,
+  type CategorySummary,
+  type DeveloperSubmission,
+  type GameRegistryEntry,
+  type GameSessionRecord,
+  type HomepageHeroAdminState,
+  type HomepageHeroConfig,
+  type HomepageHeroRevision,
+  type LeaderboardEntry,
+  type RoomSummary,
+  type UploadedMediaAsset,
+  type UserProfile,
 } from '@playgrid/shared-types';
 import { hashPassword } from './auth.js';
 
@@ -49,6 +54,12 @@ export interface StoredStoreData {
   userAchievements: Array<{ userId: string; achievementCode: string; unlockedAt: string }>;
   rooms: RoomSummary[];
   submissions: DeveloperSubmission[];
+  homepageHero: {
+    draft: HomepageHeroConfig;
+    published: HomepageHeroConfig | null;
+    revisions: HomepageHeroRevision[];
+  };
+  mediaAssets: UploadedMediaAsset[];
 }
 
 function createInitialStoreData(): StoredStoreData {
@@ -232,6 +243,27 @@ function createInitialStoreData(): StoredStoreData {
         submittedAt: now,
       },
     ],
+    homepageHero: {
+      draft: createDefaultHomepageHeroConfig(now),
+      published: createDefaultHomepageHeroConfig(now),
+      revisions: [],
+    },
+    mediaAssets: [
+      {
+        filename: 'playgrid-hero-desktop.png',
+        url: '/hero/playgrid-hero-desktop.png',
+        mimeType: 'image/png',
+        sizeBytes: 0,
+        uploadedAt: now,
+      },
+      {
+        filename: 'playgrid-hero-mobile.png',
+        url: '/hero/playgrid-hero-mobile.png',
+        mimeType: 'image/png',
+        sizeBytes: 0,
+        uploadedAt: now,
+      },
+    ],
   };
 }
 
@@ -247,6 +279,7 @@ export class LocalDataStore {
         this.data = JSON.parse(raw) as StoredStoreData;
         this.migrateDuplicateGames();
         this.syncCoreRegistryGames();
+        this.syncHomepageHeroDefaults();
       } catch {
         this.data = createInitialStoreData();
         this.persist();
@@ -747,5 +780,147 @@ export class LocalDataStore {
       popularGames,
       recentRooms: this.data.rooms.slice(0, 10),
     };
+  }
+
+  public syncHomepageHeroDefaults(): void {
+    const now = new Date().toISOString();
+    let changed = false;
+    if (!this.data.homepageHero) {
+      this.data.homepageHero = {
+        draft: createDefaultHomepageHeroConfig(now),
+        published: createDefaultHomepageHeroConfig(now),
+        revisions: [],
+      };
+      changed = true;
+    } else {
+      if (this.data.homepageHero.draft?.primaryColor?.toUpperCase() === '#2979FF') {
+        this.data.homepageHero.draft.primaryColor = '#6E3218';
+        changed = true;
+      }
+      if (this.data.homepageHero.published?.primaryColor?.toUpperCase() === '#2979FF') {
+        this.data.homepageHero.published.primaryColor = '#6E3218';
+        changed = true;
+      }
+    }
+    if (!Array.isArray(this.data.mediaAssets)) {
+      this.data.mediaAssets = [
+        {
+          filename: 'playgrid-hero-desktop.png',
+          url: '/hero/playgrid-hero-desktop.png',
+          mimeType: 'image/png',
+          sizeBytes: 0,
+          uploadedAt: now,
+        },
+        {
+          filename: 'playgrid-hero-mobile.png',
+          url: '/hero/playgrid-hero-mobile.png',
+          mimeType: 'image/png',
+          sizeBytes: 0,
+          uploadedAt: now,
+        },
+      ];
+      changed = true;
+    }
+    if (changed) {
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageHero(): HomepageHeroConfig | null {
+    this.syncHomepageHeroDefaults();
+    return this.data.homepageHero.published ? structuredClone(this.data.homepageHero.published) : null;
+  }
+
+  public getAdminHomepageHeroState(): HomepageHeroAdminState {
+    this.syncHomepageHeroDefaults();
+    return {
+      draft: structuredClone(this.data.homepageHero.draft),
+      published: this.data.homepageHero.published ? structuredClone(this.data.homepageHero.published) : null,
+      revisions: structuredClone(this.data.homepageHero.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageHeroDraft(
+    patch: Omit<HomepageHeroConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageHeroConfig {
+    this.syncHomepageHeroDefaults();
+    const cur = this.data.homepageHero.draft;
+    const updated: HomepageHeroConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageHero.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageHero(
+    savedBy: string,
+    draftOverride?: Omit<HomepageHeroConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageHeroAdminState {
+    this.syncHomepageHeroDefaults();
+    if (draftOverride) {
+      this.saveHomepageHeroDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageHero.published) {
+      this.data.homepageHero.revisions.unshift({
+        id: `rev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageHero.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published hero configuration',
+      });
+      this.data.homepageHero.revisions = this.data.homepageHero.revisions.slice(0, 15);
+    }
+    const published: HomepageHeroConfig = {
+      ...structuredClone(this.data.homepageHero.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageHero.draft = structuredClone(published);
+    this.data.homepageHero.published = published;
+    this.persist();
+    return this.getAdminHomepageHeroState();
+  }
+
+  public restoreHomepageHeroRevision(revisionId: string): HomepageHeroConfig | null {
+    this.syncHomepageHeroDefaults();
+    const rev = this.data.homepageHero.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageHeroConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageHero.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public listMediaAssets(): UploadedMediaAsset[] {
+    this.syncHomepageHeroDefaults();
+    return structuredClone(this.data.mediaAssets);
+  }
+
+  public addMediaAsset(asset: UploadedMediaAsset): void {
+    this.syncHomepageHeroDefaults();
+    this.data.mediaAssets.unshift(asset);
+    this.persist();
+  }
+
+  public removeMediaAsset(filename: string): boolean {
+    this.syncHomepageHeroDefaults();
+    const before = this.data.mediaAssets.length;
+    this.data.mediaAssets = this.data.mediaAssets.filter((m) => m.filename !== filename);
+    if (this.data.mediaAssets.length !== before) {
+      this.persist();
+      return true;
+    }
+    return false;
   }
 }

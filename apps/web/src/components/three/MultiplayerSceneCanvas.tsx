@@ -36,7 +36,7 @@ function StyledMascotClone({
         } else if (hex === '0369a1') {
           mat.color = new THREE.Color(shadeHex);
         } else if (mesh.name === 'AntennaBall') {
-          mat.color = new THREE.Color('#38BDF8');
+          mat.color = new THREE.Color('#A75A32');
         }
         mesh.material = mat;
         mesh.castShadow = true;
@@ -177,8 +177,8 @@ function MultiplayerDiorama({
     <group position={[0, -0.25, 0]}>
       {/* Two friendly 3D characters interacting over the shared controller */}
       <StyledMascotClone
-        bodyHex="#0284C7"
-        shadeHex="#0369A1"
+        bodyHex="#6E3218"
+        shadeHex="#51230F"
         position={[-1.08, -0.95, -0.05]}
         rotationY={0.44}
         pose="wave-right"
@@ -186,8 +186,8 @@ function MultiplayerDiorama({
       />
 
       <StyledMascotClone
-        bodyHex="#38BDF8"
-        shadeHex="#0284C7"
+        bodyHex="#A75A32"
+        shadeHex="#6E3218"
         position={[1.08, -0.95, 0.05]}
         rotationY={-0.46}
         pose="pass-left"
@@ -199,20 +199,20 @@ function MultiplayerDiorama({
       {/* Subtle 3D Studio Platform */}
       <mesh position={[0, -1.39, 0]} receiveShadow>
         <cylinderGeometry args={[2.35, 2.48, 0.14, 64]} />
-        <meshPhysicalMaterial color="#F1F5F9" roughness={0.65} metalness={0.05} />
+        <meshPhysicalMaterial color="#141210" roughness={0.6} metalness={0.2} />
       </mesh>
       <mesh position={[0, -1.31, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[2.32, 0.035, 16, 64]} />
-        <meshPhysicalMaterial color="#BAE6FD" roughness={0.45} metalness={0.1} />
+        <meshPhysicalMaterial color="#A75A32" roughness={0.35} metalness={0.5} />
       </mesh>
 
       <ContactShadows
         position={[0, -1.31, 0]}
-        opacity={0.32}
+        opacity={0.42}
         scale={6.4}
         blur={2.2}
         far={3}
-        color="#0369A1"
+        color="#321509"
       />
     </group>
   );
@@ -251,24 +251,24 @@ export default function MultiplayerSceneCanvas({
       }}
       className="w-full h-full"
     >
-      <ambientLight intensity={0.48} color="#F8FAFC" />
-      <hemisphereLight args={['#E0F2FE', '#CBD5E1', 0.55]} />
+      <ambientLight intensity={0.48} color="#F5F2EF" />
+      <hemisphereLight args={['#F5F2EF', '#29221D', 0.55]} />
 
       <directionalLight
         position={[4.5, 7, 5]}
         intensity={1.5}
-        color="#FFFFFF"
+        color="#F5F2EF"
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0003}
       />
-      <directionalLight position={[-4, 2.5, 3]} intensity={0.6} color="#BAE6FD" />
-      <directionalLight position={[0, 4, -5]} intensity={1.05} color="#7DD3FC" />
+      <directionalLight position={[-4, 2.5, 3]} intensity={0.75} color="#A75A32" />
+      <directionalLight position={[0, 4, -5]} intensity={1.1} color="#8B4525" />
 
       <Environment resolution={128}>
-        <Lightformer form="rect" intensity={1.8} position={[0, 5, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[6, 4, 1]} color="#FFFFFF" />
-        <Lightformer form="circle" intensity={1.2} position={[4, 2, 3]} scale={3} color="#F0F9FF" />
-        <Lightformer form="rect" intensity={1.0} position={[-4, 1.5, -2]} scale={[5, 3, 1]} color="#BAE6FD" />
+        <Lightformer form="rect" intensity={1.8} position={[0, 5, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[6, 4, 1]} color="#F5F2EF" />
+        <Lightformer form="circle" intensity={1.2} position={[4, 2, 3]} scale={3} color="#A75A32" />
+        <Lightformer form="rect" intensity={1.0} position={[-4, 1.5, -2]} scale={[5, 3, 1]} color="#6E3218" />
       </Environment>
 
       <Suspense fallback={null}>

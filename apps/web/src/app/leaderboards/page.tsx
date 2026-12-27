@@ -32,12 +32,12 @@ export default function LeaderboardsPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-[#A75A32] text-xs font-semibold uppercase tracking-wider">
             <Trophy className="w-4 h-4" />
             Competitive Rankings
           </div>
-          <h1 className="text-3xl font-black text-[#1E1B4B] tracking-tight">Leaderboards</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-3xl font-black text-[#F5F2EF] tracking-tight">Leaderboards</h1>
+          <p className="text-sm text-[#A49B93]">
             Verified scores recorded from authoritative Colyseus matches and tracked game sessions.
           </p>
         </div>
@@ -59,7 +59,7 @@ export default function LeaderboardsPage() {
             value={gameSlug}
             onChange={(e) => setGameSlug(e.target.value)}
             aria-label="Filter leaderboard by game"
-            className="h-9 px-3 rounded-full bg-white border border-[#DFD8F7] text-xs font-medium text-[#1E1B4B]"
+            className="h-9 px-3 rounded-full bg-[#141210] border border-[#29221D] text-xs font-medium text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
           >
             <option value="all">All Games</option>
             {(gamesQuery.data?.items ?? []).map((g) => (
@@ -74,7 +74,7 @@ export default function LeaderboardsPage() {
       <SurfaceCard className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F2FF] text-xs uppercase text-slate-500 border-b border-[#E7E1FA]">
+            <thead className="bg-[#100F0D] text-xs uppercase text-[#A49B93] border-b border-[#29221D]">
               <tr>
                 <th className="py-3.5 px-5">Rank</th>
                 <th className="py-3.5 px-5">Player</th>
@@ -84,37 +84,37 @@ export default function LeaderboardsPage() {
                 <th className="py-3.5 px-5 text-right">Score</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F2FF]">
+            <tbody className="divide-y divide-[#29221D]/70">
               {entries.map((entry) => (
-                <tr key={`${entry.rank}-${entry.userId}-${entry.achievedAt}`} className="hover:bg-violet-50/40">
-                  <td className="py-3.5 px-5 font-extrabold text-amber-600">#{entry.rank}</td>
-                  <td className="py-3.5 px-5 font-semibold text-[#1E1B4B]">{entry.username}</td>
-                  <td className="py-3.5 px-5 text-slate-600">
-                    <Link href={`/games/${entry.gameSlug}`} className="hover:text-violet-700 font-medium">
+                <tr key={`${entry.rank}-${entry.userId}-${entry.achievedAt}`} className="hover:bg-[#100F0D]">
+                  <td className="py-3.5 px-5 font-extrabold text-[#A75A32]">#{entry.rank}</td>
+                  <td className="py-3.5 px-5 font-semibold text-[#F5F2EF]">{entry.username}</td>
+                  <td className="py-3.5 px-5 text-[#A49B93]">
+                    <Link href={`/games/${entry.gameSlug}`} className="hover:text-[#F5F2EF] font-medium">
                       {entry.gameTitle}
                     </Link>
                   </td>
                   <td className="py-3.5 px-5">
                     {entry.verified ? (
-                      <Badge variant="emerald">
-                        <ShieldCheck className="w-3 h-3" />
+                      <Badge variant="accent">
+                        <ShieldCheck className="w-3 h-3 text-[#A75A32]" />
                         Verified
                       </Badge>
                     ) : (
                       <Badge>Standard</Badge>
                     )}
                   </td>
-                  <td className="py-3.5 px-5 text-xs text-slate-400">
+                  <td className="py-3.5 px-5 text-xs text-[#A49B93]">
                     {new Date(entry.achievedAt).toLocaleDateString()}
                   </td>
-                  <td className="py-3.5 px-5 text-right font-mono font-bold text-violet-700">
+                  <td className="py-3.5 px-5 text-right font-mono font-bold text-[#F5F2EF]">
                     {entry.score.toLocaleString()}
                   </td>
                 </tr>
               ))}
               {entries.length === 0 && !lbQuery.isLoading && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500">
+                  <td colSpan={6} className="py-10 text-center text-[#A49B93]">
                     No scores recorded for this timeframe yet.
                   </td>
                 </tr>

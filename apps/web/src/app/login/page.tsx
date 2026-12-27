@@ -49,18 +49,18 @@ function LoginForm() {
     <div className="max-w-md mx-auto px-4 py-16">
       <SurfaceCard className="p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center mx-auto">
-            <Gamepad2 className="w-6 h-6 text-indigo-400" />
+          <div className="w-12 h-12 rounded-2xl bg-[#321509]/80 border border-[#6E3218] flex items-center justify-center mx-auto">
+            <Gamepad2 className="w-6 h-6 text-[#A75A32]" />
           </div>
-          <h1 className="text-2xl font-extrabold text-[#1E1B4B]">Welcome back</h1>
-          <p className="text-sm text-slate-500">Sign in to track scores, favorites, and multiplayer stats.</p>
+          <h1 className="text-2xl font-extrabold text-[#F5F2EF]">Welcome back</h1>
+          <p className="text-sm text-[#A49B93]">Sign in to track scores, favorites, and multiplayer stats.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Email</label>
+            <label className="text-xs font-semibold text-[#F5F2EF]">Email</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#A49B93] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <Input
                 type="email"
                 required
@@ -74,13 +74,13 @@ function LoginForm() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-700">Password</label>
-              <Link href="/forgot-password" className="text-xs font-semibold text-violet-600 hover:text-violet-700">
+              <label className="text-xs font-semibold text-[#F5F2EF]">Password</label>
+              <Link href="/forgot-password" className="text-xs font-semibold text-[#A75A32] hover:text-[#F5F2EF]">
                 Forgot password?
               </Link>
             </div>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#A49B93] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <Input
                 type="password"
                 required
@@ -93,7 +93,7 @@ function LoginForm() {
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+            <div className="p-3 rounded-xl bg-[#1F1410] border border-[#51230F] text-xs text-[#E6D5C9]">
               {error}
             </div>
           )}
@@ -105,10 +105,10 @@ function LoginForm() {
 
         <div className="relative py-1">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-white/10" />
+            <div className="w-full border-t border-[#29221D]" />
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="px-2 bg-white text-slate-400">or continue with</span>
+            <span className="px-2 bg-[#141210] text-[#A49B93]">or continue with</span>
           </div>
         </div>
 
@@ -116,9 +116,9 @@ function LoginForm() {
           Continue with Google
         </Button>
 
-        <p className="text-center text-xs text-slate-500">
+        <p className="text-center text-xs text-[#A49B93]">
           Don&apos;t have an account?{' '}
-          <Link href="/register" className="text-violet-600 hover:text-violet-700 font-semibold">
+          <Link href="/register" className="text-[#A75A32] hover:text-[#F5F2EF] font-semibold">
             Create one
           </Link>
         </p>
@@ -129,7 +129,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="max-w-md mx-auto py-16 text-center text-slate-400">Loading...</div>}>
+    <Suspense fallback={<div className="max-w-md mx-auto py-16 text-center text-[#A49B93]">Loading...</div>}>
       <LoginForm />
     </Suspense>
   );

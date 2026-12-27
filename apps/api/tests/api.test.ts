@@ -190,4 +190,127 @@ describe('PlayGrid Fastify API Integration', () => {
     });
     expect(delRes.statusCode).toBe(200);
   });
+
+  it('manages Homepage Hero CMS draft/publish workflow, revisions, media uploads, and RBAC', async () => {
+    // Public endpoint returns published hero without exposing draft or revisions
+    const pubInitial = await app.inject({ method: 'GET', url: '/api/cms/hero' });
+    expect(pubInitial.statusCode).toBe(200);
+    const pubBody = pubInitial.json();
+    expect(pubBody.hero.isEnabled).toBe(true);
+    expect(pubBody.draft).toBeUndefined();
+    expect(pubBody.revisions).toBeUndefined();
+
+    // Non-admin user blocked from all CMS & media endpoints
+    expect((await app.inject({ method: 'GET', url: '/api/admin/cms/hero', headers: { authorization: `Bearer ${playerToken}` } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'PUT', url: '/api/admin/cms/hero', headers: { authorization: `Bearer ${playerToken}` }, payload: {} })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/api/admin/uploads/hero-image', headers: { authorization: `Bearer ${playerToken}` }, payload: {} })).statusCode).toBe(403);
+
+    const adminStateRes = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/hero',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminStateRes.statusCode).toBe(200);
+    const baseDraft = adminStateRes.json().draft;
+
+    // Save draft only -> public endpoint must remain unchanged
+    const draftPayload = {
+      ...baseDraft,
+      headingLine1: 'ENTER THE ARENA',
+      headingLine2: 'DOMINATE EVERY WORLD',
+      highlightedText: 'DOMINATE EVERY WORLD',
+    };
+    const saveDraftRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/hero',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: draftPayload,
+    });
+    expect(saveDraftRes.statusCode).toBe(200);
+    expect(saveDraftRes.json().hero.headingLine1).toBe('ENTER THE ARENA');
+
+    const pubAfterDraft = await app.inject({ method: 'GET', url: '/api/cms/hero' });
+    expect(pubAfterDraft.json().hero.headingLine1).toBe('LEVEL UP YOUR');
+
+    // Publish -> public endpoint updates and creates a revision
+    const pubNow = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/hero/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Launch campaign' },
+    });
+    expect(pubNow.statusCode).toBe(200);
+    expect(pubNow.json().revisions.length).toBeGreaterThanOrEqual(1);
+    const revId = pubNow.json().revisions[0].id;
+
+    const pubAfterPublish = await app.inject({ method: 'GET', url: '/api/cms/hero' });
+    expect(pubAfterPublish.json().hero.headingLine1).toBe('ENTER THE ARENA');
+
+    // Disable hero -> public reflects disabled state
+    const disableRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/hero/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { config: { ...draftPayload, isEnabled: false } },
+    });
+    expect(disableRes.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/api/cms/hero' })).json().hero.isEnabled).toBe(false);
+
+    // Restore previous revision back into draft
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/hero/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.headingLine1).toBe('LEVEL UP YOUR');
+
+    // Reject invalid CTA URL & disguised non-image upload
+    const badUrlRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/hero',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        ...draftPayload,
+        primaryButton: { ...draftPayload.primaryButton, destinationType: 'external', destination: 'javascript:alert(1)' },
+      },
+    });
+    expect(badUrlRes.statusCode).toBe(400);
+
+    const badUpload = await app.inject({
+      method: 'POST',
+      url: '/api/admin/uploads/hero-image',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        filename: 'fake.png',
+        mimeType: 'image/png',
+        base64Data: Buffer.from('not-a-real-png-payload').toString('base64'),
+      },
+    });
+    expect(badUpload.statusCode).toBe(400);
+
+    // Valid SVG hero upload + fetch + delete
+    const validUpload = await app.inject({
+      method: 'POST',
+      url: '/api/admin/uploads/hero-image',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        filename: 'custom-hero.svg',
+        mimeType: 'image/svg+xml',
+        base64Data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>').toString('base64'),
+      },
+    });
+    expect(validUpload.statusCode).toBe(201);
+    const asset = validUpload.json().asset;
+    const fetchedImg = await app.inject({ method: 'GET', url: asset.url });
+    expect(fetchedImg.statusCode).toBe(200);
+    expect(fetchedImg.headers['content-type']).toContain('image/svg+xml');
+
+    const delAsset = await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/uploads/${asset.filename}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(delAsset.statusCode).toBe(200);
+  });
 });

@@ -114,11 +114,11 @@ function DiscoveryStageRig({
 
       <ContactShadows
         position={[0, -2.55, 0]}
-        opacity={0.28}
+        opacity={0.4}
         scale={9.5}
         blur={2.8}
         far={4.2}
-        color="#0369A1"
+        color="#321509"
       />
     </group>
   );
@@ -201,22 +201,22 @@ export default function DiscoveryUniverseCanvas({
         }}
         className="w-full h-full"
       >
-        <ambientLight intensity={0.75} color="#F0F9FF" />
+        <ambientLight intensity={0.68} color="#F5F2EF" />
         <directionalLight
           position={[5, 8, 6]}
           intensity={1.55}
-          color="#FFFFFF"
+          color="#F5F2EF"
           castShadow={!isMobile}
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
           shadow-bias={-0.0005}
         />
-        <directionalLight position={[-5, 3, -4]} intensity={0.65} color="#7DD3FC" />
+        <directionalLight position={[-5, 3, -4]} intensity={0.85} color="#A75A32" />
 
         <Environment resolution={64}>
-          <Lightformer form="circle" intensity={1.7} position={[3, 4, 4]} scale={4} color="#FFFFFF" />
-          <Lightformer form="rect" intensity={1.1} position={[-4, 2, 2]} scale={[5, 3, 1]} color="#E0F2FE" />
-          <Lightformer form="ring" intensity={0.85} position={[0, 5, -3]} scale={4} color="#BAE6FD" />
+          <Lightformer form="circle" intensity={1.7} position={[3, 4, 4]} scale={4} color="#F5F2EF" />
+          <Lightformer form="rect" intensity={1.1} position={[-4, 2, 2]} scale={[5, 3, 1]} color="#A75A32" />
+          <Lightformer form="ring" intensity={0.85} position={[0, 5, -3]} scale={4} color="#6E3218" />
         </Environment>
 
         <Suspense fallback={null}>

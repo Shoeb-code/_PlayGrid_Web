@@ -15,6 +15,7 @@ import {
   CheckCircle,
   Edit3,
   Gamepad2,
+  LayoutTemplate,
   Plus,
   ShieldAlert,
   Trash2,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState } from 'react';
+import { HeroCmsEditor } from '@/components/admin/HeroCmsEditor';
 import {
   apiFetch,
   type AdminAnalyticsPayload,
@@ -35,6 +37,7 @@ export default function AdminDashboardPage() {
   const { user, token, initialized } = useAuthStore();
   const queryClient = useQueryClient();
 
+  const [adminSection, setAdminSection] = useState<'operations' | 'cms-hero'>('operations');
   const [showGameModal, setShowGameModal] = useState(false);
   const [editingGame, setEditingGame] = useState<GameRegistryEntry | null>(null);
   const [formError, setFormError] = useState('');
@@ -240,9 +243,9 @@ export default function AdminDashboardPage() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16">
         <SurfaceCard className="p-8 text-center space-y-4">
-          <ShieldAlert className="w-10 h-10 text-rose-400 mx-auto" />
-          <h1 className="text-xl font-bold text-[#1E1B4B]">Administrator Access Required</h1>
-          <p className="text-sm text-slate-500">
+          <ShieldAlert className="w-10 h-10 text-[#A75A32] mx-auto" />
+          <h1 className="text-xl font-bold text-[#F5F2EF]">Administrator Access Required</h1>
+          <p className="text-sm text-[#A49B93]">
             This console is protected by server-side role authorization. Sign in with an admin account to manage the platform.
           </p>
           <div className="flex justify-center gap-3 pt-2">
@@ -264,42 +267,79 @@ export default function AdminDashboardPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <Badge variant="emerald">Server-Side Protected Admin Console</Badge>
-          <h1 className="text-3xl font-black text-[#1E1B4B] mt-2">Platform Operations</h1>
+          <Badge variant="accent">Server-Side Protected Admin Console</Badge>
+          <h1 className="text-3xl font-black text-[#F5F2EF] mt-2">
+            {adminSection === 'cms-hero' ? 'Website Management' : 'Platform Operations'}
+          </h1>
         </div>
-        <Button onClick={openCreateModal}>
-          <Plus className="w-4 h-4" />
-          Add New Game
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-xl bg-[#100F0D] p-1 border border-[#29221D]">
+            <button
+              type="button"
+              onClick={() => setAdminSection('operations')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                adminSection === 'operations'
+                  ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50 shadow-[0_2px_0_#321509]'
+                  : 'text-[#A49B93] hover:text-[#F5F2EF]'
+              }`}
+            >
+              <Gamepad2 className="w-4 h-4" />
+              Platform Operations
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('cms-hero')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                adminSection === 'cms-hero'
+                  ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50 shadow-[0_2px_0_#321509]'
+                  : 'text-[#A49B93] hover:text-[#F5F2EF]'
+              }`}
+            >
+              <LayoutTemplate className="w-4 h-4" />
+              Homepage Hero CMS
+            </button>
+          </div>
+          {adminSection === 'operations' && (
+            <Button onClick={openCreateModal}>
+              <Plus className="w-4 h-4" />
+              Add New Game
+            </Button>
+          )}
+        </div>
       </div>
+
+      {adminSection === 'cms-hero' ? (
+        <HeroCmsEditor token={token!} />
+      ) : (
+        <>
 
       {/* Analytics KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <SurfaceCard className="p-5 space-y-1">
-          <div className="text-xs text-slate-400 flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-indigo-400" /> Registered Users
+          <div className="text-xs text-[#A49B93] flex items-center gap-1.5">
+            <Users className="w-4 h-4 text-[#A75A32]" /> Registered Users
           </div>
-          <div className="text-2xl font-extrabold text-[#1E1B4B]">{analytics?.totalUsers ?? '—'}</div>
+          <div className="text-2xl font-extrabold text-[#F5F2EF]">{analytics?.totalUsers ?? '—'}</div>
         </SurfaceCard>
         <SurfaceCard className="p-5 space-y-1">
-          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Gamepad2 className="w-4 h-4 text-emerald-500" /> Published / Total Games
+          <div className="text-xs text-[#A49B93] flex items-center gap-1.5">
+            <Gamepad2 className="w-4 h-4 text-[#A75A32]" /> Published / Total Games
           </div>
-          <div className="text-2xl font-extrabold text-[#1E1B4B]">
+          <div className="text-2xl font-extrabold text-[#F5F2EF]">
             {analytics ? `${analytics.publishedGames} / ${analytics.totalGames}` : '—'}
           </div>
         </SurfaceCard>
         <SurfaceCard className="p-5 space-y-1">
-          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Activity className="w-4 h-4 text-amber-500" /> Total Sessions
+          <div className="text-xs text-[#A49B93] flex items-center gap-1.5">
+            <Activity className="w-4 h-4 text-[#A75A32]" /> Total Sessions
           </div>
-          <div className="text-2xl font-extrabold text-[#1E1B4B]">{analytics?.totalSessions ?? '—'}</div>
+          <div className="text-2xl font-extrabold text-[#F5F2EF]">{analytics?.totalSessions ?? '—'}</div>
         </SurfaceCard>
         <SurfaceCard className="p-5 space-y-1">
-          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-sky-500" /> Active Players / Rooms
+          <div className="text-xs text-[#A49B93] flex items-center gap-1.5">
+            <Users className="w-4 h-4 text-[#A75A32]" /> Active Players / Rooms
           </div>
-          <div className="text-2xl font-extrabold text-[#1E1B4B]">
+          <div className="text-2xl font-extrabold text-[#F5F2EF]">
             {analytics ? `${analytics.activePlayers} / ${analytics.activeMultiplayerRooms}` : '—'}
           </div>
         </SurfaceCard>
@@ -307,10 +347,10 @@ export default function AdminDashboardPage() {
 
       {/* Game Catalog Management */}
       <SurfaceCard className="p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[#1E1B4B]">Game Catalog Management</h2>
+        <h2 className="text-lg font-bold text-[#F5F2EF]">Game Catalog Management</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="text-xs uppercase text-slate-500 border-b border-[#EFEAFB]">
+            <thead className="text-xs uppercase text-[#A49B93] border-b border-[#29221D]">
               <tr>
                 <th className="py-2.5 pr-4">Title</th>
                 <th className="py-2.5 pr-4">Engine</th>
@@ -320,15 +360,15 @@ export default function AdminDashboardPage() {
                 <th className="py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F5F2FF]">
+            <tbody className="divide-y divide-[#29221D]/70">
               {(gamesQuery.data?.items ?? []).map((g) => (
-                <tr key={g.id} className="hover:bg-violet-50/40">
-                  <td className="py-3 pr-4 font-semibold text-[#1E1B4B]">{g.title}</td>
-                  <td className="py-3 pr-4 text-slate-600 uppercase text-xs">{g.engine} · {g.gameType}</td>
-                  <td className="py-3 pr-4 text-slate-500 capitalize">{g.playerMode}</td>
-                  <td className="py-3 pr-4 font-mono text-slate-600">{g.playCount.toLocaleString()}</td>
+                <tr key={g.id} className="hover:bg-[#100F0D]">
+                  <td className="py-3 pr-4 font-semibold text-[#F5F2EF]">{g.title}</td>
+                  <td className="py-3 pr-4 text-[#A49B93] uppercase text-xs">{g.engine} · {g.gameType}</td>
+                  <td className="py-3 pr-4 text-[#A49B93] capitalize">{g.playerMode}</td>
+                  <td className="py-3 pr-4 font-mono text-[#F5F2EF]">{g.playCount.toLocaleString()}</td>
                   <td className="py-3 pr-4">
-                    <Badge variant={g.status === 'published' ? 'emerald' : 'amber'}>{g.status}</Badge>
+                    <Badge variant={g.status === 'published' ? 'accent' : 'amber'}>{g.status}</Badge>
                   </td>
                   <td className="py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
@@ -339,7 +379,7 @@ export default function AdminDashboardPage() {
                         <Edit3 className="w-4 h-4" />
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => void handleDeleteGame(g)} title="Delete game">
-                        <Trash2 className="w-4 h-4 text-rose-400" />
+                        <Trash2 className="w-4 h-4 text-[#A75A32]" />
                       </Button>
                     </div>
                   </td>
@@ -353,7 +393,7 @@ export default function AdminDashboardPage() {
       {/* Categories & Developer Submissions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SurfaceCard className="p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#1E1B4B]">Manage Categories</h2>
+          <h2 className="text-lg font-bold text-[#F5F2EF]">Manage Categories</h2>
           <div className="flex flex-wrap gap-2">
             {(categoriesQuery.data?.categories ?? []).map((c) => (
               <Badge key={c.id} variant="default">
@@ -361,7 +401,7 @@ export default function AdminDashboardPage() {
               </Badge>
             ))}
           </div>
-          <form onSubmit={handleCreateCategory} className="space-y-3 pt-3 border-t border-white/[0.08]">
+          <form onSubmit={handleCreateCategory} className="space-y-3 pt-3 border-t border-[#29221D]">
             <div className="grid grid-cols-2 gap-2">
               <Input
                 required
@@ -389,23 +429,23 @@ export default function AdminDashboardPage() {
         </SurfaceCard>
 
         <SurfaceCard className="p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#1E1B4B]">Developer Submissions</h2>
+          <h2 className="text-lg font-bold text-[#F5F2EF]">Developer Submissions</h2>
           <div className="space-y-3">
             {(submissionsQuery.data?.submissions ?? []).map((sub) => (
               <div
                 key={sub.id}
-                className="p-3.5 rounded-2xl bg-[#F8F6FF] border border-[#E7E1FA] flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-[#100F0D] border border-[#29221D] flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="font-semibold text-[#1E1B4B] text-sm truncate">{sub.gameTitle}</div>
-                  <div className="text-xs text-slate-500 truncate">
+                  <div className="font-semibold text-[#F5F2EF] text-sm truncate">{sub.gameTitle}</div>
+                  <div className="text-xs text-[#A49B93] truncate">
                     {sub.developerName} · {sub.engine.toUpperCase()} · {sub.licenseType}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Badge
                     variant={
-                      sub.status === 'approved' ? 'emerald' : sub.status === 'rejected' ? 'rose' : 'amber'
+                      sub.status === 'approved' ? 'accent' : sub.status === 'rejected' ? 'rose' : 'amber'
                     }
                   >
                     {sub.status}
@@ -416,7 +456,7 @@ export default function AdminDashboardPage() {
                         type="button"
                         onClick={() => void handleSubmissionAction(sub.id, 'approved')}
                         title="Approve"
-                        className="text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                        className="text-[#A75A32] hover:text-[#F5F2EF] cursor-pointer"
                       >
                         <CheckCircle className="w-4 h-4" />
                       </button>
@@ -424,7 +464,7 @@ export default function AdminDashboardPage() {
                         type="button"
                         onClick={() => void handleSubmissionAction(sub.id, 'rejected')}
                         title="Reject"
-                        className="text-rose-400 hover:text-rose-300 cursor-pointer"
+                        className="text-[#A49B93] hover:text-[#F5F2EF] cursor-pointer"
                       >
                         <XCircle className="w-4 h-4" />
                       </button>
@@ -436,6 +476,8 @@ export default function AdminDashboardPage() {
           </div>
         </SurfaceCard>
       </div>
+      </>
+      )}
 
       {/* Add / Edit Game Modal */}
       <Dialog
@@ -466,13 +508,13 @@ export default function AdminDashboardPage() {
             placeholder="Full game description (min 20 chars)"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full p-3 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-sm text-[#1E1B4B]"
+            className="w-full p-3 rounded-xl bg-[#08090B] border border-[#29221D] text-sm text-[#F5F2EF] placeholder:text-[#A49B93] focus:outline-none focus:border-[#A75A32]"
           />
           <div className="grid grid-cols-3 gap-2">
             <select
               value={engine}
               onChange={(e) => setEngine(e.target.value as GameEngine)}
-              className="h-10 px-2 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-[#1E1B4B]"
+              className="h-10 px-2 rounded-xl bg-[#08090B] border border-[#29221D] text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
             >
               <option value="babylonjs">Babylon.js</option>
               <option value="threejs">Three.js</option>
@@ -483,7 +525,7 @@ export default function AdminDashboardPage() {
             <select
               value={gameType}
               onChange={(e) => setGameType(e.target.value as GameDimension)}
-              className="h-10 px-2 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-[#1E1B4B]"
+              className="h-10 px-2 rounded-xl bg-[#08090B] border border-[#29221D] text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
             >
               <option value="2d">2D</option>
               <option value="3d">3D</option>
@@ -491,7 +533,7 @@ export default function AdminDashboardPage() {
             <select
               value={playerMode}
               onChange={(e) => setPlayerMode(e.target.value as PlayerMode)}
-              className="h-10 px-2 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-[#1E1B4B]"
+              className="h-10 px-2 rounded-xl bg-[#08090B] border border-[#29221D] text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
             >
               <option value="singleplayer">Single-Player</option>
               <option value="multiplayer">Multiplayer</option>
@@ -526,13 +568,13 @@ export default function AdminDashboardPage() {
               value={thumbnail}
               onChange={(e) => setThumbnail(e.target.value)}
             />
-            <label className="inline-flex items-center gap-1.5 px-3 h-10 rounded-2xl bg-violet-100 border border-violet-200 text-xs font-semibold text-violet-700 cursor-pointer shrink-0">
+            <label className="inline-flex items-center gap-1.5 px-3 h-10 rounded-xl bg-[#321509] border border-[#6E3218] hover:bg-[#51230F] text-xs font-semibold text-[#F5F2EF] cursor-pointer shrink-0">
               <Upload className="w-3.5 h-3.5" />
               Upload
               <input type="file" accept="image/*" className="hidden" onChange={handleThumbnailUpload} />
             </label>
           </div>
-          {formError && <p className="text-xs text-rose-400">{formError}</p>}
+          {formError && <p className="text-xs text-[#A75A32]">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setShowGameModal(false)}>
               Cancel

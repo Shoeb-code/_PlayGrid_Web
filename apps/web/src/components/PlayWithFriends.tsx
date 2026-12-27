@@ -277,7 +277,7 @@ export function PlayWithFriends({
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: 0.4 }}
       aria-labelledby="play-with-friends-heading"
-      className="py-14 sm:py-16 bg-[#FFFFFF] border-b border-slate-200/80"
+      className="py-14 sm:py-16 bg-[#08090B] border-b border-[#29221D]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
         {/* Main Two-Column Showcase: 3D Scene (Left) + Header & Action Cards (Right) */}
@@ -286,7 +286,7 @@ export function PlayWithFriends({
           <div className="lg:col-span-6 order-1">
             <div
               ref={sceneRef}
-              className="relative h-[320px] sm:h-[400px] lg:h-[470px] rounded-[2rem] bg-[#F8FAFC] border border-slate-200/90 overflow-hidden shadow-[0_18px_42px_-20px_rgba(2,132,199,0.22)]"
+              className="relative h-[320px] sm:h-[400px] lg:h-[470px] rounded-[2rem] bg-[#141210] border border-[#29221D] overflow-hidden shadow-[0_18px_42px_-20px_rgba(0,0,0,0.85)]"
             >
               {inView && webglOk ? (
                 <MultiplayerSceneCanvas
@@ -308,18 +308,18 @@ export function PlayWithFriends({
           {/* Right Column: Header + Create & Join Action Cards */}
           <div className="lg:col-span-6 order-2 space-y-6">
             <div className="space-y-2.5">
-              <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] text-[11px] font-extrabold uppercase tracking-widest text-[#0284C7]">
+              <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#141210] border border-[#6E3218] text-[11px] font-extrabold uppercase tracking-widest text-[#A75A32]">
                 BETTER TOGETHER
               </div>
 
               <div className="flex items-center gap-3">
                 <h2
                   id="play-with-friends-heading"
-                  className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight"
+                  className="text-3xl sm:text-4xl font-black text-[#F5F2EF] tracking-tight"
                 >
                   Play With Friends
                 </h2>
-                {/* Sleek 3D-shaded monochromatic trophy emblem */}
+                {/* Sleek 3D-shaded copper trophy emblem */}
                 <svg
                   viewBox="0 0 48 48"
                   className="w-10 h-10 shrink-0"
@@ -327,32 +327,32 @@ export function PlayWithFriends({
                 >
                   <path
                     d="M14 10 H34 V20 C34 26.5 29.5 31 24 31 C18.5 31 14 26.5 14 20 Z"
-                    fill="#0284C7"
+                    fill="#6E3218"
                   />
                   <path
                     d="M24 10 H34 V20 C34 26.5 29.5 31 24 31 Z"
-                    fill="#0369A1"
+                    fill="#51230F"
                   />
                   <path
                     d="M14 14 H9 C9 20 11 23 14 23"
-                    stroke="#38BDF8"
+                    stroke="#A75A32"
                     strokeWidth="3"
                     fill="none"
                     strokeLinecap="round"
                   />
                   <path
                     d="M34 14 H39 C39 20 37 23 34 23"
-                    stroke="#38BDF8"
+                    stroke="#A75A32"
                     strokeWidth="3"
                     fill="none"
                     strokeLinecap="round"
                   />
-                  <rect x="21" y="31" width="6" height="7" fill="#0369A1" />
-                  <rect x="15" y="37" width="18" height="4" rx="2" fill="#0EA5E9" />
+                  <rect x="21" y="31" width="6" height="7" fill="#51230F" />
+                  <rect x="15" y="37" width="18" height="4" rx="2" fill="#A75A32" />
                 </svg>
               </div>
 
-              <p className="text-base text-slate-600 leading-relaxed max-w-xl">
+              <p className="text-base text-[#A49B93] leading-relaxed max-w-xl">
                 Great games are even better together. Invite your friends, create a room, and let the fun begin.
               </p>
             </div>
@@ -363,10 +363,10 @@ export function PlayWithFriends({
               <motion.div
                 whileHover={prefersReducedMotion ? undefined : { y: -4 }}
                 transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-                className="rounded-2xl bg-[#F8FAFC] border border-slate-200 hover:border-[#7DD3FC] p-5 flex flex-col justify-between gap-4 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.12)] transition-all"
+                className="rounded-2xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] p-5 flex flex-col justify-between gap-4 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.8)] transition-all"
               >
                 <div className="space-y-3">
-                  <div className="rounded-xl overflow-hidden border border-slate-200/80 bg-white">
+                  <div className="rounded-xl overflow-hidden border border-[#29221D] bg-[#08090B]">
                     <img
                       src="/multiplayer/create-room.svg"
                       alt="Create private multiplayer room"
@@ -375,8 +375,8 @@ export function PlayWithFriends({
                     />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">Create a Room</h3>
-                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    <h3 className="text-base font-extrabold text-[#F5F2EF]">Create a Room</h3>
+                    <p className="text-xs text-[#A49B93] mt-0.5 leading-relaxed">
                       Start your own game room and invite your friends.
                     </p>
                   </div>
@@ -385,7 +385,7 @@ export function PlayWithFriends({
                     <div>
                       <label
                         htmlFor="mp-game-select"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-[#A49B93] mb-1"
                       >
                         Select Game
                       </label>
@@ -396,7 +396,7 @@ export function PlayWithFriends({
                           setSelectedSlug(e.target.value);
                           setCreatedRoom(null);
                         }}
-                        className="w-full h-9 px-2.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0284C7]"
+                        className="w-full h-9 px-2.5 rounded-xl bg-[#08090B] border border-[#29221D] text-xs font-semibold text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
                       >
                         {multiplayerGames.map((g) => (
                           <option key={g.id} value={g.slug}>
@@ -414,7 +414,7 @@ export function PlayWithFriends({
                       type="button"
                       onClick={() => void handleCreateRoom()}
                       disabled={creatingRoom || multiplayerGames.length === 0}
-                      className="w-full h-11 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-sm font-bold shadow-[0_4px_0_#0369A1] active:translate-y-[1px] inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                      className="w-full h-11 rounded-xl bg-[#6E3218] hover:bg-[#8B4525] border border-[#A75A32]/50 text-[#F5F2EF] text-sm font-bold shadow-[0_4px_0_#321509] active:translate-y-[1px] inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
                     >
                       {creatingRoom ? (
                         <>
@@ -429,19 +429,19 @@ export function PlayWithFriends({
                       )}
                     </button>
                     {createError && (
-                      <p className="text-xs font-medium text-rose-600">{createError}</p>
+                      <p className="text-xs font-medium text-[#A75A32]">{createError}</p>
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-white border border-[#BAE6FD] p-3 space-y-2.5">
+                  <div className="rounded-xl bg-[#100F0D] border border-[#6E3218] p-3 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase text-slate-500">
+                      <span className="text-[11px] font-bold uppercase text-[#A49B93]">
                         Room Code
                       </span>
                       <button
                         type="button"
                         onClick={() => void refreshCreatedRoom(createdRoom.roomCode)}
-                        className="text-slate-400 hover:text-[#0284C7] cursor-pointer"
+                        className="text-[#A49B93] hover:text-[#A75A32] cursor-pointer"
                         title="Refresh room status"
                         aria-label="Refresh room status"
                       >
@@ -450,32 +450,32 @@ export function PlayWithFriends({
                     </div>
 
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-mono font-black tracking-widest text-[#0284C7]">
+                      <span className="text-lg font-mono font-black tracking-widest text-[#A75A32]">
                         {createdRoom.roomCode}
                       </span>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={handleCopyCode}
-                          className="p-1.5 rounded-lg bg-[#F0F9FF] text-[#0369A1] hover:bg-[#E0F2FE] cursor-pointer"
+                          className="p-1.5 rounded-lg bg-[#141210] border border-[#29221D] text-[#F5F2EF] hover:border-[#6E3218] cursor-pointer"
                           title="Copy room code"
                           aria-label="Copy room code"
                         >
-                          {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedCode ? <Check className="w-3.5 h-3.5 text-[#A75A32]" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                         <button
                           type="button"
                           onClick={handleCopyInvite}
-                          className="p-1.5 rounded-lg bg-[#F0F9FF] text-[#0369A1] hover:bg-[#E0F2FE] cursor-pointer"
+                          className="p-1.5 rounded-lg bg-[#141210] border border-[#29221D] text-[#F5F2EF] hover:border-[#6E3218] cursor-pointer"
                           title="Copy invite link"
                           aria-label="Copy invite link"
                         >
-                          {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                          {copiedInvite ? <Check className="w-3.5 h-3.5 text-[#A75A32]" /> : <Link2 className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                    <div className="flex items-center justify-between text-[11px] text-[#A49B93] font-medium">
                       <span className="capitalize">Status: {createdRoom.phase}</span>
                       <span>
                         {createdRoom.clients}/{createdRoom.maxClients} joined
@@ -484,9 +484,9 @@ export function PlayWithFriends({
 
                     <Link
                       href={`/play/${createdRoom.gameSlug}?mode=private_join&roomCode=${createdRoom.roomCode}`}
-                      className="w-full h-9 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                      className="w-full h-9 rounded-lg bg-[#6E3218] hover:bg-[#8B4525] border border-[#A75A32]/50 text-[#F5F2EF] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <Play className="w-3.5 h-3.5 fill-[#F5F2EF]" />
                       Enter Room &amp; Play
                     </Link>
                   </div>
@@ -497,10 +497,10 @@ export function PlayWithFriends({
               <motion.div
                 whileHover={prefersReducedMotion ? undefined : { y: -4 }}
                 transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-                className="rounded-2xl bg-[#F8FAFC] border border-slate-200 hover:border-[#7DD3FC] p-5 flex flex-col justify-between gap-4 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.12)] transition-all"
+                className="rounded-2xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] p-5 flex flex-col justify-between gap-4 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.8)] transition-all"
               >
                 <div className="space-y-3">
-                  <div className="rounded-xl overflow-hidden border border-slate-200/80 bg-white">
+                  <div className="rounded-xl overflow-hidden border border-[#29221D] bg-[#08090B]">
                     <img
                       src="/multiplayer/join-room.svg"
                       alt="Join friend multiplayer room"
@@ -509,8 +509,8 @@ export function PlayWithFriends({
                     />
                   </div>
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">Join a Room</h3>
-                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    <h3 className="text-base font-extrabold text-[#F5F2EF]">Join a Room</h3>
+                    <p className="text-xs text-[#A49B93] mt-0.5 leading-relaxed">
                       Have a room code? Enter it and join your friends.
                     </p>
                   </div>
@@ -520,7 +520,7 @@ export function PlayWithFriends({
                   <div>
                     <label
                       htmlFor="mp-join-room-code"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-[#A49B93] mb-1"
                     >
                       6-Character Code
                     </label>
@@ -534,30 +534,30 @@ export function PlayWithFriends({
                       }}
                       placeholder="E.G. K7M4P2"
                       maxLength={6}
-                      className="w-full h-10 px-3 rounded-xl bg-white border border-slate-300 text-sm font-mono font-bold uppercase tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:tracking-normal focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#E0F2FE]"
+                      className="w-full h-10 px-3 rounded-xl bg-[#08090B] border border-[#29221D] text-sm font-mono font-bold uppercase tracking-widest text-[#F5F2EF] placeholder:text-[#A49B93]/60 placeholder:font-sans placeholder:tracking-normal focus:outline-none focus:border-[#A75A32] focus:ring-2 focus:ring-[#6E3218]/40"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={joiningRoom}
-                    className="w-full h-11 rounded-xl bg-white hover:bg-[#F0F9FF] text-slate-900 border border-slate-300 text-sm font-bold shadow-[0_4px_0_#CBD5E1] active:translate-y-[1px] inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                    className="w-full h-11 rounded-xl bg-[#100F0D] hover:bg-[#191512] text-[#F5F2EF] border border-[#29221D] hover:border-[#6E3218] text-sm font-bold shadow-[0_3px_0_#08090B] active:translate-y-[1px] inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {joiningRoom ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin text-[#0284C7]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#A75A32]" />
                         Connecting...
                       </>
                     ) : (
                       <>
-                        <Users className="w-4 h-4 text-[#0284C7]" />
+                        <Users className="w-4 h-4 text-[#A75A32]" />
                         Join Room
                       </>
                     )}
                   </button>
 
                   {joinError && (
-                    <p role="alert" className="text-xs font-medium text-rose-600">
+                    <p role="alert" className="text-xs font-medium text-[#A75A32]">
                       {joinError}
                     </p>
                   )}
@@ -570,19 +570,19 @@ export function PlayWithFriends({
         {/* =================================================================
             SUBSECTION: Find Games to Play Together
            ================================================================= */}
-        <div className="space-y-5 pt-4 border-t border-slate-200/80">
+        <div className="space-y-5 pt-4 border-t border-[#29221D]">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              <h3 className="text-xl sm:text-2xl font-black text-[#F5F2EF] tracking-tight">
                 Find Games to Play Together
               </h3>
-              <p className="text-sm text-slate-500 mt-0.5">
+              <p className="text-sm text-[#A49B93] mt-0.5">
                 Real-time online arenas with private friend rooms and quick matchmaking.
               </p>
             </div>
             <Link
               href="/category/multiplayer"
-              className="text-sm font-bold text-[#0369A1] hover:text-[#0284C7] self-start sm:self-auto"
+              className="text-sm font-bold text-[#A75A32] hover:text-[#F5F2EF] self-start sm:self-auto"
             >
               Explore Multiplayer →
             </Link>
@@ -593,14 +593,14 @@ export function PlayWithFriends({
               {Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-64 rounded-[1.5rem] bg-slate-100 border border-slate-200 animate-pulse"
+                  className="h-64 rounded-[1.5rem] bg-[#141210] border border-[#29221D] animate-pulse"
                 />
               ))}
             </div>
           ) : multiplayerGames.length === 0 ? (
-            <div className="rounded-3xl bg-[#F8FAFC] border border-slate-200 p-8 text-center text-sm text-slate-500">
+            <div className="rounded-3xl bg-[#141210] border border-[#29221D] p-8 text-center text-sm text-[#A49B93]">
               No multiplayer titles are published right now. Check back soon or{' '}
-              <Link href="/games" className="text-[#0284C7] font-bold underline">
+              <Link href="/games" className="text-[#A75A32] font-bold underline">
                 browse single-player games
               </Link>
               .
@@ -610,10 +610,10 @@ export function PlayWithFriends({
               {multiplayerGames.map((game) => (
                 <article
                   key={game.id}
-                  className="w-[86%] sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)] shrink-0 snap-start rounded-[1.5rem] bg-white border border-slate-200 hover:border-[#7DD3FC] shadow-[0_12px_30px_-16px_rgba(15,23,42,0.14)] overflow-hidden flex flex-col justify-between transition-all"
+                  className="w-[86%] sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)] shrink-0 snap-start rounded-[1.5rem] bg-[#141210] border border-[#29221D] hover:border-[#6E3218] shadow-[0_12px_30px_-16px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col justify-between transition-all"
                 >
                   <Link href={`/games/${game.slug}`} className="block group">
-                    <div className="relative aspect-[16/10] bg-[#F0F9FF] overflow-hidden">
+                    <div className="relative aspect-[16/10] bg-[#08090B] overflow-hidden">
                       <GameThumbnailImage
                         src={game.thumbnail}
                         slug={game.slug}
@@ -630,18 +630,18 @@ export function PlayWithFriends({
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                     <div className="space-y-1.5">
                       <Link href={`/games/${game.slug}`}>
-                        <h4 className="font-extrabold text-lg text-slate-900 hover:text-[#0284C7] transition-colors">
+                        <h4 className="font-extrabold text-lg text-[#F5F2EF] hover:text-[#A75A32] transition-colors">
                           {game.title}
                         </h4>
                       </Link>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] font-bold text-[#0369A1]">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#321509]/70 border border-[#6E3218] font-bold text-[#F5F2EF]">
                           {game.playerMode === 'both'
                             ? 'Solo & Online Multiplayer'
                             : 'Online Multiplayer'}
                         </span>
                         {game.multiplayerConfig?.maxPlayers && (
-                          <span className="text-slate-500 font-semibold">
+                          <span className="text-[#A49B93] font-semibold">
                             Up to {game.multiplayerConfig.maxPlayers} players
                           </span>
                         )}
@@ -651,14 +651,14 @@ export function PlayWithFriends({
                     <div className="flex items-center gap-2.5">
                       <Link
                         href={`/play/${game.slug}?mode=matchmaking`}
-                        className="flex-1 h-10 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#0369A1] transition-colors"
+                        className="flex-1 h-10 rounded-xl bg-[#6E3218] hover:bg-[#8B4525] border border-[#A75A32]/50 text-[#F5F2EF] text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#321509] transition-colors"
                       >
-                        <Play className="w-3.5 h-3.5 fill-white" />
+                        <Play className="w-3.5 h-3.5 fill-[#F5F2EF]" />
                         Play Together
                       </Link>
                       <Link
                         href={`/games/${game.slug}`}
-                        className="h-10 px-3.5 rounded-xl bg-white hover:bg-[#F0F9FF] border border-slate-300 text-xs font-bold text-slate-700 inline-flex items-center justify-center transition-colors"
+                        className="h-10 px-3.5 rounded-xl bg-[#100F0D] hover:bg-[#191512] border border-[#29221D] hover:border-[#6E3218] text-xs font-bold text-[#F5F2EF] inline-flex items-center justify-center transition-colors"
                       >
                         Lobby
                       </Link>

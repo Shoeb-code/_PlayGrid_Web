@@ -17,7 +17,7 @@ export default async function PlayGamePage({
   }
 
   return (
-    <Suspense fallback={<div className="max-w-7xl mx-auto px-6 py-12 text-slate-400">Loading player...</div>}>
+    <Suspense fallback={<div className="max-w-7xl mx-auto px-6 py-12 text-[#A49B93]">Loading player...</div>}>
       <GamePlayerClient game={data.game} />
     </Suspense>
   );

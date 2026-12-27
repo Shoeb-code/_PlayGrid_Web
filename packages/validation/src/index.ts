@@ -158,15 +158,91 @@ export function isAllowedGameUrl(urlString: string, allowedOrigins: string[]): b
 }
 
 export function validateUploadMetadata(filename: string, mimeType: string, sizeBytes: number): { valid: boolean; error?: string } {
-  const allowedMime = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+  const allowedMime = ['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/svg+xml'];
   if (!allowedMime.includes(mimeType)) {
-    return { valid: false, error: 'Unsupported image format. Allowed: PNG, JPEG, WebP, SVG.' };
+    return { valid: false, error: 'Unsupported image format. Allowed: PNG, JPEG, WebP, AVIF, SVG.' };
   }
-  if (sizeBytes <= 0 || sizeBytes > 5 * 1024 * 1024) {
-    return { valid: false, error: 'File size must be between 1 byte and 5 MB.' };
+  if (sizeBytes <= 0 || sizeBytes > 8 * 1024 * 1024) {
+    return { valid: false, error: 'File size must be between 1 byte and 8 MB.' };
   }
   if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
     return { valid: false, error: 'Filename contains disallowed characters.' };
   }
   return { valid: true };
 }
+
+export function isValidHeroDestination(destination: string, type: 'internal' | 'external'): boolean {
+  const clean = destination.trim();
+  if (!clean) return false;
+  if (type === 'internal') {
+    return (clean.startsWith('/') || clean.startsWith('#')) && !clean.startsWith('//') && !clean.includes('..');
+  }
+  try {
+    const parsed = new URL(clean);
+    return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'));
+  } catch {
+    return false;
+  }
+}
+
+export function isValidHeroImagePath(url: string): boolean {
+  const clean = url.trim();
+  if (!clean) return true;
+  if (clean.startsWith('/') && !clean.startsWith('//') && !clean.includes('..')) return true;
+  try {
+    const parsed = new URL(clean);
+    return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'));
+  } catch {
+    return false;
+  }
+}
+
+export const HeroButtonSchema = z.object({
+  enabled: z.boolean(),
+  label: z.string().trim().min(1).max(36),
+  icon: z.enum(['play', 'gamepad', 'compass', 'sparkles', 'zap', 'trophy']).default('play'),
+  destinationType: z.enum(['internal', 'external']).default('internal'),
+  destination: z.string().trim().min(1).max(400),
+  openInNewTab: z.boolean().default(false),
+}).superRefine((btn, ctx) => {
+  if (btn.enabled && !isValidHeroDestination(btn.destination, btn.destinationType)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['destination'],
+      message:
+        btn.destinationType === 'internal'
+          ? 'Internal routes must start with / or #.'
+          : 'External URLs must use valid https:// addresses.',
+    });
+  }
+});
+
+export const HomepageHeroUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  headingLine1: z.string().trim().min(1).max(80),
+  headingLine2: z.string().trim().max(80),
+  highlightedText: z.string().trim().max(80),
+  description: z.string().trim().max(320),
+  supportingText: z.string().trim().max(180).default(''),
+  desktopBackgroundImage: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop background image path'),
+  mobileBackgroundImage: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile background image path'),
+  backgroundPositionX: z.number().min(0).max(100),
+  backgroundPositionY: z.number().min(0).max(100),
+  backgroundZoom: z.number().min(1).max(1.25),
+  overlayOpacity: z.number().min(0).max(0.9),
+  vignetteIntensity: z.number().min(0).max(1),
+  bottomFadeOpacity: z.number().min(0).max(1),
+  heroHeight: z.enum(['compact', 'standard', 'cinematic', 'fullscreen']),
+  headingSize: z.enum(['md', 'lg', 'xl']),
+  contentAlignment: z.enum(['left', 'center', 'right']),
+  contentVerticalPosition: z.enum(['top', 'center', 'bottom']),
+  headingMaxWidth: z.number().int().min(480).max(1200),
+  descriptionMaxWidth: z.number().int().min(360).max(960),
+  buttonStyle: z.enum(['3d-extruded', 'metallic', 'outline']),
+  buttonSize: z.enum(['md', 'lg', 'xl']),
+  buttonSpacing: z.number().int().min(8).max(36),
+  primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Primary color must be a 6-digit hex color'),
+  primaryButton: HeroButtonSchema,
+  secondaryButton: HeroButtonSchema,
+});

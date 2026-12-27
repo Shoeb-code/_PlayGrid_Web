@@ -110,11 +110,11 @@ function CozyLoungeDiorama({
 
       <ContactShadows
         position={[0, -1.04, 0]}
-        opacity={0.28}
+        opacity={0.4}
         scale={6}
         blur={2.4}
         far={2.8}
-        color="#0369A1"
+        color="#321509"
       />
     </group>
   );
@@ -153,24 +153,24 @@ export default function RelaxationSceneCanvas({
       }}
       className="w-full h-full"
     >
-      <ambientLight intensity={0.5} color="#F8FAFC" />
-      <hemisphereLight args={['#E0F2FE', '#CBD5E1', 0.58]} />
+      <ambientLight intensity={0.5} color="#F5F2EF" />
+      <hemisphereLight args={['#F5F2EF', '#29221D', 0.58]} />
 
       <directionalLight
         position={[4.5, 6.5, 5]}
         intensity={1.45}
-        color="#FFFFFF"
+        color="#F5F2EF"
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0003}
       />
-      <directionalLight position={[-4, 3, 2]} intensity={0.55} color="#BAE6FD" />
-      <directionalLight position={[-1, 4, -5]} intensity={0.9} color="#7DD3FC" />
+      <directionalLight position={[-4, 3, 2]} intensity={0.7} color="#A75A32" />
+      <directionalLight position={[-1, 4, -5]} intensity={0.95} color="#8B4525" />
 
       <Environment resolution={128}>
-        <Lightformer form="rect" intensity={1.7} position={[0, 5, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[6, 4, 1]} color="#FFFFFF" />
-        <Lightformer form="circle" intensity={1.1} position={[4, 2, 3]} scale={3} color="#F0F9FF" />
-        <Lightformer form="rect" intensity={0.9} position={[-4, 1.5, -2]} scale={[5, 3, 1]} color="#BAE6FD" />
+        <Lightformer form="rect" intensity={1.7} position={[0, 5, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[6, 4, 1]} color="#F5F2EF" />
+        <Lightformer form="circle" intensity={1.1} position={[4, 2, 3]} scale={3} color="#A75A32" />
+        <Lightformer form="rect" intensity={0.9} position={[-4, 1.5, -2]} scale={[5, 3, 1]} color="#6E3218" />
       </Environment>
 
       <Suspense fallback={null}>

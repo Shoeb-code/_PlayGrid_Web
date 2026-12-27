@@ -2,12 +2,17 @@
 @source "../../../../packages/ui/src";
 
 :root {
-  --bg-canvas: #faf8ff;
-  --bg-surface: #ffffff;
-  --bg-lavender: #f3effd;
-  --border-soft: #e7e1fa;
-  --text-main: #1e1b4b;
-  --accent-purple: #7c3aed;
+  --bg-canvas: #08090B;
+  --bg-surface: #141210;
+  --bg-secondary: #100F0D;
+  --border-soft: #29221D;
+  --text-main: #F5F2EF;
+  --text-secondary: #A49B93;
+  --accent-copper: #6E3218;
+  --accent-copper-hover: #8B4525;
+  --accent-copper-highlight: #A75A32;
+  --accent-copper-dark: #51230F;
+  --accent-copper-deep: #321509;
 }
 
 html,

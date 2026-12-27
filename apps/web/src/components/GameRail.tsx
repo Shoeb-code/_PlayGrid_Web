@@ -30,17 +30,17 @@ export function GameRail({
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-0.5">
           <div className="flex items-center gap-3">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">{title}</h2>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#F5F2EF] tracking-tight">{title}</h2>
             {href && (
               <Link
                 href={href}
-                className="text-xs font-bold text-[#0369A1] hover:text-[#0284C7] bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] px-3 py-1 rounded-xl transition-colors"
+                className="text-xs font-bold text-[#F5F2EF] hover:text-[#A75A32] bg-[#141210] hover:bg-[#1A1512] border border-[#29221D] hover:border-[#6E3218] px-3 py-1 rounded-xl transition-colors"
               >
                 View all →
               </Link>
             )}
           </div>
-          {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+          {subtitle && <p className="text-sm text-[#A49B93]">{subtitle}</p>}
         </div>
 
         <div className="hidden sm:flex items-center gap-2">
@@ -48,7 +48,7 @@ export function GameRail({
             type="button"
             onClick={() => scrollByAmount(-1)}
             aria-label={`Scroll ${title} left`}
-            className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0284C7] hover:border-[#7DD3FC] shadow-sm cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[#141210] border border-[#29221D] flex items-center justify-center text-[#A49B93] hover:text-[#F5F2EF] hover:border-[#6E3218] shadow-sm cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -56,7 +56,7 @@ export function GameRail({
             type="button"
             onClick={() => scrollByAmount(1)}
             aria-label={`Scroll ${title} right`}
-            className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0284C7] hover:border-[#7DD3FC] shadow-sm cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[#141210] border border-[#29221D] flex items-center justify-center text-[#A49B93] hover:text-[#F5F2EF] hover:border-[#6E3218] shadow-sm cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

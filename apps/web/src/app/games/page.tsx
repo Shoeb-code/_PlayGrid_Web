@@ -57,20 +57,20 @@ function GamesDiscoveryContent() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-extrabold text-[#1E1B4B] tracking-tight">Discover Games</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-3xl font-extrabold text-[#F5F2EF] tracking-tight">Discover Games</h1>
+          <p className="text-sm text-[#A49B93]">
             Filter instant 3D Babylon.js titles, real-time Colyseus multiplayer arenas, and HTML5 classics.
           </p>
         </div>
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-[#A49B93]">
           {gamesQuery.data ? `${gamesQuery.data.total} games found` : 'Loading catalog...'}
         </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="rounded-3xl bg-white border border-[#E7E1FA] shadow-sm p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
+      <div className="rounded-3xl bg-[#141210] border border-[#29221D] shadow-sm p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
         <div className="relative lg:col-span-2">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#A49B93] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => {
@@ -89,7 +89,7 @@ function GamesDiscoveryContent() {
             setPage(1);
           }}
           aria-label="Filter by category"
-          className="h-11 px-3 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-sm text-[#1E1B4B] focus:outline-none focus:border-violet-400"
+          className="h-11 px-3 rounded-xl bg-[#08090B] border border-[#29221D] text-sm text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
         >
           <option value="all">All Categories</option>
           {(categoriesQuery.data?.categories ?? []).map((cat) => (
@@ -107,7 +107,7 @@ function GamesDiscoveryContent() {
               setPage(1);
             }}
             aria-label="Filter by player mode"
-            className="flex-1 h-11 px-2.5 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-sm text-[#1E1B4B]"
+            className="flex-1 h-11 px-2.5 rounded-xl bg-[#08090B] border border-[#29221D] text-sm text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
           >
             <option value="all">All Modes</option>
             <option value="singleplayer">Single-Player</option>
@@ -121,7 +121,7 @@ function GamesDiscoveryContent() {
               setPage(1);
             }}
             aria-label="Filter by dimension"
-            className="w-24 h-11 px-2.5 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-sm text-[#1E1B4B]"
+            className="w-24 h-11 px-2.5 rounded-xl bg-[#08090B] border border-[#29221D] text-sm text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
           >
             <option value="all">2D/3D</option>
             <option value="3d">3D</option>
@@ -136,7 +136,7 @@ function GamesDiscoveryContent() {
             setPage(1);
           }}
           aria-label="Sort games"
-          className="h-11 px-3 rounded-2xl bg-[#F8F6FF] border border-[#DFD8F7] text-sm text-[#1E1B4B]"
+          className="h-11 px-3 rounded-xl bg-[#08090B] border border-[#29221D] text-sm text-[#F5F2EF] focus:outline-none focus:border-[#A75A32]"
         >
           <option value="popular">Sort: Popular</option>
           <option value="most_played">Sort: Most Played</option>
@@ -149,14 +149,14 @@ function GamesDiscoveryContent() {
       {gamesQuery.isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-64 rounded-3xl bg-white/70 animate-pulse border border-[#E7E1FA]" />
+            <div key={i} className="h-64 rounded-3xl bg-[#141210] animate-pulse border border-[#29221D]" />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-[#E7E1FA] p-12 text-center space-y-3">
-          <SlidersHorizontal className="w-8 h-8 text-violet-400 mx-auto" />
-          <h3 className="text-lg font-bold text-[#1E1B4B]">No matching games found</h3>
-          <p className="text-sm text-slate-500">Try clearing filters or searching another genre.</p>
+        <div className="rounded-3xl bg-[#141210] border border-[#29221D] p-12 text-center space-y-3">
+          <SlidersHorizontal className="w-8 h-8 text-[#A75A32] mx-auto" />
+          <h3 className="text-lg font-bold text-[#F5F2EF]">No matching games found</h3>
+          <p className="text-sm text-[#A49B93]">Try clearing filters or searching another genre.</p>
           <Button
             variant="secondary"
             onClick={() => {
@@ -189,7 +189,7 @@ function GamesDiscoveryContent() {
           >
             Previous
           </Button>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-[#A49B93]">
             Page {page} of {totalPages}
           </span>
           <Button
@@ -208,7 +208,7 @@ function GamesDiscoveryContent() {
 
 export default function GamesPage() {
   return (
-    <Suspense fallback={<div className="max-w-7xl mx-auto px-6 py-12 text-slate-400">Loading discovery...</div>}>
+    <Suspense fallback={<div className="max-w-7xl mx-auto px-6 py-12 text-[#A49B93]">Loading discovery...</div>}>
       <GamesDiscoveryContent />
     </Suspense>
   );

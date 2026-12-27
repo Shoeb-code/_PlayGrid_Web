@@ -35,12 +35,12 @@ export function DiscoveryControls({
         compact ? 'flex-wrap justify-center' : 'flex-wrap justify-end'
       }`}
     >
-      <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-white/95 backdrop-blur-md border border-[#BAE6FD] shadow-[0_10px_24px_-12px_rgba(2,132,199,0.22)]">
+      <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#141210]/95 backdrop-blur-md border border-[#29221D] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.8)]">
         <button
           type="button"
           onClick={stepPrev}
           aria-label="Previous portal"
-          className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#0284C7] hover:bg-[#F0F9FF] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+          className="w-8 h-8 rounded-xl flex items-center justify-center text-[#A49B93] hover:text-[#F5F2EF] hover:bg-[#191512] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -55,10 +55,10 @@ export function DiscoveryControls({
                 onClick={() => onSelectIndex(idx)}
                 aria-label={`Select ${entry.game.title} portal`}
                 aria-pressed={active}
-                className={`h-8 px-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
+                className={`h-8 px-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] ${
                   active
-                    ? 'bg-[#0284C7] text-white shadow-[0_4px_10px_-3px_rgba(2,132,199,0.45)]'
-                    : 'text-slate-600 hover:text-[#0284C7] hover:bg-[#F0F9FF]'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50 shadow-[0_2px_0_#321509]'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF] hover:bg-[#191512]'
                 }`}
               >
                 <span className="sm:hidden">{idx + 1}</span>
@@ -74,7 +74,7 @@ export function DiscoveryControls({
           type="button"
           onClick={stepNext}
           aria-label="Next portal"
-          className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#0284C7] hover:bg-[#F0F9FF] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+          className="w-8 h-8 rounded-xl flex items-center justify-center text-[#A49B93] hover:text-[#F5F2EF] hover:bg-[#191512] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -86,7 +86,7 @@ export function DiscoveryControls({
           onClick={onResetAngle}
           aria-label="Reset island camera angle"
           title="Reset island angle"
-          className="w-10 h-10 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 hover:border-[#7DD3FC] text-slate-600 hover:text-[#0284C7] shadow-sm flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+          className="w-10 h-10 rounded-2xl bg-[#141210]/95 backdrop-blur-md border border-[#29221D] hover:border-[#6E3218] text-[#A49B93] hover:text-[#F5F2EF] shadow-sm flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
         >
           <RotateCcw className="w-4 h-4" />
         </button>

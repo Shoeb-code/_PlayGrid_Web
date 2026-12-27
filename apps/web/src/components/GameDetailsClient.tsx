@@ -99,7 +99,7 @@ export function GameDetailsClient({
       {/* Main Hero Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-6">
-          <div className="relative aspect-video rounded-3xl overflow-hidden border border-[#E7E1FA] bg-white shadow-xl">
+          <div className="relative aspect-video rounded-3xl overflow-hidden border border-[#29221D] bg-[#141210] shadow-xl">
             <GameThumbnailImage
               src={game.bannerImage ?? game.thumbnail}
               slug={game.slug}
@@ -113,32 +113,32 @@ export function GameDetailsClient({
           </div>
 
           <SurfaceCard className="p-6 space-y-4">
-            <h2 className="text-lg font-bold text-[#1E1B4B]">About {game.title}</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">{game.description}</p>
+            <h2 className="text-lg font-bold text-[#F5F2EF]">About {game.title}</h2>
+            <p className="text-sm text-[#A49B93] leading-relaxed">{game.description}</p>
 
-            <div className="pt-2 border-t border-[#EFEAFB] space-y-2">
-              <h3 className="text-sm font-bold text-[#1E1B4B]">How to Play</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{game.instructions}</p>
+            <div className="pt-2 border-t border-[#29221D] space-y-2">
+              <h3 className="text-sm font-bold text-[#F5F2EF]">How to Play</h3>
+              <p className="text-sm text-[#A49B93] leading-relaxed">{game.instructions}</p>
             </div>
           </SurfaceCard>
 
           <SurfaceCard className="p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Keyboard className="w-4 h-4 text-indigo-400" />
-              <h2 className="text-lg font-bold text-[#1E1B4B]">Controls</h2>
+              <Keyboard className="w-4 h-4 text-[#A75A32]" />
+              <h2 className="text-lg font-bold text-[#F5F2EF]">Controls</h2>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {game.controls.map((ctrl) => (
                 <div
                   key={ctrl.action}
-                  className="flex items-center justify-between p-3 rounded-2xl bg-[#F8F6FF] border border-[#E7E1FA]"
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#100F0D] border border-[#29221D]"
                 >
-                  <span className="text-xs font-semibold text-slate-700">{ctrl.action}</span>
+                  <span className="text-xs font-semibold text-[#F5F2EF]">{ctrl.action}</span>
                   <div className="flex items-center gap-1.5">
                     {ctrl.keys.map((k) => (
                       <kbd
                         key={k}
-                        className="px-2 py-0.5 text-[11px] font-mono rounded-md bg-white text-[#1E1B4B] border border-[#DDD5F8]"
+                        className="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#08090B] text-[#F5F2EF] border border-[#29221D]"
                       >
                         {k}
                       </kbd>
@@ -155,7 +155,7 @@ export function GameDetailsClient({
           <SurfaceCard className="p-6 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="accent">
-                <Box className="w-3 h-3" />
+                <Box className="w-3 h-3 text-[#A75A32]" />
                 {game.engine.toUpperCase()} · {game.gameType.toUpperCase()}
               </Badge>
               <Badge variant={isMultiplayer ? 'emerald' : 'default'}>
@@ -163,14 +163,14 @@ export function GameDetailsClient({
                 {isMultiplayer ? 'Multiplayer' : 'Single Player'}
               </Badge>
               <Badge variant="amber">
-                <Star className="w-3 h-3 fill-amber-400" />
+                <Star className="w-3 h-3 fill-[#A75A32] text-[#A75A32]" />
                 {game.rating.toFixed(1)}
               </Badge>
             </div>
 
             <div>
-              <h1 className="text-3xl font-black text-[#1E1B4B] tracking-tight">{game.title}</h1>
-              <p className="text-sm text-slate-600 mt-1">{game.shortDescription}</p>
+              <h1 className="text-3xl font-black text-[#F5F2EF] tracking-tight">{game.title}</h1>
+              <p className="text-sm text-[#A49B93] mt-1">{game.shortDescription}</p>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -178,7 +178,7 @@ export function GameDetailsClient({
                 <Link
                   key={cat}
                   href={`/category/${cat}`}
-                  className="px-3 py-1 rounded-full bg-[#F5F2FF] border border-[#E7E1FA] text-xs font-semibold text-violet-700 hover:bg-violet-100 capitalize"
+                  className="px-3 py-1 rounded-full bg-[#100F0D] border border-[#29221D] text-xs font-semibold text-[#F5F2EF] hover:border-[#6E3218] hover:text-[#A75A32] capitalize transition-colors"
                 >
                   {cat.replace('-', ' ')}
                 </Link>
@@ -188,7 +188,7 @@ export function GameDetailsClient({
             <div className="flex items-center gap-3 pt-1">
               <Link href={`/play/${game.slug}`} className="flex-1">
                 <Button size="lg" className="w-full">
-                  <Play className="w-4 h-4 fill-white" />
+                  <Play className="w-4 h-4 fill-[#F5F2EF]" />
                   {isMultiplayer ? 'Play Online Now' : 'Play Now'}
                 </Button>
               </Link>
@@ -200,13 +200,13 @@ export function GameDetailsClient({
                 aria-label="Favorite game"
                 title="Save to favorites"
               >
-                <Heart className={`w-4 h-4 ${favorited ? 'fill-rose-500 text-rose-500' : 'text-slate-300'}`} />
+                <Heart className={`w-4 h-4 ${favorited ? 'fill-[#A75A32] text-[#A75A32]' : 'text-[#A49B93]'}`} />
               </Button>
             </div>
 
             {isMultiplayer && (
-              <div className="pt-4 border-t border-[#EFEAFB] space-y-3">
-                <h3 className="text-sm font-bold text-[#1E1B4B]">Multiplayer Options</h3>
+              <div className="pt-4 border-t border-[#29221D] space-y-3">
+                <h3 className="text-sm font-bold text-[#F5F2EF]">Multiplayer Options</h3>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link href={`/play/${game.slug}?mode=matchmaking`}>
                     <Button variant="secondary" className="w-full" size="md">
@@ -221,7 +221,7 @@ export function GameDetailsClient({
                 </div>
 
                 <form onSubmit={handleJoinRoom} className="space-y-2 pt-1">
-                  <label className="block text-xs text-slate-400">Join Friend Room by Code</label>
+                  <label className="block text-xs text-[#A49B93]">Join Friend Room by Code</label>
                   <div className="flex gap-2">
                     <Input
                       value={roomCode}
@@ -234,23 +234,23 @@ export function GameDetailsClient({
                       Join Room
                     </Button>
                   </div>
-                  {roomError && <p className="text-xs text-rose-400">{roomError}</p>}
+                  {roomError && <p className="text-xs text-[#A75A32]">{roomError}</p>}
                 </form>
               </div>
             )}
 
-            <div className="pt-4 border-t border-[#EFEAFB] grid grid-cols-2 gap-4 text-xs">
+            <div className="pt-4 border-t border-[#29221D] grid grid-cols-2 gap-4 text-xs">
               <div>
-                <span className="text-slate-500 block">Supported Devices</span>
-                <div className="flex items-center gap-2 mt-1 text-[#1E1B4B]">
+                <span className="text-[#A49B93] block">Supported Devices</span>
+                <div className="flex items-center gap-2 mt-1 text-[#F5F2EF]">
                   {game.supportedDevices.includes('desktop') && <span title="Desktop"><Laptop className="w-4 h-4" /></span>}
                   {game.supportedDevices.includes('tablet') && <span title="Tablet"><Tablet className="w-4 h-4" /></span>}
                   {game.supportedDevices.includes('mobile') && <span title="Mobile"><Smartphone className="w-4 h-4" /></span>}
                 </div>
               </div>
               <div>
-                <span className="text-slate-500 block">Total Plays</span>
-                <span className="text-[#1E1B4B] font-bold mt-1 block">
+                <span className="text-[#A49B93] block">Total Plays</span>
+                <span className="text-[#F5F2EF] font-bold mt-1 block">
                   {game.playCount.toLocaleString()}
                 </span>
               </div>
@@ -262,7 +262,7 @@ export function GameDetailsClient({
       {/* Similar Games */}
       {similar.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-extrabold text-[#1E1B4B]">Similar Games</h2>
+          <h2 className="text-xl font-extrabold text-[#F5F2EF]">Similar Games</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {similar.map((item) => (
               <GameCard key={item.id} game={item} />

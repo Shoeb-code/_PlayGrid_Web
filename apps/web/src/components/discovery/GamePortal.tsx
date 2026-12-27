@@ -111,9 +111,9 @@ export function GamePortal({
       <mesh position={[0, 0.08, 0]} receiveShadow castShadow>
         <cylinderGeometry args={[0.42, 0.52, 0.16, 28]} />
         <meshPhysicalMaterial
-          color={active ? '#E0F2FE' : '#F8FAFC'}
+          color={active ? '#29221D' : '#141210'}
           roughness={0.35}
-          metalness={0.05}
+          metalness={0.25}
           clearcoat={0.25}
         />
       </mesh>
@@ -122,7 +122,7 @@ export function GamePortal({
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.165, 0]}>
         <ringGeometry args={[0.31, 0.4, 32]} />
         <meshBasicMaterial
-          color={active ? '#0284C7' : '#7DD3FC'}
+          color={active ? '#A75A32' : '#6E3218'}
           transparent
           opacity={active ? 0.92 : 0.45}
         />
@@ -132,9 +132,9 @@ export function GamePortal({
       <mesh ref={ringRef} position={[0, 0.62, 0]} castShadow>
         <torusGeometry args={[0.44, active ? 0.068 : 0.055, 18, 42]} />
         <meshPhysicalMaterial
-          color={active ? '#0284C7' : '#0369A1'}
+          color={active ? '#A75A32' : '#6E3218'}
           roughness={0.24}
-          metalness={0.35}
+          metalness={0.55}
           clearcoat={0.6}
         />
       </mesh>
@@ -144,11 +144,11 @@ export function GamePortal({
         <circleGeometry args={[0.39, 32]} />
         <meshPhysicalMaterial
           ref={coreMatRef}
-          color="#BAE6FD"
-          emissive="#0284C7"
-          emissiveIntensity={0.2}
+          color="#A75A32"
+          emissive="#6E3218"
+          emissiveIntensity={0.24}
           roughness={0.15}
-          metalness={0.1}
+          metalness={0.15}
           transparent
           opacity={active ? 0.62 : 0.34}
           side={THREE.DoubleSide}

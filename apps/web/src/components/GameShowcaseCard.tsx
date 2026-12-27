@@ -104,7 +104,7 @@ export function GameShowcaseCard({
             : undefined
         }
         whileHover={prefersReducedMotion ? undefined : { y: -6 }}
-        className={`group relative h-full rounded-[1.75rem] bg-white border border-slate-200/90 hover:border-[#7DD3FC] shadow-[0_16px_36px_-18px_rgba(15,23,42,0.16),0_2px_8px_rgba(2,132,199,0.06)] hover:shadow-[0_26px_52px_-18px_rgba(2,132,199,0.28),0_8px_18px_-6px_rgba(15,23,42,0.1)] transition-[border-color,box-shadow] duration-300 overflow-hidden flex ${
+        className={`group relative h-full rounded-[1.75rem] bg-[#141210] border border-[#29221D] hover:border-[#6E3218] shadow-[0_16px_36px_-18px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(245,242,239,0.04)] hover:shadow-[0_26px_52px_-18px_rgba(110,50,24,0.45),0_8px_18px_-6px_rgba(0,0,0,0.75)] transition-[border-color,box-shadow] duration-300 overflow-hidden flex ${
           isHorizontal ? 'flex-col sm:flex-row' : 'flex-col justify-between'
         }`}
       >
@@ -112,12 +112,12 @@ export function GameShowcaseCard({
         <Link
           href={`/games/${game.slug}`}
           aria-label={`Open ${game.title} details`}
-          className="absolute inset-0 z-10 rounded-[1.75rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] focus-visible:ring-inset"
+          className="absolute inset-0 z-10 rounded-[1.75rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] focus-visible:ring-inset"
         />
 
         {/* Immersive 3D Artwork Window */}
         <div
-          className={`relative overflow-hidden bg-[#F0F9FF] shrink-0 ${
+          className={`relative overflow-hidden bg-[#08090B] shrink-0 ${
             isFeatured
               ? 'aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[275px]'
               : isHorizontal
@@ -147,13 +147,13 @@ export function GameShowcaseCard({
           {/* Subtle Studio Specular Reflection */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0284C7]/[0.05] via-transparent to-white/30 opacity-70 group-hover:opacity-100 transition-opacity duration-300"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#6E3218]/[0.08] via-transparent to-[#F5F2EF]/[0.07] opacity-70 group-hover:opacity-100 transition-opacity duration-300"
           />
 
           {/* Bottom Scrim for Play Now Readability */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/50 via-slate-950/15 to-transparent transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08090B]/85 via-[#08090B]/30 to-transparent transition-opacity duration-200 ${
               isFeatured || isTouch
                 ? 'opacity-80'
                 : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
@@ -164,7 +164,7 @@ export function GameShowcaseCard({
           {!isHorizontal && (
             <Link
               href={`/play/${game.slug}`}
-              className={`absolute bottom-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-extrabold shadow-[0_4px_0_#0369A1,0_12px_22px_-6px_rgba(2,132,199,0.55)] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+              className={`absolute bottom-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 rounded-xl bg-[#6E3218] hover:bg-[#8B4525] text-[#F5F2EF] border border-[#A75A32]/60 font-extrabold shadow-[0_4px_0_#321509,0_12px_22px_-6px_rgba(0,0,0,0.75)] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] ${
                 isFeatured ? 'px-4 py-2.5 text-sm' : 'px-3.5 py-2 text-xs'
               } ${
                 isFeatured || isTouch
@@ -172,7 +172,7 @@ export function GameShowcaseCard({
                   : 'opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0'
               }`}
             >
-              <Play className="w-3.5 h-3.5 fill-white" />
+              <Play className="w-3.5 h-3.5 fill-[#F5F2EF]" />
               Play Now
             </Link>
           )}
@@ -180,7 +180,7 @@ export function GameShowcaseCard({
 
         {/* Clean Prioritized Metadata: Title -> Category -> Optional Real Duration/Description -> Play */}
         <div
-          className={`flex flex-col justify-between gap-3 bg-white ${
+          className={`flex flex-col justify-between gap-3 bg-[#141210] ${
             isFeatured
               ? 'p-5 sm:p-6'
               : isHorizontal
@@ -190,25 +190,25 @@ export function GameShowcaseCard({
         >
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0284C7] capitalize">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#A75A32] capitalize">
                 {game.primaryCategory.replace('-', ' ')}
               </span>
 
               {matchMinutes ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0369A1] bg-[#F0F9FF] border border-[#BAE6FD] px-2 py-0.5 rounded-lg shrink-0">
-                  <Clock className="w-3 h-3 text-[#0284C7]" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F5F2EF] bg-[#100F0D] border border-[#29221D] px-2 py-0.5 rounded-lg shrink-0">
+                  <Clock className="w-3 h-3 text-[#A75A32]" />
                   {matchMinutes} min match
                 </span>
               ) : isMultiplayer ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0369A1] bg-[#F0F9FF] border border-[#BAE6FD] px-2 py-0.5 rounded-lg shrink-0">
-                  <Users className="w-3 h-3 text-[#0284C7]" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F5F2EF] bg-[#100F0D] border border-[#29221D] px-2 py-0.5 rounded-lg shrink-0">
+                  <Users className="w-3 h-3 text-[#A75A32]" />
                   Multiplayer
                 </span>
               ) : null}
             </div>
 
             <h4
-              className={`font-black text-slate-900 group-hover:text-[#0284C7] transition-colors tracking-tight ${
+              className={`font-black text-[#F5F2EF] group-hover:text-[#A75A32] transition-colors tracking-tight ${
                 isFeatured ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg truncate'
               }`}
             >
@@ -216,7 +216,7 @@ export function GameShowcaseCard({
             </h4>
 
             {(isFeatured || isHorizontal) && (
-              <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#A49B93] line-clamp-2 leading-relaxed">
                 {game.shortDescription}
               </p>
             )}
@@ -226,21 +226,21 @@ export function GameShowcaseCard({
             <div className="pt-1 flex items-center justify-between gap-3">
               <Link
                 href={`/play/${game.slug}`}
-                className="relative z-20 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-extrabold shadow-[0_4px_0_#0369A1,0_10px_18px_-6px_rgba(2,132,199,0.45)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+                className="relative z-20 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6E3218] hover:bg-[#8B4525] border border-[#A75A32]/60 text-[#F5F2EF] text-xs font-extrabold shadow-[0_4px_0_#321509,0_10px_18px_-6px_rgba(0,0,0,0.75)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
               >
-                <Play className="w-3.5 h-3.5 fill-white" />
+                <Play className="w-3.5 h-3.5 fill-[#F5F2EF]" />
                 Play Now
               </Link>
-              <span className="text-xs font-semibold text-slate-400 group-hover:text-[#0284C7] transition-colors">
+              <span className="text-xs font-semibold text-[#A49B93] group-hover:text-[#A75A32] transition-colors">
                 Details →
               </span>
             </div>
           ) : (
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-slate-500">
+            <div className="pt-2 border-t border-[#29221D] flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#A49B93]">
                 {game.gameType.toUpperCase()} Instant Play
               </span>
-              <span className="font-bold text-[#0369A1] group-hover:text-[#0284C7] transition-colors">
+              <span className="font-bold text-[#A75A32] group-hover:text-[#F5F2EF] transition-colors">
                 Details →
               </span>
             </div>

@@ -93,27 +93,27 @@ export function PopularRightNow({
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: 0.4 }}
       aria-labelledby="popular-right-now-heading"
-      className="py-12 sm:py-14 bg-[#FFFFFF] border-b border-slate-200/70"
+      className="py-12 sm:py-14 bg-[#08090B] border-b border-[#29221D]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] text-[11px] font-extrabold uppercase tracking-widest text-[#0284C7]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#141210] border border-[#6E3218] text-[11px] font-extrabold uppercase tracking-widest text-[#A75A32]">
               TRENDING GAMES
             </div>
 
             <div className="flex items-center gap-2.5">
               <h2
                 id="popular-right-now-heading"
-                className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight"
+                className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#F5F2EF] tracking-tight"
               >
                 Popular Right Now
               </h2>
               <TrendingStar3D />
             </div>
 
-            <p className="text-sm sm:text-base text-slate-600">
+            <p className="text-sm sm:text-base text-[#A49B93]">
               The games everyone&apos;s playing. Pick your next favorite.
             </p>
           </div>
@@ -126,7 +126,7 @@ export function PopularRightNow({
                   onClick={() => scrollByCards(-1)}
                   disabled={!canPrev}
                   aria-label="Previous trending games"
-                  className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:border-[#0284C7] hover:text-[#0284C7] text-slate-700 flex items-center justify-center shadow-sm disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] hover:text-[#A75A32] text-[#F5F2EF] flex items-center justify-center shadow-sm disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -135,7 +135,7 @@ export function PopularRightNow({
                   onClick={() => scrollByCards(1)}
                   disabled={!canNext}
                   aria-label="Next trending games"
-                  className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:border-[#0284C7] hover:text-[#0284C7] text-slate-700 flex items-center justify-center shadow-sm disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] hover:text-[#A75A32] text-[#F5F2EF] flex items-center justify-center shadow-sm disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -144,10 +144,10 @@ export function PopularRightNow({
 
             <Link
               href="/games?sort=popular"
-              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F0F9FF] hover:bg-[#E0F2FE] border border-[#BAE6FD] text-sm font-bold text-[#0369A1] transition-colors focus:outline-none focus:ring-2 focus:ring-[#0284C7]"
+              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#141210] hover:bg-[#321509]/70 border border-[#29221D] hover:border-[#6E3218] text-sm font-bold text-[#F5F2EF] transition-colors focus:outline-none focus:ring-2 focus:ring-[#A75A32]"
             >
               View All Games
-              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+              <ArrowRight className="w-4 h-4 text-[#A75A32] transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
           </div>
         </div>
@@ -158,18 +158,18 @@ export function PopularRightNow({
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="aspect-[4/3] rounded-[1.5rem] bg-slate-100 border border-slate-200 animate-pulse"
+                className="aspect-[4/3] rounded-[1.5rem] bg-[#141210] border border-[#29221D] animate-pulse"
               />
             ))}
           </div>
         ) : games.length === 0 ? (
-          <div className="rounded-3xl bg-[#F8FAFC] border border-slate-200 p-10 text-center space-y-3">
-            <p className="text-sm font-semibold text-slate-600">
+          <div className="rounded-3xl bg-[#141210] border border-[#29221D] p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#A49B93]">
               No trending games are published right now.
             </p>
             <Link
               href="/games"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0284C7] hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#A75A32] hover:underline"
             >
               Browse full catalog <ArrowRight className="w-4 h-4" />
             </Link>

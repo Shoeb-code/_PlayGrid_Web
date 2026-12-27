@@ -33,8 +33,8 @@ export default async function CategoryPage({
             href={`/category/${c.slug}`}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border shrink-0 transition-colors ${
               c.slug === slug
-                ? 'bg-[#0284C7] text-white border-[#0284C7]'
-                : 'bg-white text-slate-600 border-slate-200 hover:text-[#0284C7] hover:border-[#7DD3FC]'
+                ? 'bg-[#6E3218] text-[#F5F2EF] border-[#A75A32]/60 shadow-[0_2px_0_#321509]'
+                : 'bg-[#141210] text-[#A49B93] border-[#29221D] hover:text-[#F5F2EF] hover:border-[#6E3218]'
             }`}
           >
             {c.name}
@@ -42,18 +42,18 @@ export default async function CategoryPage({
         ))}
       </div>
 
-      <div className="rounded-3xl bg-[#F8FAFC] border border-slate-200 p-7 space-y-2">
-        <span className="text-xs font-extrabold uppercase tracking-widest text-[#0284C7]">
+      <div className="rounded-3xl bg-[#141210] border border-[#29221D] p-7 space-y-2">
+        <span className="text-xs font-extrabold uppercase tracking-widest text-[#A75A32]">
           Category Collection
         </span>
-        <h1 className="text-3xl font-black text-slate-900">{category.name}</h1>
-        <p className="text-sm text-slate-600 max-w-2xl">{category.description}</p>
+        <h1 className="text-3xl font-black text-[#F5F2EF]">{category.name}</h1>
+        <p className="text-sm text-[#A49B93] max-w-2xl">{category.description}</p>
       </div>
 
       {filteredGames.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-slate-200 p-12 text-center text-slate-500">
+        <div className="rounded-3xl bg-[#141210] border border-[#29221D] p-12 text-center text-[#A49B93]">
           No published games in this category yet. Check back soon or explore{' '}
-          <Link href="/games" className="text-[#0284C7] font-semibold underline">
+          <Link href="/games" className="text-[#A75A32] font-semibold underline">
             all games
           </Link>
           .

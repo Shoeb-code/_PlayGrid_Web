@@ -1,14 +1,20 @@
 import React from 'react';
 import { HomeClient } from '@/components/HomeClient';
-import { fetchCategoriesSafe, fetchGamesSafe, fetchLeaderboardSafe } from '@/lib/api-client';
+import {
+  fetchCategoriesSafe,
+  fetchGamesSafe,
+  fetchLeaderboardSafe,
+  fetchPublishedHeroSafe,
+} from '@/lib/api-client';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const [gamesRes, categories, leaderboard] = await Promise.all([
+  const [gamesRes, categories, leaderboard, hero] = await Promise.all([
     fetchGamesSafe('limit=40'),
     fetchCategoriesSafe(),
     fetchLeaderboardSafe('global', undefined, 10),
+    fetchPublishedHeroSafe(),
   ]);
 
   return (
@@ -16,6 +22,7 @@ export default async function HomePage() {
       games={gamesRes.items}
       categories={categories}
       leaderboard={leaderboard}
+      hero={hero}
     />
   );
 }

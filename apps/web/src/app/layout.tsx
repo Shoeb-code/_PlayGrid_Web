@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
+      <body className="min-h-screen flex flex-col bg-[#08090B] text-[#F5F2EF] selection:bg-[#6E3218] selection:text-[#F5F2EF]">
         <Providers>
           <Navbar />
           <main className="flex-1">{children}</main>

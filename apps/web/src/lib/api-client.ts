@@ -5,16 +5,20 @@ import {
   getCanonicalGameKey,
   getSimilarGames,
 } from '@playgrid/game-registry';
-import type {
-  AchievementItem,
-  AdminAnalytics,
-  CategorySummary,
-  DeveloperSubmission,
-  GameRegistryEntry,
-  GameSessionRecord,
-  LeaderboardEntry,
-  RoomSummary,
-  UserProfile,
+import {
+  createDefaultHomepageHeroConfig,
+  type AchievementItem,
+  type AdminAnalytics,
+  type CategorySummary,
+  type DeveloperSubmission,
+  type GameRegistryEntry,
+  type GameSessionRecord,
+  type HomepageHeroAdminState,
+  type HomepageHeroConfig,
+  type LeaderboardEntry,
+  type RoomSummary,
+  type UploadedMediaAsset,
+  type UserProfile,
 } from '@playgrid/shared-types';
 
 export const API_BASE =
@@ -195,6 +199,18 @@ export async function fetchLeaderboardSafe(
   }
 }
 
+export async function fetchPublishedHeroSafe(): Promise<HomepageHeroConfig> {
+  try {
+    const res = await apiFetch<{ hero: HomepageHeroConfig | null }>('/api/cms/hero', {
+      cache: 'no-store',
+    });
+    if (res.hero) return res.hero;
+    return createDefaultHomepageHeroConfig();
+  } catch {
+    return createDefaultHomepageHeroConfig();
+  }
+}
+
 export type ProfilePayload = {
   user: UserProfile;
   favorites: GameRegistryEntry[];
@@ -206,3 +222,4 @@ export type ProfilePayload = {
 export type AdminAnalyticsPayload = { analytics: AdminAnalytics };
 export type AdminSubmissionsPayload = { submissions: DeveloperSubmission[] };
 export type RoomPayload = { room: RoomSummary };
+export type { HomepageHeroAdminState, HomepageHeroConfig, UploadedMediaAsset };

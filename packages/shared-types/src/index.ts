@@ -170,3 +170,129 @@ export interface AdminAnalytics {
   }>;
   recentRooms: RoomSummary[];
 }
+
+export type HeroButtonIcon = 'play' | 'gamepad' | 'compass' | 'sparkles' | 'zap' | 'trophy';
+export type HeroButtonStyle = '3d-extruded' | 'metallic' | 'outline';
+export type HeroButtonSize = 'md' | 'lg' | 'xl';
+export type HeroHeightPreset = 'compact' | 'standard' | 'cinematic' | 'fullscreen';
+export type HeroAlignment = 'left' | 'center' | 'right';
+export type HeroVerticalPosition = 'top' | 'center' | 'bottom';
+export type HeroHeadingSize = 'md' | 'lg' | 'xl';
+export type HeroDestinationType = 'internal' | 'external';
+
+export interface HeroButtonConfig {
+  enabled: boolean;
+  label: string;
+  icon: HeroButtonIcon;
+  destinationType: HeroDestinationType;
+  destination: string;
+  openInNewTab: boolean;
+}
+
+export interface HomepageHeroConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  headingLine1: string;
+  headingLine2: string;
+  highlightedText: string;
+  description: string;
+  supportingText: string;
+  desktopBackgroundImage: string;
+  mobileBackgroundImage: string;
+  backgroundPositionX: number;
+  backgroundPositionY: number;
+  backgroundZoom: number;
+  overlayOpacity: number;
+  vignetteIntensity: number;
+  bottomFadeOpacity: number;
+  heroHeight: HeroHeightPreset;
+  headingSize: HeroHeadingSize;
+  contentAlignment: HeroAlignment;
+  contentVerticalPosition: HeroVerticalPosition;
+  headingMaxWidth: number;
+  descriptionMaxWidth: number;
+  buttonStyle: HeroButtonStyle;
+  buttonSize: HeroButtonSize;
+  buttonSpacing: number;
+  primaryColor: string;
+  primaryButton: HeroButtonConfig;
+  secondaryButton: HeroButtonConfig;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageHeroRevision {
+  id: string;
+  config: HomepageHeroConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface UploadedMediaAsset {
+  filename: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+export interface HomepageHeroAdminState {
+  draft: HomepageHeroConfig;
+  published: HomepageHeroConfig | null;
+  revisions: HomepageHeroRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultHomepageHeroConfig(nowIso = new Date().toISOString()): HomepageHeroConfig {
+  return {
+    id: 'hero-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'THE ULTIMATE GAMING DESTINATION',
+    headingLine1: 'LEVEL UP YOUR',
+    headingLine2: 'GAMING EXPERIENCE',
+    highlightedText: 'GAMING EXPERIENCE',
+    description:
+      'Discover immersive worlds, challenge your skills, and play incredible 2D and 3D games — all in one place.',
+    supportingText: '',
+    desktopBackgroundImage: '/hero/playgrid-hero-desktop.png',
+    mobileBackgroundImage: '/hero/playgrid-hero-mobile.png',
+    backgroundPositionX: 50,
+    backgroundPositionY: 42,
+    backgroundZoom: 1.06,
+    overlayOpacity: 0.5,
+    vignetteIntensity: 0.78,
+    bottomFadeOpacity: 1,
+    heroHeight: 'cinematic',
+    headingSize: 'xl',
+    contentAlignment: 'center',
+    contentVerticalPosition: 'center',
+    headingMaxWidth: 920,
+    descriptionMaxWidth: 640,
+    buttonStyle: '3d-extruded',
+    buttonSize: 'lg',
+    buttonSpacing: 16,
+    primaryColor: '#6E3218',
+    primaryButton: {
+      enabled: true,
+      label: 'PLAY NOW',
+      icon: 'play',
+      destinationType: 'internal',
+      destination: '/games',
+      openInNewTab: false,
+    },
+    secondaryButton: {
+      enabled: true,
+      label: 'EXPLORE GAMES',
+      icon: 'compass',
+      destinationType: 'internal',
+      destination: '/#explore-games',
+      openInNewTab: false,
+    },
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}

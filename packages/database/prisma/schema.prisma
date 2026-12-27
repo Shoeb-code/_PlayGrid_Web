@@ -302,3 +302,70 @@ model GameLicense {
   @@index([status])
   @@index([gameSlug])
 }
+
+model HomepageHero {
+  id                     String                 @id @default(cuid())
+  slug                   String                 @unique @default("default")
+  isEnabled              Boolean                @default(true)
+  eyebrowText            String
+  headingLine1           String
+  headingLine2           String
+  highlightedText        String
+  description            String
+  supportingText         String                 @default("")
+  desktopBackgroundImage String
+  mobileBackgroundImage  String
+  backgroundPositionX    Float                  @default(50)
+  backgroundPositionY    Float                  @default(45)
+  backgroundZoom         Float                  @default(1.06)
+  overlayOpacity         Float                  @default(0.52)
+  vignetteIntensity      Float                  @default(0.75)
+  bottomFadeOpacity      Float                  @default(1.0)
+  heroHeight             String                 @default("cinematic")
+  headingSize            String                 @default("xl")
+  contentAlignment       String                 @default("center")
+  contentVerticalPosition String                @default("center")
+  headingMaxWidth        Int                    @default(920)
+  descriptionMaxWidth    Int                    @default(620)
+  buttonStyle            String                 @default("3d-extruded")
+  buttonSize             String                 @default("lg")
+  buttonSpacing          Int                    @default(16)
+  primaryColor           String                 @default("#6E3218")
+  primaryButton          Json
+  secondaryButton        Json
+  isPublished            Boolean                @default(false)
+  draftConfig            Json?
+  publishedAt            DateTime?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  revisions              HomepageHeroRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepageHeroRevision {
+  id         String       @id @default(cuid())
+  heroId     String
+  config     Json
+  savedBy    String
+  note       String?
+  savedAt    DateTime     @default(now())
+
+  hero       HomepageHero @relation(fields: [heroId], references: [id], onDelete: Cascade)
+
+  @@index([heroId, savedAt(sort: Desc)])
+}
+
+model MediaAsset {
+  id         String   @id @default(cuid())
+  filename   String   @unique
+  url        String
+  mimeType   String
+  sizeBytes  Int
+  storage    String   @default("local-dev")
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}

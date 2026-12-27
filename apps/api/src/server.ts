@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -18,6 +18,7 @@ import {
   EndSessionSchema,
   ForgotPasswordSchema,
   GameQuerySchema,
+  HomepageHeroUpdateSchema,
   JoinRoomCodeSchema,
   LeaderboardQuerySchema,
   LoginSchema,
@@ -82,6 +83,8 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   });
+
+  const uploadsDir = resolve(dirname(resolve(env.localDbPath)), 'uploads');
 
   await app.register(cookie);
 
@@ -644,7 +647,6 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
       return reply.status(400).send({ error: validation.error });
     }
 
-    const uploadsDir = resolve(process.cwd(), '.local-db/uploads');
     if (!existsSync(uploadsDir)) mkdirSync(uploadsDir, { recursive: true });
     const safeName = `${Date.now()}-${body.filename}`;
     writeFileSync(resolve(uploadsDir, safeName), rawBuffer);
@@ -654,6 +656,143 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
       sizeBytes: rawBuffer.byteLength,
       storage: env.localDevMode ? 'local-dev' : 'r2-ready',
     });
+  });
+
+  // ===========================================================================
+  // HOMEPAGE HERO CMS & MEDIA LIBRARY ROUTES
+  // ===========================================================================
+  app.get('/api/cms/hero', async () => {
+    return { hero: store.getPublishedHomepageHero() };
+  });
+
+  app.get('/api/admin/cms/hero', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageHeroState();
+  });
+
+  app.put('/api/admin/cms/hero', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageHeroUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid hero configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageHeroDraft(parsed.data);
+    return { hero: saved };
+  });
+
+  app.post('/api/admin/cms/hero/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageHeroUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageHeroUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid hero configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageHero(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/hero/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageHeroRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Hero revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  app.get('/api/admin/uploads', { preHandler: auth.requireAdmin }, async () => {
+    return { assets: store.listMediaAssets() };
+  });
+
+  app.post('/api/admin/uploads/hero-image', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const body = req.body as { filename?: string; mimeType?: string; base64Data?: string } | undefined;
+    if (!body?.filename || !body?.mimeType || !body?.base64Data) {
+      return reply.status(400).send({ error: 'filename, mimeType, and base64Data are required' });
+    }
+    const cleanFilename = basename(body.filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const rawBuffer = Buffer.from(body.base64Data, 'base64');
+    const validation = validateUploadMetadata(cleanFilename, body.mimeType, rawBuffer.byteLength);
+    if (!validation.valid) {
+      return reply.status(400).send({ error: validation.error });
+    }
+
+    // Verify magic header matches declared image MIME type to reject disguised payloads
+    const isPng = rawBuffer.length >= 8 && rawBuffer[0] === 0x89 && rawBuffer[1] === 0x50 && rawBuffer[2] === 0x4e && rawBuffer[3] === 0x47;
+    const isJpeg = rawBuffer.length >= 3 && rawBuffer[0] === 0xff && rawBuffer[1] === 0xd8 && rawBuffer[2] === 0xff;
+    const isWebp = rawBuffer.length >= 12 && rawBuffer.toString('ascii', 0, 4) === 'RIFF' && rawBuffer.toString('ascii', 8, 12) === 'WEBP';
+    const isAvif = rawBuffer.length >= 12 && rawBuffer.toString('ascii', 4, 8) === 'ftyp';
+    const isSvg = body.mimeType === 'image/svg+xml' && rawBuffer.toString('utf8', 0, Math.min(rawBuffer.length, 512)).includes('<svg');
+    const sigOk =
+      (body.mimeType === 'image/png' && isPng) ||
+      (body.mimeType === 'image/jpeg' && isJpeg) ||
+      (body.mimeType === 'image/webp' && isWebp) ||
+      (body.mimeType === 'image/avif' && isAvif) ||
+      isSvg;
+
+    if (!sigOk) {
+      return reply.status(400).send({ error: 'Image file content does not match declared MIME format.' });
+    }
+
+    if (!existsSync(uploadsDir)) mkdirSync(uploadsDir, { recursive: true });
+    const safeName = `${Date.now()}-${cleanFilename}`;
+    writeFileSync(resolve(uploadsDir, safeName), rawBuffer);
+
+    const asset = {
+      filename: safeName,
+      url: `/uploads/${safeName}`,
+      mimeType: body.mimeType,
+      sizeBytes: rawBuffer.byteLength,
+      uploadedAt: new Date().toISOString(),
+    };
+    store.addMediaAsset(asset);
+    return reply.status(201).send({ asset, storage: env.localDevMode ? 'local-dev' : 'r2-ready' });
+  });
+
+  app.delete('/api/admin/uploads/:filename', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { filename } = req.params as { filename: string };
+    const clean = basename(filename);
+    if (!clean || clean !== filename || clean.includes('..')) {
+      return reply.status(400).send({ error: 'Invalid filename' });
+    }
+    const targetPath = resolve(uploadsDir, clean);
+    if (existsSync(targetPath)) {
+      unlinkSync(targetPath);
+    }
+    const removed = store.removeMediaAsset(clean);
+    if (!removed) {
+      return reply.status(404).send({ error: 'Media asset not found' });
+    }
+    return { ok: true };
+  });
+
+  app.get('/uploads/:filename', async (req, reply) => {
+    const { filename } = req.params as { filename: string };
+    const clean = basename(filename);
+    if (!clean || clean !== filename || clean.includes('..')) {
+      return reply.status(400).send({ error: 'Invalid filename' });
+    }
+    const targetPath = resolve(uploadsDir, clean);
+    if (!existsSync(targetPath)) {
+      return reply.status(404).send({ error: 'Upload not found' });
+    }
+    const lower = clean.toLowerCase();
+    const mime = lower.endsWith('.png')
+      ? 'image/png'
+      : lower.endsWith('.webp')
+        ? 'image/webp'
+        : lower.endsWith('.avif')
+          ? 'image/avif'
+          : lower.endsWith('.svg')
+            ? 'image/svg+xml'
+            : 'image/jpeg';
+    reply.header('Content-Type', mime);
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    return reply.send(readFileSync(targetPath));
   });
 
   app.get('/api/admin/submissions', { preHandler: auth.requireAdmin }, async () => {

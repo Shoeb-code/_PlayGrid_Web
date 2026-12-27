@@ -147,7 +147,7 @@ export function GameSearch({
     <div ref={containerRef} className="relative w-full">
       <form onSubmit={handleSubmit} role="search" className="relative">
         <Search
-          className={`text-[#0284C7] absolute top-1/2 -translate-y-1/2 pointer-events-none ${
+          className={`text-[#A75A32] absolute top-1/2 -translate-y-1/2 pointer-events-none ${
             compact ? 'w-4 h-4 left-3.5' : 'w-5 h-5 left-4'
           }`}
         />
@@ -168,9 +168,9 @@ export function GameSearch({
           aria-autocomplete="list"
           className={
             isHero
-              ? 'w-full h-14 pl-12 pr-28 text-base rounded-2xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.12)] focus:outline-none focus:border-[#0284C7] focus:ring-4 focus:ring-[#E0F2FE] transition-all'
-              : `w-full rounded-xl bg-[#F8FAFC] border border-slate-200 text-slate-900 placeholder:text-slate-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] focus:bg-white focus:outline-none focus:border-[#0284C7] focus:ring-4 focus:ring-[#E0F2FE] transition-all ${
-                  compact ? 'h-10 pl-10 pr-9 text-sm' : 'h-12 pl-12 pr-24 text-sm'
+              ? 'w-full h-14 pl-12 pr-28 text-base rounded-2xl bg-[#141210] border border-[#29221D] text-[#F5F2EF] placeholder:text-[#A49B93] shadow-[0_12px_28px_-8px_rgba(0,0,0,0.85)] focus:outline-none focus:border-[#A75A32] focus:ring-2 focus:ring-[#6E3218]/40 transition-all'
+              : `w-full rounded-lg bg-[#08090B] border border-[#29221D] text-[#F5F2EF] placeholder:text-[#A49B93] shadow-[inset_0_2px_6px_rgba(0,0,0,0.7)] focus:bg-[#100F0D] focus:outline-none focus:border-[#6E3218] transition-all ${
+                  compact ? 'h-10 pl-10 pr-9 text-sm' : 'h-11 pl-11 pr-24 text-sm'
                 }`
           }
         />
@@ -185,7 +185,7 @@ export function GameSearch({
               inputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className={`absolute top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer ${
+            className={`absolute top-1/2 -translate-y-1/2 p-1 rounded-md cursor-pointer text-[#A49B93] hover:text-[#F5F2EF] hover:bg-[#1D1815] ${
               compact ? 'right-2.5' : isHero ? 'right-24' : 'right-20'
             }`}
           >
@@ -198,8 +198,8 @@ export function GameSearch({
             type="submit"
             className={
               isHero
-                ? 'absolute right-2 top-1/2 -translate-y-1/2 h-10 px-5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer'
-                : 'absolute right-1.5 top-1/2 -translate-y-1/2 h-9 px-3.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer'
+                ? 'absolute right-2 top-1/2 -translate-y-1/2 h-10 px-5 rounded-xl bg-[#6E3218] hover:bg-[#8B4525] text-[#F5F2EF] text-sm font-bold border border-[#A75A32]/50 shadow-[0_3px_0_#321509] transition-colors cursor-pointer'
+                : 'absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-3.5 rounded-md bg-[#6E3218] hover:bg-[#8B4525] active:translate-y-[calc(-50%+1px)] text-[#F5F2EF] text-xs font-bold border border-[#A75A32]/50 shadow-[0_2px_0_#321509,inset_0_1px_0_rgba(245,242,239,0.2)] transition-all cursor-pointer'
             }
           >
             Search
@@ -209,18 +209,18 @@ export function GameSearch({
 
       {open && (
         <div
-          className={`absolute left-0 right-0 mt-2 bg-white shadow-[0_20px_44px_-12px_rgba(15,23,42,0.18)] overflow-hidden z-50 rounded-2xl border border-slate-200 ${
-            isHero ? '' : 'ring-1 ring-[#BAE6FD]/50'
+          className={`absolute left-0 right-0 mt-2 overflow-hidden z-50 bg-[#141210] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.9)] border border-[#29221D] ${
+            isHero ? 'rounded-2xl' : 'rounded-xl'
           }`}
         >
           {query.trim() ? (
             <div className="p-2 space-y-1">
               {loading && (
-                <div className="px-4 py-3 text-xs text-slate-500">Finding fun games...</div>
+                <div className="px-4 py-3 text-xs text-[#A49B93]">Finding games...</div>
               )}
 
               {!loading && matchingCategories.length > 0 && (
-                <div className="px-3 py-1.5 flex flex-wrap gap-1.5 border-b border-slate-100">
+                <div className="px-3 py-1.5 flex flex-wrap gap-1.5 border-b border-[#29221D]">
                   {matchingCategories.map((cat) => (
                     <Link
                       key={cat.id}
@@ -229,9 +229,9 @@ export function GameSearch({
                         setOpen(false);
                         onNavigate?.();
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] text-[#0369A1] text-xs font-bold hover:bg-[#E0F2FE]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#08090B] border border-[#29221D] text-[#F5F2EF] text-xs font-bold hover:border-[#6E3218]"
                     >
-                      <Sparkles className="w-3 h-3 text-[#0284C7]" />
+                      <Sparkles className="w-3 h-3 text-[#A75A32]" />
                       {cat.name}
                     </Link>
                   ))}
@@ -248,11 +248,13 @@ export function GameSearch({
                       setOpen(false);
                       onNavigate?.();
                     }}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-colors ${
-                      idx === activeIndex ? 'bg-[#F0F9FF]' : 'hover:bg-slate-50'
+                    className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
+                      idx === activeIndex
+                        ? 'bg-[#1D1814] border border-[#6E3218]'
+                        : 'hover:bg-[#100F0D]'
                     }`}
                   >
-                    <div className="w-12 h-8 rounded-lg overflow-hidden shrink-0 bg-[#F0F9FF]">
+                    <div className="w-12 h-8 rounded-md overflow-hidden shrink-0 bg-[#08090B] border border-[#29221D]">
                       <GameThumbnailImage
                         src={game.thumbnail}
                         slug={game.slug}
@@ -265,19 +267,21 @@ export function GameSearch({
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold text-slate-900 truncate">{game.title}</div>
-                      <div className="text-xs text-slate-500 capitalize">
+                      <div className="text-sm font-bold truncate text-[#F5F2EF]">
+                        {game.title}
+                      </div>
+                      <div className="text-xs capitalize text-[#A49B93]">
                         {game.primaryCategory.replace('-', ' ')} · {game.gameType.toUpperCase()}
                       </div>
                     </div>
-                    <span className="text-xs font-bold text-[#0284C7] px-2.5 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD]">
+                    <span className="text-xs font-bold text-[#F5F2EF] px-2.5 py-1 rounded-md bg-[#6E3218] border border-[#A75A32]/40 shadow-[0_2px_0_#321509]">
                       Play
                     </span>
                   </Link>
                 ))}
 
               {!loading && suggestions.length === 0 && matchingCategories.length === 0 && (
-                <div className="px-4 py-4 text-sm text-slate-500 flex items-center justify-between">
+                <div className="px-4 py-4 text-sm flex items-center justify-between text-[#A49B93]">
                   <span>No exact match for &ldquo;{query}&rdquo;</span>
                   <Link
                     href="/games"
@@ -285,7 +289,7 @@ export function GameSearch({
                       setOpen(false);
                       onNavigate?.();
                     }}
-                    className="text-xs font-bold text-[#0284C7] hover:underline"
+                    className="text-xs font-bold text-[#A75A32] hover:underline"
                   >
                     Browse all games →
                   </Link>
@@ -296,7 +300,7 @@ export function GameSearch({
             <div className="p-3 space-y-2.5">
               {recentSearches.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <div className="px-2 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-[#A49B93]">
                     <Clock className="w-3.5 h-3.5" />
                     Recently Searched
                   </div>
@@ -306,7 +310,7 @@ export function GameSearch({
                         key={term}
                         type="button"
                         onClick={() => navigateSearch(term)}
-                        className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-[#E0F2FE] text-xs font-semibold text-slate-700 hover:text-[#0369A1] transition-colors cursor-pointer"
+                        className="px-3 py-1 rounded-md bg-[#08090B] border border-[#29221D] hover:border-[#6E3218] text-xs font-semibold text-[#F5F2EF] transition-colors cursor-pointer"
                       >
                         {term}
                       </button>
@@ -316,9 +320,9 @@ export function GameSearch({
               )}
 
               <div className="space-y-1.5">
-                <div className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Gamepad2 className="w-3.5 h-3.5 text-[#0284C7]" />
-                  Quick Moods
+                <div className="px-2 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-[#A49B93]">
+                  <Gamepad2 className="w-3.5 h-3.5 text-[#A75A32]" />
+                  Quick Filter
                 </div>
                 <div className="flex flex-wrap gap-1.5 px-2 pb-1">
                   {['Racing', 'Puzzle', 'Multiplayer', '3D Games', 'Casual'].map((mood) => (
@@ -326,7 +330,7 @@ export function GameSearch({
                       key={mood}
                       type="button"
                       onClick={() => navigateSearch(mood)}
-                      className="px-3 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD]/80 hover:bg-[#E0F2FE] text-xs font-bold text-[#0369A1] transition-colors cursor-pointer"
+                      className="px-3 py-1 rounded-md bg-[#100F0D] border border-[#29221D] hover:border-[#6E3218] text-xs font-bold text-[#F5F2EF] transition-colors cursor-pointer"
                     >
                       {mood}
                     </button>

@@ -1,67 +1,42 @@
 'use client';
 
-import type { CategorySummary, GameRegistryEntry, LeaderboardEntry } from '@playgrid/shared-types';
-import { Badge, Button, SurfaceCard } from '@playgrid/ui';
+import type {
+  CategorySummary,
+  GameRegistryEntry,
+  HomepageHeroConfig,
+  LeaderboardEntry,
+} from '@playgrid/shared-types';
+import { Button, SurfaceCard } from '@playgrid/ui';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Compass,
-  Play,
-  ShieldCheck,
-  Trophy,
-} from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import dynamic from 'next/dynamic';
+import { ShieldCheck, Trophy } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { FindYourKindOfFun } from '@/components/FindYourKindOfFun';
 import { GameRail } from '@/components/GameRail';
-import { GameSearch } from '@/components/GameSearch';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { NeedALittleBreak } from '@/components/NeedALittleBreak';
 import { PlayWithFriends } from '@/components/PlayWithFriends';
 import { PopularRightNow } from '@/components/PopularRightNow';
 import { DiscoveryUniverse } from '@/components/discovery/DiscoveryUniverse';
 import { RecommendedGamesStudio } from '@/components/recommendations/RecommendedGamesStudio';
-import { MascotFallbackSvg } from '@/components/three/MascotFallbackSvg';
 import { apiFetch, type ProfilePayload } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
-
-const HeroPlaygroundCanvas = dynamic(
-  () => import('@/components/three/HeroPlaygroundCanvas'),
-  { ssr: false }
-);
 
 export function HomeClient({
   games,
   categories,
   leaderboard,
+  hero,
 }: {
   games: GameRegistryEntry[];
   categories: CategorySummary[];
   leaderboard: LeaderboardEntry[];
+  hero: HomepageHeroConfig;
 }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const { user, token } = useAuthStore();
-
-  const [isMobile, setIsMobile] = useState(false);
-  const [webglSupported, setWebglSupported] = useState(true);
-  const [heroReady, setHeroReady] = useState(false);
-
-  useEffect(() => {
-    const checkResponsive = () => setIsMobile(window.innerWidth < 768);
-    checkResponsive();
-    window.addEventListener('resize', checkResponsive);
-
-    try {
-      const testCanvas = document.createElement('canvas');
-      const gl = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
-      setWebglSupported(Boolean(gl));
-    } catch {
-      setWebglSupported(false);
-    }
-
-    setHeroReady(true);
-    return () => window.removeEventListener('resize', checkResponsive);
-  }, []);
+  void prefersReducedMotion;
 
   const profileQuery = useQuery({
     queryKey: ['home-recent', user?.id],
@@ -101,91 +76,16 @@ export function HomeClient({
   return (
     <div className="pb-10 overflow-x-hidden">
       {/* =====================================================================
-          1. HERO SECTION — Realistic Monochromatic 3D Playground
+          1. HERO SECTION — CMS-Managed AAA Cinematic Gaming Showcase
          ===================================================================== */}
-      <section className="relative pt-10 pb-14 sm:pt-14 sm:pb-20 bg-[#F8FAFC] border-b border-slate-200/80 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          {/* Left Content Column */}
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="lg:col-span-6 space-y-6 z-10"
-          >
-            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-black text-slate-900 tracking-tight leading-[1.08]">
-              Take a Break.{' '}
-              <span className="text-[#0284C7]">Find Your Fun.</span>
-            </h1>
-
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-lg">
-              Explore fun games, discover new adventures and enjoy a little time for yourself. Play instantly, anytime, anywhere.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <motion.div
-                whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-                whileTap={prefersReducedMotion ? undefined : { y: 2 }}
-              >
-                <Link
-                  href="/games"
-                  className="inline-flex items-center justify-center gap-2.5 h-12 px-7 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-base font-bold shadow-[0_5px_0_#0369A1,0_12px_24px_-6px_rgba(2,132,199,0.38)] active:shadow-[0_2px_0_#0369A1,0_6px_12px_-4px_rgba(2,132,199,0.32)] transition-all focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:ring-offset-2 focus:ring-offset-[#F8FAFC]"
-                >
-                  <Compass className="w-5 h-5" />
-                  Explore Games
-                </Link>
-              </motion.div>
-
-              {quickPlayTarget && (
-                <motion.div
-                  whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-                  whileTap={prefersReducedMotion ? undefined : { y: 2 }}
-                >
-                  <Link
-                    href={`/play/${quickPlayTarget.slug}`}
-                    className="inline-flex items-center justify-center gap-2.5 h-12 px-7 rounded-2xl bg-white hover:bg-[#F0F9FF] text-slate-900 text-base font-bold border border-slate-300 shadow-[0_5px_0_#CBD5E1,0_10px_20px_-6px_rgba(15,23,42,0.08)] active:shadow-[0_2px_0_#CBD5E1] transition-all focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:ring-offset-2 focus:ring-offset-[#F8FAFC]"
-                  >
-                    <Play className="w-4 h-4 fill-[#0284C7] text-[#0284C7]" />
-                    Play Something Fun
-                  </Link>
-                </motion.div>
-              )}
-            </div>
-
-            {/* Prominent Minimal Monochromatic Search Bar */}
-            <div className="pt-2 max-w-lg">
-              <GameSearch
-                categories={categories}
-                placeholder="What do you feel like playing?"
-                variant="hero"
-              />
-            </div>
-          </motion.div>
-
-          {/* Right Column: High-Quality Monochromatic 3D Mascot & Studio Props */}
-          <div className="lg:col-span-6 relative h-[340px] sm:h-[430px] lg:h-[490px] flex items-center justify-center">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-6 inset-y-4 rounded-[2.25rem] bg-[#F1F5F9] border border-slate-200/80"
-            />
-            <div className="relative w-full h-full">
-              {heroReady && webglSupported ? (
-                <HeroPlaygroundCanvas reducedMotion={prefersReducedMotion} isMobile={isMobile} />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <div className="w-56 h-64">
-                    <MascotFallbackSvg variant="blue" pointDirection="left" />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
+      <HeroSection hero={hero} />
 
       {/* =====================================================================
           2. TRENDING GAMES — Popular Right Now
          ===================================================================== */}
-      <PopularRightNow games={popularRightNow} />
+      <div id="explore-games">
+        <PopularRightNow games={popularRightNow} />
+      </div>
 
       {/* =====================================================================
           3. EXPLORE CATEGORIES — Find Your Kind of Fun
@@ -259,19 +159,19 @@ export function HomeClient({
           <SurfaceCard className="lg:col-span-8 p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Trophy className="w-5 h-5 text-amber-500" />
-                <h2 className="text-lg font-extrabold text-[#1E1B4B]">Community High Scores</h2>
+                <Trophy className="w-5 h-5 text-[#A75A32]" />
+                <h2 className="text-lg font-extrabold text-[#F5F2EF]">Community High Scores</h2>
               </div>
               <Link
                 href="/leaderboards"
-                className="text-xs font-bold text-violet-600 hover:text-violet-700"
+                className="text-xs font-bold text-[#A75A32] hover:text-[#F5F2EF] transition-colors"
               >
                 Full rankings →
               </Link>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-400 border-b border-[#EFEAFB]">
+                <thead className="text-xs uppercase text-[#A49B93] border-b border-[#29221D]">
                   <tr>
                     <th className="py-2.5 pr-4">Rank</th>
                     <th className="py-2.5 pr-4">Player</th>
@@ -279,34 +179,34 @@ export function HomeClient({
                     <th className="py-2.5 text-right">Score</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F5F2FF]">
+                <tbody className="divide-y divide-[#29221D]/70">
                   {leaderboard.slice(0, 5).map((entry) => (
                     <tr
                       key={`${entry.rank}-${entry.userId}-${entry.gameId}`}
-                      className="hover:bg-violet-50/40"
+                      className="hover:bg-[#100F0D]"
                     >
-                      <td className="py-3 pr-4 font-extrabold text-amber-600">#{entry.rank}</td>
-                      <td className="py-3 pr-4 text-[#1E1B4B] font-semibold flex items-center gap-2">
+                      <td className="py-3 pr-4 font-extrabold text-[#A75A32]">#{entry.rank}</td>
+                      <td className="py-3 pr-4 text-[#F5F2EF] font-semibold flex items-center gap-2">
                         {entry.username}
                         {entry.verified && (
                           <span title="Server-verified score">
-                            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                            <ShieldCheck className="w-4 h-4 text-[#A75A32]" />
                           </span>
                         )}
                       </td>
-                      <td className="py-3 pr-4 text-slate-600">
-                        <Link href={`/games/${entry.gameSlug}`} className="hover:text-violet-700 font-medium">
+                      <td className="py-3 pr-4 text-[#A49B93]">
+                        <Link href={`/games/${entry.gameSlug}`} className="hover:text-[#F5F2EF] font-medium">
                           {entry.gameTitle}
                         </Link>
                       </td>
-                      <td className="py-3 text-right font-mono font-bold text-violet-700">
+                      <td className="py-3 text-right font-mono font-bold text-[#F5F2EF]">
                         {entry.score.toLocaleString()}
                       </td>
                     </tr>
                   ))}
                   {leaderboard.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="py-6 text-center text-slate-500">
+                      <td colSpan={4} className="py-6 text-center text-[#A49B93]">
                         Play any game to set the first score on the board!
                       </td>
                     </tr>
@@ -316,11 +216,11 @@ export function HomeClient({
             </div>
           </SurfaceCard>
 
-          <SurfaceCard className="lg:col-span-4 p-6 space-y-4 bg-gradient-to-br from-[#F7F3FF] to-[#EFF8FF]">
-            <h3 className="text-xl font-extrabold text-[#1E1B4B]">
+          <SurfaceCard className="lg:col-span-4 p-6 space-y-4 bg-gradient-to-br from-[#141210] to-[#100F0D]">
+            <h3 className="text-xl font-extrabold text-[#F5F2EF]">
               Save Your Progress &amp; Compete
             </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-[#A49B93] leading-relaxed">
               Create a free account to save favorite games, unlock playful achievements, and keep track of your personal bests.
             </p>
             <div className="flex flex-col gap-2.5 pt-1">

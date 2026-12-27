@@ -39,9 +39,9 @@ export function CategoryController3D() {
         <LazyControllerCanvas reducedMotion={prefersReducedMotion} />
       ) : (
         <svg viewBox="0 0 56 44" className="w-11 h-9" aria-hidden="true">
-          <rect x="6" y="10" width="44" height="24" rx="12" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="3" />
-          <circle cx="19" cy="22" r="4.5" fill="#0284C7" />
-          <circle cx="37" cy="22" r="4.5" fill="#38BDF8" />
+          <rect x="6" y="10" width="44" height="24" rx="12" fill="#141210" stroke="#6E3218" strokeWidth="3" />
+          <circle cx="19" cy="22" r="4.5" fill="#A75A32" />
+          <circle cx="37" cy="22" r="4.5" fill="#6E3218" />
         </svg>
       )}
     </div>

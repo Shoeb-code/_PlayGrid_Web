@@ -33,16 +33,16 @@ export default function RegisterPage() {
     <div className="max-w-md mx-auto px-4 py-14">
       <SurfaceCard className="p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center mx-auto">
-            <Gamepad2 className="w-6 h-6 text-indigo-400" />
+          <div className="w-12 h-12 rounded-2xl bg-[#321509]/80 border border-[#6E3218] flex items-center justify-center mx-auto">
+            <Gamepad2 className="w-6 h-6 text-[#A75A32]" />
           </div>
-          <h1 className="text-2xl font-extrabold text-[#1E1B4B]">Create your PlayGrid account</h1>
-          <p className="text-sm text-slate-500">Unlock global leaderboards, achievements, and private lobbies.</p>
+          <h1 className="text-2xl font-extrabold text-[#F5F2EF]">Create your PlayGrid account</h1>
+          <p className="text-sm text-[#A49B93]">Unlock global leaderboards, achievements, and private lobbies.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Username</label>
+            <label className="text-xs font-semibold text-[#F5F2EF]">Username</label>
             <Input
               required
               minLength={3}
@@ -54,7 +54,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Display Name</label>
+            <label className="text-xs font-semibold text-[#F5F2EF]">Display Name</label>
             <Input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -63,7 +63,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Email</label>
+            <label className="text-xs font-semibold text-[#F5F2EF]">Email</label>
             <Input
               type="email"
               required
@@ -74,7 +74,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">Password (min 8 characters)</label>
+            <label className="text-xs font-semibold text-[#F5F2EF]">Password (min 8 characters)</label>
             <Input
               type="password"
               required
@@ -86,7 +86,7 @@ export default function RegisterPage() {
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+            <div className="p-3 rounded-xl bg-[#1F1410] border border-[#51230F] text-xs text-[#E6D5C9]">
               {error}
             </div>
           )}
@@ -96,9 +96,9 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <p className="text-center text-xs text-slate-500">
+        <p className="text-center text-xs text-[#A49B93]">
           Already have an account?{' '}
-          <Link href="/login" className="text-violet-600 hover:text-violet-700 font-semibold">
+          <Link href="/login" className="text-[#A75A32] hover:text-[#F5F2EF] font-semibold">
             Sign in
           </Link>
         </p>

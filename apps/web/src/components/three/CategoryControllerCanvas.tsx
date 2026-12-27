@@ -56,11 +56,11 @@ export default function CategoryControllerCanvas({ reducedMotion }: { reducedMot
       className="w-full h-full"
     >
       <ambientLight intensity={0.7} />
-      <directionalLight position={[3, 4, 4]} intensity={1.4} color="#FFFFFF" />
-      <directionalLight position={[-3, 1, -2]} intensity={0.85} color="#7DD3FC" />
+      <directionalLight position={[3, 4, 4]} intensity={1.4} color="#F5F2EF" />
+      <directionalLight position={[-3, 1, -2]} intensity={1.0} color="#A75A32" />
       <Environment resolution={64}>
-        <Lightformer form="circle" intensity={1.5} position={[2, 3, 3]} scale={3} color="#FFFFFF" />
-        <Lightformer form="rect" intensity={0.9} position={[-3, 0, 2]} scale={[4, 2, 1]} color="#BAE6FD" />
+        <Lightformer form="circle" intensity={1.5} position={[2, 3, 3]} scale={3} color="#F5F2EF" />
+        <Lightformer form="rect" intensity={0.9} position={[-3, 0, 2]} scale={[4, 2, 1]} color="#A75A32" />
       </Environment>
       <Suspense fallback={null}>
         <FloatingController reducedMotion={reducedMotion} />

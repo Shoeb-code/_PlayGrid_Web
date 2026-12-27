@@ -122,33 +122,33 @@ export function DiscoveryUniverse({
       viewport={{ once: true, amount: 0.12 }}
       transition={{ duration: 0.45 }}
       aria-labelledby="discover-something-new-heading"
-      className="py-16 sm:py-20 bg-[#F8FAFC] border-y border-slate-200/80 scroll-mt-20"
+      className="py-16 sm:py-20 bg-[#100F0D] border-y border-[#29221D] scroll-mt-20"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8 sm:space-y-10">
         {/* Section Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
-            <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#F0F9FF] border border-[#BAE6FD] text-[11px] font-extrabold uppercase tracking-widest text-[#0284C7]">
+            <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#141210] border border-[#6E3218] text-[11px] font-extrabold uppercase tracking-widest text-[#A75A32]">
               FRESH EXPERIENCES AWAIT
             </div>
 
             <div className="flex items-center gap-3">
               <h2
                 id="discover-something-new-heading"
-                className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight"
+                className="text-3xl sm:text-4xl font-black text-[#F5F2EF] tracking-tight"
               >
                 Discover Something New
               </h2>
-              {/* Dimensional Monochromatic Compass Crystal Accent */}
+              {/* Dimensional Copper Compass Crystal Accent */}
               <svg viewBox="0 0 48 48" className="w-10 h-10 shrink-0" aria-hidden="true">
-                <circle cx="24" cy="24" r="18" fill="#E0F2FE" stroke="#7DD3FC" strokeWidth="2.5" />
-                <polygon points="24,8 31,24 24,40 17,24" fill="#0284C7" />
-                <polygon points="24,8 31,24 24,40" fill="#0369A1" />
-                <circle cx="24" cy="24" r="4" fill="#FFFFFF" />
+                <circle cx="24" cy="24" r="18" fill="#141210" stroke="#6E3218" strokeWidth="2.5" />
+                <polygon points="24,8 31,24 24,40 17,24" fill="#A75A32" />
+                <polygon points="24,8 31,24 24,40" fill="#51230F" />
+                <circle cx="24" cy="24" r="4" fill="#F5F2EF" />
               </svg>
             </div>
 
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#A49B93] leading-relaxed">
               Your next favorite game might be just around the corner. Explore fresh worlds, unexpected adventures, and exciting new experiences.
             </p>
           </div>
@@ -160,7 +160,7 @@ export function DiscoveryUniverse({
             />
             <Link
               href="/games"
-              className="group inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-white hover:bg-[#F0F9FF] border border-slate-200 hover:border-[#7DD3FC] text-sm font-bold text-[#0369A1] hover:text-[#0284C7] shadow-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+              className="group inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-[#141210] hover:bg-[#321509]/70 border border-[#29221D] hover:border-[#6E3218] text-sm font-bold text-[#F5F2EF] hover:text-[#A75A32] shadow-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
             >
               <span>All Games</span>
               <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -170,14 +170,14 @@ export function DiscoveryUniverse({
 
         {/* Interactive 3D Discovery Island Universe */}
         {loading ? (
-          <div className="h-[440px] sm:h-[520px] rounded-[2rem] bg-white border border-slate-200 animate-pulse" />
+          <div className="h-[440px] sm:h-[520px] rounded-[2rem] bg-[#141210] border border-[#29221D] animate-pulse" />
         ) : entries.length === 0 || !activeEntry ? (
-          <div className="rounded-[2rem] bg-white border border-slate-200 p-10 text-center space-y-3">
-            <Compass className="w-8 h-8 text-[#0284C7] mx-auto" />
-            <p className="font-bold text-slate-900">New portals are preparing to launch</p>
+          <div className="rounded-[2rem] bg-[#141210] border border-[#29221D] p-10 text-center space-y-3">
+            <Compass className="w-8 h-8 text-[#A75A32] mx-auto" />
+            <p className="font-bold text-[#F5F2EF]">New portals are preparing to launch</p>
             <Link
               href="/games"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0284C7] text-white text-sm font-bold"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50 text-sm font-bold"
             >
               Explore Full Catalog
             </Link>
@@ -189,17 +189,17 @@ export function DiscoveryUniverse({
               tabIndex={0}
               onKeyDown={handleKeyDown}
               aria-label="Interactive 3D game discovery island. Drag to rotate or choose a portal."
-              className="relative h-[320px] sm:h-[400px] lg:h-[580px] rounded-[2rem] bg-[#F0F9FF] border border-[#BAE6FD]/90 shadow-[0_28px_60px_-28px_rgba(2,132,199,0.25),0_4px_14px_rgba(15,23,42,0.05)] overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+              className="relative h-[320px] sm:h-[400px] lg:h-[580px] rounded-[2rem] bg-[#08090B] border border-[#29221D] shadow-[0_28px_60px_-28px_rgba(0,0,0,0.88)] overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
             >
-              {/* Subtle Monochromatic Architectural Horizon Backdrop */}
+              {/* Subtle Copper-Obsidian Horizon Backdrop */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,#FFFFFF_0%,#F0F9FF_58%,#E0F2FE_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,#1A1512_0%,#100F0D_58%,#08090B_100%)]"
               />
 
               {/* Top-Left Spatial HUD Prompt */}
-              <div className="pointer-events-none absolute top-4 left-4 sm:top-5 sm:left-5 z-20 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur-sm border border-[#BAE6FD] shadow-xs text-[11px] font-bold text-[#0369A1]">
-                <MoveHorizontal className="w-3.5 h-3.5 text-[#0284C7]" />
+              <div className="pointer-events-none absolute top-4 left-4 sm:top-5 sm:left-5 z-20 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#141210]/90 backdrop-blur-sm border border-[#29221D] shadow-xs text-[11px] font-bold text-[#F5F2EF]">
+                <MoveHorizontal className="w-3.5 h-3.5 text-[#A75A32]" />
                 <span className="hidden sm:inline">Drag to orbit island · Hover or click a 3D portal</span>
                 <span className="sm:hidden">Drag to orbit · Tap a portal</span>
               </div>

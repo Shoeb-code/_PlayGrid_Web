@@ -478,38 +478,34 @@ export function GamePlayerClient({
             <div className="flex flex-wrap items-center gap-2">
               {typeof hud.score === 'number' && (
                 <div
-                  className="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md text-xs font-mono text-white border"
-                  style={{ borderColor: visualTheme.borderColor }}
+                  className="px-3 py-1.5 rounded-xl bg-[#08090B]/85 backdrop-blur-md text-xs font-mono text-[#F5F2EF] border border-[#29221D]"
                 >
-                  SCORE <span className="font-black" style={{ color: visualTheme.accentHex }}>{hud.score.toLocaleString()}</span>
+                  SCORE <span className="font-black text-[#A75A32]">{hud.score.toLocaleString()}</span>
                 </div>
               )}
               {typeof hud.health === 'number' && (
-                <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-emerald-400/35 text-xs font-mono text-emerald-300">
+                <div className="px-3 py-1.5 rounded-xl bg-[#08090B]/85 backdrop-blur-md border border-[#6E3218] text-xs font-mono text-[#F5F2EF]">
                   HP {hud.health}/{hud.maxHealth ?? 100}
                 </div>
               )}
               {typeof hud.timeRemainingSec === 'number' && (
-                <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-amber-400/35 text-xs font-mono text-amber-300">
+                <div className="px-3 py-1.5 rounded-xl bg-[#08090B]/85 backdrop-blur-md border border-[#6E3218] text-xs font-mono text-[#A75A32]">
                   {hud.timeRemainingSec}s
                 </div>
               )}
               {hud.statusText && (
-                <div className="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-slate-700 text-xs font-mono text-slate-200">
+                <div className="px-3 py-1.5 rounded-xl bg-[#08090B]/85 backdrop-blur-md border border-[#29221D] text-xs font-mono text-[#F5F2EF]">
                   {hud.statusText}
                 </div>
               )}
             </div>
 
             {hud.leaderboard && hud.leaderboard.length > 0 && (
-              <div
-                className="hidden sm:block w-52 rounded-xl bg-slate-950/80 backdrop-blur-md border p-2.5 text-[11px] space-y-1"
-                style={{ borderColor: visualTheme.borderColor }}
-              >
-                <div className="text-slate-400 font-bold uppercase tracking-wider">Match Scoreboard</div>
+              <div className="hidden sm:block w-52 rounded-xl bg-[#08090B]/85 backdrop-blur-md border border-[#29221D] p-2.5 text-[11px] space-y-1">
+                <div className="text-[#A49B93] font-bold uppercase tracking-wider">Match Scoreboard</div>
                 {hud.leaderboard.slice(0, 5).map((p) => (
-                  <div key={p.username} className="flex items-center justify-between text-slate-200">
-                    <span className={p.isSelf ? 'font-bold truncate' : 'truncate'} style={p.isSelf ? { color: visualTheme.accentHex } : undefined}>
+                  <div key={p.username} className="flex items-center justify-between text-[#F5F2EF]">
+                    <span className={p.isSelf ? 'font-bold truncate text-[#A75A32]' : 'truncate'}>
                       {p.username}
                     </span>
                     <span className="font-mono">{p.score}</span>
@@ -522,14 +518,11 @@ export function GamePlayerClient({
 
         {/* Loading Overlay */}
         {loading && (
-          <div className="absolute inset-0 bg-[#060B16]/95 flex flex-col items-center justify-center gap-4 p-6 text-center">
-            <div
-              className="w-12 h-12 rounded-full border-2 border-t-transparent animate-spin"
-              style={{ borderColor: visualTheme.accentHex, borderTopColor: 'transparent' }}
-            />
+          <div className="absolute inset-0 bg-[#08090B]/95 flex flex-col items-center justify-center gap-4 p-6 text-center">
+            <div className="w-12 h-12 rounded-full border-2 border-[#A75A32] border-t-transparent animate-spin" />
             <div>
-              <h2 className="text-lg font-black text-white">Initializing {game.title}</h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <h2 className="text-lg font-black text-[#F5F2EF]">Initializing {game.title}</h2>
+              <p className="text-xs text-[#A49B93] mt-1">
                 Loading {game.engine.toUpperCase()} runtime &amp; assets...
               </p>
             </div>
@@ -538,9 +531,9 @@ export function GamePlayerClient({
 
         {/* Error Overlay */}
         {errorMsg && (
-          <div className="absolute inset-0 bg-[#060B16]/95 flex flex-col items-center justify-center gap-4 p-6 text-center">
+          <div className="absolute inset-0 bg-[#08090B]/95 flex flex-col items-center justify-center gap-4 p-6 text-center">
             <Badge variant="rose">Runtime Error</Badge>
-            <h2 className="text-lg font-bold text-white max-w-md">{errorMsg}</h2>
+            <h2 className="text-lg font-bold text-[#F5F2EF] max-w-md">{errorMsg}</h2>
             <div className="flex gap-3">
               <Button onClick={() => void bootGame()}>Retry Connection</Button>
               <Button variant="secondary" onClick={() => void handleConfirmExit()}>
@@ -559,7 +552,7 @@ export function GamePlayerClient({
                 type="button"
                 onTouchStart={() => instanceRef.current?.setTouchInput?.({ moveY: -1 })}
                 onTouchEnd={() => instanceRef.current?.setTouchInput?.({ moveY: 0 })}
-                className="w-11 h-11 rounded-xl bg-slate-950/75 border border-white/20 text-white text-xs"
+                className="w-11 h-11 rounded-xl bg-[#141210]/85 border border-[#29221D] text-[#F5F2EF] text-xs"
               >
                 ▲
               </button>
@@ -568,7 +561,7 @@ export function GamePlayerClient({
                 type="button"
                 onTouchStart={() => instanceRef.current?.setTouchInput?.({ moveX: -1 })}
                 onTouchEnd={() => instanceRef.current?.setTouchInput?.({ moveX: 0 })}
-                className="w-11 h-11 rounded-xl bg-slate-950/75 border border-white/20 text-white text-xs"
+                className="w-11 h-11 rounded-xl bg-[#141210]/85 border border-[#29221D] text-[#F5F2EF] text-xs"
               >
                 ◀
               </button>
@@ -576,7 +569,7 @@ export function GamePlayerClient({
                 type="button"
                 onTouchStart={() => instanceRef.current?.setTouchInput?.({ moveY: 1 })}
                 onTouchEnd={() => instanceRef.current?.setTouchInput?.({ moveY: 0 })}
-                className="w-11 h-11 rounded-xl bg-slate-950/75 border border-white/20 text-white text-xs"
+                className="w-11 h-11 rounded-xl bg-[#141210]/85 border border-[#29221D] text-[#F5F2EF] text-xs"
               >
                 ▼
               </button>
@@ -584,7 +577,7 @@ export function GamePlayerClient({
                 type="button"
                 onTouchStart={() => instanceRef.current?.setTouchInput?.({ moveX: 1 })}
                 onTouchEnd={() => instanceRef.current?.setTouchInput?.({ moveX: 0 })}
-                className="w-11 h-11 rounded-xl bg-slate-950/75 border border-white/20 text-white text-xs"
+                className="w-11 h-11 rounded-xl bg-[#141210]/85 border border-[#29221D] text-[#F5F2EF] text-xs"
               >
                 ▶
               </button>
@@ -594,7 +587,7 @@ export function GamePlayerClient({
                 type="button"
                 onTouchStart={() => instanceRef.current?.setTouchInput?.({ dash: true })}
                 onTouchEnd={() => instanceRef.current?.setTouchInput?.({ dash: false })}
-                className="w-14 h-14 rounded-2xl bg-amber-600/75 border border-white/20 text-white text-xs font-bold"
+                className="w-14 h-14 rounded-2xl bg-[#321509]/85 border border-[#6E3218] text-[#F5F2EF] text-xs font-bold"
               >
                 DASH
               </button>
@@ -602,7 +595,7 @@ export function GamePlayerClient({
                 type="button"
                 onTouchStart={() => instanceRef.current?.setTouchInput?.({ fire: true })}
                 onTouchEnd={() => instanceRef.current?.setTouchInput?.({ fire: false })}
-                className="w-16 h-14 rounded-2xl bg-indigo-600/75 border border-white/20 text-white text-xs font-bold"
+                className="w-16 h-14 rounded-2xl bg-[#6E3218]/90 border border-[#A75A32]/60 text-[#F5F2EF] text-xs font-bold"
               >
                 FIRE
               </button>

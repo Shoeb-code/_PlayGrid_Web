@@ -33,8 +33,8 @@ export default function ForgotPasswordPage() {
     <div className="max-w-md mx-auto px-4 py-16">
       <SurfaceCard className="p-8 space-y-6">
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-extrabold text-[#1E1B4B]">Reset password</h1>
-          <p className="text-sm text-slate-500">Enter your email address to receive a password reset link.</p>
+          <h1 className="text-2xl font-extrabold text-[#F5F2EF]">Reset password</h1>
+          <p className="text-sm text-[#A49B93]">Enter your email address to receive a password reset link.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -46,12 +46,12 @@ export default function ForgotPasswordPage() {
             placeholder="you@example.com"
           />
           {message && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+            <div className="p-3 rounded-xl bg-[#321509]/70 border border-[#6E3218] text-xs text-[#F5F2EF]">
               {message}
             </div>
           )}
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+            <div className="p-3 rounded-xl bg-[#1F1410] border border-[#51230F] text-xs text-[#E6D5C9]">
               {error}
             </div>
           )}
@@ -60,8 +60,8 @@ export default function ForgotPasswordPage() {
           </Button>
         </form>
 
-        <div className="text-center text-xs text-slate-500">
-          <Link href="/login" className="text-violet-600 hover:text-violet-700 font-semibold">
+        <div className="text-center text-xs text-[#A49B93]">
+          <Link href="/login" className="text-[#A75A32] hover:text-[#F5F2EF] font-semibold">
             ← Back to sign in
           </Link>
         </div>

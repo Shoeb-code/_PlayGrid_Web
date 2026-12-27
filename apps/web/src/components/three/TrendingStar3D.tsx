@@ -39,8 +39,8 @@ export function TrendingStar3D() {
         <svg viewBox="0 0 48 48" className="w-9 h-9" aria-hidden="true">
           <polygon
             points="24,5 29.5,16.8 42.5,18.6 33,27.7 35.4,40.6 24,34.4 12.6,40.6 15,27.7 5.5,18.6 18.5,16.8"
-            fill="#0284C7"
-            stroke="#BAE6FD"
+            fill="#6E3218"
+            stroke="#A75A32"
             strokeWidth="2"
             strokeLinejoin="round"
           />

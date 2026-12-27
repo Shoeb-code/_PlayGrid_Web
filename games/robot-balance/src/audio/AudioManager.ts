@@ -5,6 +5,8 @@ export class AudioManager {
   private disposed = false;
   private lastStepTime = 0;
   private lastWarnTime = 0;
+  private lastServoTime = 0;
+  private stepAlt = 0;
 
   public configure(muted: boolean, volume = 0.75): void {
     this.muted = muted;
@@ -58,31 +60,59 @@ export class AudioManager {
     osc.stop(t0 + dur + 0.02);
   }
 
-  public playFootstep(speed: number): void {
+  public playFootstep(speed: number, surfaceFriction = 0.85): void {
     const now = performance.now();
-    const interval = Math.max(190, 420 - speed * 22);
+    const interval = Math.max(165, 400 - speed * 22);
     if (now - this.lastStepTime < interval) return;
     this.lastStepTime = now;
-    this.tone(160, 110, 0.045, 'triangle', 0.06);
+    this.stepAlt = (this.stepAlt + 1) % 2;
+    const pitchShift = this.stepAlt === 0 ? 1.0 : 0.92;
+    if (surfaceFriction < 0.28) {
+      // Cryo / icy crisp skate tap
+      this.tone(440 * pitchShift, 260, 0.04, 'sine', 0.045);
+      this.tone(920 * pitchShift, 680, 0.025, 'triangle', 0.025);
+    } else {
+      // Mechanical rubber-sole clack + micro servo click
+      this.tone(145 * pitchShift, 82, 0.048, 'triangle', 0.065);
+      this.tone(360 * pitchShift, 220, 0.025, 'sine', 0.022);
+    }
+  }
+
+  public playServoBalance(tiltIntensity: number): void {
+    if (tiltIntensity < 0.18) return;
+    const now = performance.now();
+    if (now - this.lastServoTime < 340) return;
+    this.lastServoTime = now;
+    const base = 220 + Math.min(260, tiltIntensity * 320);
+    this.tone(base, base * 1.18, 0.075, 'sine', 0.032);
   }
 
   public playJump(): void {
-    this.tone(250, 540, 0.14, 'triangle', 0.13);
+    this.tone(210, 480, 0.13, 'triangle', 0.12);
+    this.tone(340, 620, 0.09, 'sine', 0.06, 0.02);
   }
 
-  public playLand(): void {
-    this.tone(145, 70, 0.09, 'sine', 0.12);
+  public playLand(impact = 1.0): void {
+    const gain = Math.min(0.16, 0.09 + impact * 0.035);
+    this.tone(135, 58, 0.11, 'triangle', gain);
+    this.tone(280, 140, 0.045, 'sine', 0.04, 0.01);
   }
 
   public playSpring(): void {
-    this.tone(300, 880, 0.22, 'sine', 0.15);
+    this.tone(290, 880, 0.22, 'sine', 0.15);
+    this.tone(440, 1180, 0.14, 'triangle', 0.07, 0.03);
+  }
+
+  public playHazardHit(): void {
+    this.tone(190, 72, 0.18, 'sawtooth', 0.14);
+    this.tone(540, 290, 0.12, 'square', 0.06, 0.01);
   }
 
   public playBalanceWarning(): void {
     const now = performance.now();
-    if (now - this.lastWarnTime < 750) return;
+    if (now - this.lastWarnTime < 720) return;
     this.lastWarnTime = now;
-    this.tone(480, 420, 0.08, 'sawtooth', 0.07);
+    this.tone(490, 410, 0.075, 'sawtooth', 0.065);
   }
 
   public playCrystal(): void {
@@ -96,7 +126,7 @@ export class AudioManager {
   }
 
   public playFall(): void {
-    this.tone(340, 85, 0.35, 'sawtooth', 0.14);
+    this.tone(320, 78, 0.36, 'sawtooth', 0.14);
   }
 
   public playVictory(): void {
@@ -106,7 +136,7 @@ export class AudioManager {
   }
 
   public playClick(): void {
-    this.tone(620, 740, 0.04, 'sine', 0.07);
+    this.tone(600, 720, 0.038, 'sine', 0.065);
   }
 
   public dispose(): void {

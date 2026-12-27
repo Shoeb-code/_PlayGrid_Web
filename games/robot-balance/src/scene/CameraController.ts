@@ -59,8 +59,8 @@ export class CameraController {
   }
 
   public updateIdle(timeSec: number): void {
-    this.camera.position.set(Math.sin(timeSec * 0.35) * 3.0, 4.5, -7.6);
-    this.camera.setTarget(new Vector3(0, 1.2, 4));
+    this.camera.position.set(Math.sin(timeSec * 0.28) * 3.4, 3.35, -6.2);
+    this.camera.setTarget(new Vector3(0, 1.05, 1.2));
   }
 
   public updateFollow(
@@ -113,9 +113,11 @@ export class CameraController {
 
     const presetDist =
       settings.cameraDistance === 'near' ? 7.2 : settings.cameraDistance === 'far' ? 11.2 : 9.0;
-    const baseDist = falling ? presetDist + 1.6 : presetDist;
+    const balancePull = Math.min(1.1, Math.abs(state.rollAngle) * 1.6);
+    const baseDist = (falling ? presetDist + 1.6 : presetDist) + balancePull * 0.55;
     const presetHeight =
-      settings.cameraHeight === 'low' ? 3.4 : settings.cameraHeight === 'high' ? 5.9 : 4.6;
+      (settings.cameraHeight === 'low' ? 3.4 : settings.cameraHeight === 'high' ? 5.9 : 4.6) +
+      balancePull * 0.35;
 
     let safeDist = baseDist;
     let extraHeight = 0;

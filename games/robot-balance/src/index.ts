@@ -1,4 +1,5 @@
 import {
+  DefaultRenderingPipeline,
   Engine,
   FreeCamera,
   Scene,
@@ -31,6 +32,7 @@ export { BalanceController } from './physics/BalanceController.js';
 export { CheckpointManager } from './managers/CheckpointManager.js';
 export { CollectibleManager } from './managers/CollectibleManager.js';
 export { ProgressManager } from './managers/ProgressManager.js';
+export { mountRobotShowcaseViewer, type RobotShowcaseOptions } from './scene/ShowcaseViewer.js';
 
 export class RobotBalance3DGame implements GameInstance {
   public readonly id = 'robot-balance-3d';
@@ -52,6 +54,8 @@ export class RobotBalance3DGame implements GameInstance {
   private platformMgr: PlatformManager | null = null;
   private cameraCtrl: CameraController | null = null;
   private robot: RobotController | null = null;
+  private postPipeline: DefaultRenderingPipeline | null = null;
+  private isWebGPU = false;
 
   private settings: BalanceSettings = {
     sfxEnabled: true,
@@ -144,6 +148,7 @@ export class RobotBalance3DGame implements GameInstance {
       });
     }
 
+    this.isWebGPU = useWebGPU;
     this.perf = new PerformanceMonitor(
       useWebGPU ? 'webgpu' : 'webgl2',
       context.graphics.hardwareScalingLevel
@@ -155,11 +160,12 @@ export class RobotBalance3DGame implements GameInstance {
     const cam = new FreeCamera('balanceCam', new Vector3(0, 4.5, -7.5), scene);
     cam.fov = 0.85;
     cam.minZ = 0.2;
-    cam.maxZ = 320;
+    cam.maxZ = 420;
     this.camera = cam;
     this.cameraCtrl = new CameraController(cam);
 
     this.buildSceneForLevel(this.activeLevel);
+    this.applyPostProcessing();
 
     this.ui = new BalanceUI(context.container, {
       onSelectWorld: (id) => this.selectWorld(id),
@@ -182,11 +188,28 @@ export class RobotBalance3DGame implements GameInstance {
         this.audio.configure(this.audio.isMuted(), vol);
       },
       onUpdateSettings: (partial) => {
+        const prevQuality = this.settings.graphicsQuality;
         this.settings = { ...this.settings, ...partial };
         this.saveSettings();
-        if (partial.graphicsQuality && this.engine) {
+        if (partial.graphicsQuality && partial.graphicsQuality !== prevQuality && this.engine) {
           const scale = partial.graphicsQuality === 'low' ? 1.5 : partial.graphicsQuality === 'medium' ? 1.25 : 1;
           this.engine.setHardwareScalingLevel(scale);
+          this.applyPostProcessing();
+          if (this.screen === 'playing' || this.screen === 'paused') {
+            this.platformMgr?.dispose();
+            if (this.scene && this.physics) {
+              this.platformMgr = new PlatformManager(
+                this.scene,
+                this.activeWorld,
+                this.activeLevel,
+                this.physics.platforms,
+                this.collectibles.getItems(),
+                this.settings.graphicsQuality !== 'low',
+                this.physics.obstacles,
+                this.physics.creatures
+              );
+            }
+          }
         }
         if (this.screen === 'paused') this.ui?.renderPause(this.settings);
       },
@@ -307,6 +330,7 @@ export class RobotBalance3DGame implements GameInstance {
   private openWorldMap(): void {
     this.screen = 'map';
     this.keys.clear();
+    this.context?.onHudUpdate?.({ isPaused: false });
     this.ui?.renderWorldSelect(
       this.progress.getState(),
       this.activeWorld,
@@ -320,6 +344,7 @@ export class RobotBalance3DGame implements GameInstance {
   private beginLevel(level: BalanceLevelDefinition): void {
     this.buildSceneForLevel(level);
     this.screen = 'playing';
+    this.context?.onHudUpdate?.({ isPaused: false });
     this.elapsedSec = 0;
     this.falls = 0;
     this.stabilitySamples = 0;
@@ -406,7 +431,7 @@ export class RobotBalance3DGame implements GameInstance {
     };
 
     this.pointerDownHandler = (e: PointerEvent) => {
-      if (this.screen !== 'playing' || e.button !== 2) return;
+      if (this.screen !== 'playing' || (e.button !== 0 && e.button !== 2)) return;
       this.activeCamPointerId = e.pointerId;
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
@@ -564,6 +589,7 @@ export class RobotBalance3DGame implements GameInstance {
       moveZ,
       balanceInput: bal,
       jumpRequested: jumpNow,
+      sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       controlSensitivity: this.settings.controlSensitivity,
       courseYawRad: route.courseYawRad,
       cameraYawRad: this.cameraCtrl?.getMovementYaw() ?? 0,
@@ -575,18 +601,21 @@ export class RobotBalance3DGame implements GameInstance {
     if (events.jumped) this.audio.playJump();
     if (events.landed) {
       this.robot.triggerLand();
-      this.audio.playLand();
+      this.audio.playLand(Math.abs(this.physics.state.vy) * 0.14);
     }
     if (events.sprung) this.audio.playSpring();
     if (events.hitHazard) {
-      this.audio.playBalanceWarning();
+      this.audio.playHazardHit();
       if (events.hitLabel) this.ui?.showToast(events.hitLabel);
     }
     if (events.telemetry.status === 'critical') this.audio.playBalanceWarning();
+    if (this.physics.state.grounded) {
+      this.audio.playServoBalance(Math.abs(events.telemetry.rollAngle));
+    }
 
     const horizSpeed = Math.hypot(this.physics.state.vx, this.physics.state.vz);
     if (this.physics.state.grounded && horizSpeed > 0.6) {
-      this.audio.playFootstep(horizSpeed);
+      this.audio.playFootstep(horizSpeed, this.physics.state.surfaceFriction);
     }
 
     // Check collectible pickups
@@ -756,9 +785,32 @@ export class RobotBalance3DGame implements GameInstance {
     if (input.jump) this.jumpQueued = true;
   }
 
+  private applyPostProcessing(): void {
+    this.postPipeline?.dispose();
+    this.postPipeline = null;
+    if (!this.scene || !this.camera || this.isWebGPU || this.settings.graphicsQuality === 'low') {
+      return;
+    }
+    try {
+      const pipeline = new DefaultRenderingPipeline('rbPostPipeline', false, this.scene, [this.camera]);
+      pipeline.fxaaEnabled = true;
+      pipeline.samples = this.settings.graphicsQuality === 'high' ? 4 : 1;
+      pipeline.bloomEnabled = true;
+      pipeline.bloomThreshold = 1.18;
+      pipeline.bloomWeight = 0.08;
+      pipeline.bloomKernel = 24;
+      pipeline.bloomScale = 0.5;
+      this.postPipeline = pipeline;
+    } catch {
+      this.postPipeline = null;
+    }
+  }
+
   public dispose(): void {
     this.disposed = true;
     this.screen = 'map';
+    this.postPipeline?.dispose();
+    this.postPipeline = null;
     if (this.keyDownHandler) window.removeEventListener('keydown', this.keyDownHandler);
     if (this.keyUpHandler) window.removeEventListener('keyup', this.keyUpHandler);
     if (this.resizeHandler) window.removeEventListener('resize', this.resizeHandler);

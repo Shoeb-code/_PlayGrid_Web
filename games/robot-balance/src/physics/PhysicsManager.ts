@@ -55,6 +55,7 @@ export interface PhysicsStepInput {
   moveZ: number; // -1 (backward) .. +1 (forward)
   balanceInput: number; // -1..1 (Q/E)
   jumpRequested: boolean;
+  sprint?: boolean;
   controlSensitivity?: number;
   courseYawRad?: number; // path tangent direction
   cameraYawRad?: number; // camera viewing yaw for screen-relative left/right
@@ -485,8 +486,9 @@ export class PhysicsManager {
     this.lastWorldDirZ = worldMoveZ;
 
     const friction = s.grounded ? s.surfaceFriction : 0.34;
-    const targetVx = worldMoveX * MAX_WALK_SPEED * sens;
-    const targetVz = worldMoveZ * MAX_WALK_SPEED * sens;
+    const moveCap = input.sprint ? 9.3 : MAX_WALK_SPEED;
+    const targetVx = worldMoveX * moveCap * sens;
+    const targetVz = worldMoveZ * moveCap * sens;
     const accelRate = (s.grounded ? 26 : 12) * (0.35 + friction * 0.65);
 
     const dvx = targetVx - s.vx;
@@ -495,8 +497,12 @@ export class PhysicsManager {
     s.vx += Math.abs(dvx) <= maxStepV ? dvx : Math.sign(dvx) * maxStepV;
     s.vz += Math.abs(dvz) <= maxStepV ? dvz : Math.sign(dvz) * maxStepV;
 
-    if (this.level.windForceX !== 0) {
-      s.vx += (this.level.windForceX / s.mass) * dt;
+    const dynamicWindX =
+      this.level.windForceX !== 0
+        ? this.level.windForceX * (0.88 + 0.22 * Math.sin(this.simTime * 1.65))
+        : 0;
+    if (dynamicWindX !== 0) {
+      s.vx += (dynamicWindX / s.mass) * dt;
     }
 
     const currentHost = s.standingPlatformId
@@ -578,10 +584,15 @@ export class PhysicsManager {
           Math.tan(p.rollRad) * localX;
 
         if (s.vy <= 0.6 && prevY >= topY - 0.26 && s.y <= topY + 0.08) {
+          const impactVy = s.vy;
           s.y = topY;
-          if (!wasGrounded && s.vy < -2.2) {
+          if (!wasGrounded && impactVy < -2.2) {
             landed = true;
             this.landedTimer = 0.14;
+            if (impactVy < -8.0) {
+              const overhangPush = Math.max(-1, Math.min(1, localX / Math.max(0.3, platHalfW)));
+              s.rollVelocity += overhangPush * 1.15;
+            }
           }
 
           if (p.spec.kind === 'spring') {
@@ -746,7 +757,10 @@ export class PhysicsManager {
       balanceInput: input.balanceInput,
       platformRollRad: projectedPlatRoll,
       edgeOverhangRatio,
-      windForceX: this.level.windForceX,
+      windForceX:
+        this.level.windForceX !== 0
+          ? this.level.windForceX * (0.88 + 0.22 * Math.sin(this.simTime * 1.65))
+          : 0,
       instabilityFactor: this.level.instabilityFactor,
     });
     this.lastTelemetry = telemetry;

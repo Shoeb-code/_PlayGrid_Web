@@ -425,3 +425,115 @@ model HomepageCategoriesRevision {
 
   @@index([categoriesId, savedAt(sort: Desc)])
 }
+
+model HomepagePlayFriends {
+  id          String                        @id @default(cuid())
+  slug        String                        @unique @default("default")
+  isEnabled   Boolean                       @default(true)
+  config      Json
+  isPublished Boolean                       @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                      @default(now())
+  updatedAt   DateTime                      @updatedAt
+
+  revisions   HomepagePlayFriendsRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepagePlayFriendsRevision {
+  id            String              @id @default(cuid())
+  playFriendsId String
+  config        Json
+  savedBy       String
+  note          String?
+  savedAt       DateTime            @default(now())
+
+  playFriends   HomepagePlayFriends @relation(fields: [playFriendsId], references: [id], onDelete: Cascade)
+
+  @@index([playFriendsId, savedAt(sort: Desc)])
+}
+
+model HomepageRelax {
+  id          String                  @id @default(cuid())
+  slug        String                  @unique @default("default")
+  isEnabled   Boolean                 @default(true)
+  config      Json
+  isPublished Boolean                 @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  revisions   HomepageRelaxRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepageRelaxRevision {
+  id        String        @id @default(cuid())
+  relaxId   String
+  config    Json
+  savedBy   String
+  note      String?
+  savedAt   DateTime      @default(now())
+
+  relax     HomepageRelax @relation(fields: [relaxId], references: [id], onDelete: Cascade)
+
+  @@index([relaxId, savedAt(sort: Desc)])
+}
+
+model HomepageRecommended {
+  id          String                        @id @default(cuid())
+  slug        String                        @unique @default("default")
+  isEnabled   Boolean                       @default(true)
+  config      Json
+  isPublished Boolean                       @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                      @default(now())
+  updatedAt   DateTime                      @updatedAt
+
+  revisions   HomepageRecommendedRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepageRecommendedRevision {
+  id            String              @id @default(cuid())
+  recommendedId String
+  config        Json
+  savedBy       String
+  note          String?
+  savedAt       DateTime            @default(now())
+
+  recommended   HomepageRecommended @relation(fields: [recommendedId], references: [id], onDelete: Cascade)
+
+  @@index([recommendedId, savedAt(sort: Desc)])
+}
+
+model HomepageDiscovery {
+  id          String                      @id @default(cuid())
+  slug        String                      @unique @default("default")
+  isEnabled   Boolean                     @default(true)
+  config      Json
+  isPublished Boolean                     @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  revisions   HomepageDiscoveryRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepageDiscoveryRevision {
+  id          String            @id @default(cuid())
+  discoveryId String
+  config      Json
+  savedBy     String
+  note        String?
+  savedAt     DateTime          @default(now())
+
+  discovery   HomepageDiscovery @relation(fields: [discoveryId], references: [id], onDelete: Cascade)
+
+  @@index([discoveryId, savedAt(sort: Desc)])
+}

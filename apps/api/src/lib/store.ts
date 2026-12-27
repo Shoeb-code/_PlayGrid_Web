@@ -9,8 +9,12 @@ import {
 } from '@playgrid/game-registry';
 import {
   createDefaultHomepageCategoriesConfig,
+  createDefaultHomepageDiscoveryConfig,
   createDefaultHomepageHeroConfig,
+  createDefaultHomepagePlayFriendsConfig,
   createDefaultHomepagePopularConfig,
+  createDefaultHomepageRecommendedConfig,
+  createDefaultHomepageRelaxConfig,
   type AchievementItem,
   type AdminAnalytics,
   type CategorySummary,
@@ -20,12 +24,24 @@ import {
   type HomepageCategoriesAdminState,
   type HomepageCategoriesConfig,
   type HomepageCategoriesRevision,
+  type HomepageDiscoveryAdminState,
+  type HomepageDiscoveryConfig,
+  type HomepageDiscoveryRevision,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
   type HomepageHeroRevision,
+  type HomepagePlayFriendsAdminState,
+  type HomepagePlayFriendsConfig,
+  type HomepagePlayFriendsRevision,
   type HomepagePopularAdminState,
   type HomepagePopularConfig,
   type HomepagePopularRevision,
+  type HomepageRecommendedAdminState,
+  type HomepageRecommendedConfig,
+  type HomepageRecommendedRevision,
+  type HomepageRelaxAdminState,
+  type HomepageRelaxConfig,
+  type HomepageRelaxRevision,
   type LeaderboardEntry,
   type RoomSummary,
   type UploadedMediaAsset,
@@ -76,6 +92,26 @@ export interface StoredStoreData {
     draft: HomepageCategoriesConfig;
     published: HomepageCategoriesConfig | null;
     revisions: HomepageCategoriesRevision[];
+  };
+  homepagePlayFriends?: {
+    draft: HomepagePlayFriendsConfig;
+    published: HomepagePlayFriendsConfig | null;
+    revisions: HomepagePlayFriendsRevision[];
+  };
+  homepageRelax?: {
+    draft: HomepageRelaxConfig;
+    published: HomepageRelaxConfig | null;
+    revisions: HomepageRelaxRevision[];
+  };
+  homepageRecommended?: {
+    draft: HomepageRecommendedConfig;
+    published: HomepageRecommendedConfig | null;
+    revisions: HomepageRecommendedRevision[];
+  };
+  homepageDiscovery?: {
+    draft: HomepageDiscoveryConfig;
+    published: HomepageDiscoveryConfig | null;
+    revisions: HomepageDiscoveryRevision[];
   };
   mediaAssets: UploadedMediaAsset[];
 }
@@ -274,6 +310,26 @@ function createInitialStoreData(): StoredStoreData {
     homepageCategories: {
       draft: createDefaultHomepageCategoriesConfig(PLATFORM_CATEGORIES, CORE_GAME_REGISTRY, now),
       published: createDefaultHomepageCategoriesConfig(PLATFORM_CATEGORIES, CORE_GAME_REGISTRY, now),
+      revisions: [],
+    },
+    homepagePlayFriends: {
+      draft: createDefaultHomepagePlayFriendsConfig(now),
+      published: createDefaultHomepagePlayFriendsConfig(now),
+      revisions: [],
+    },
+    homepageRelax: {
+      draft: createDefaultHomepageRelaxConfig(now),
+      published: createDefaultHomepageRelaxConfig(now),
+      revisions: [],
+    },
+    homepageRecommended: {
+      draft: createDefaultHomepageRecommendedConfig(CORE_GAME_REGISTRY, now),
+      published: createDefaultHomepageRecommendedConfig(CORE_GAME_REGISTRY, now),
+      revisions: [],
+    },
+    homepageDiscovery: {
+      draft: createDefaultHomepageDiscoveryConfig(CORE_GAME_REGISTRY, now),
+      published: createDefaultHomepageDiscoveryConfig(CORE_GAME_REGISTRY, now),
       revisions: [],
     },
     mediaAssets: [
@@ -1199,6 +1255,382 @@ export class LocalDataStore {
       updatedAt: new Date().toISOString(),
     };
     this.data.homepageCategories!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepagePlayFriendsDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.homepagePlayFriends) {
+      const def = createDefaultHomepagePlayFriendsConfig(now);
+      this.data.homepagePlayFriends = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepagePlayFriends(): HomepagePlayFriendsConfig | null {
+    this.syncHomepagePlayFriendsDefaults();
+    return this.data.homepagePlayFriends?.published
+      ? structuredClone(this.data.homepagePlayFriends.published)
+      : null;
+  }
+
+  public getAdminHomepagePlayFriendsState(): HomepagePlayFriendsAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepagePlayFriendsDefaults();
+    return {
+      draft: structuredClone(this.data.homepagePlayFriends!.draft),
+      published: this.data.homepagePlayFriends?.published
+        ? structuredClone(this.data.homepagePlayFriends.published)
+        : null,
+      revisions: structuredClone(this.data.homepagePlayFriends!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepagePlayFriendsDraft(
+    patch: Omit<HomepagePlayFriendsConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepagePlayFriendsConfig {
+    this.syncHomepagePlayFriendsDefaults();
+    const cur = this.data.homepagePlayFriends!.draft;
+    const updated: HomepagePlayFriendsConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepagePlayFriends!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepagePlayFriends(
+    savedBy: string,
+    draftOverride?: Omit<HomepagePlayFriendsConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepagePlayFriendsAdminState {
+    this.syncHomepagePlayFriendsDefaults();
+    if (draftOverride) {
+      this.saveHomepagePlayFriendsDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepagePlayFriends!.published) {
+      this.data.homepagePlayFriends!.revisions.unshift({
+        id: `pfrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepagePlayFriends!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Play With Friends configuration',
+      });
+      this.data.homepagePlayFriends!.revisions = this.data.homepagePlayFriends!.revisions.slice(0, 15);
+    }
+    const published: HomepagePlayFriendsConfig = {
+      ...structuredClone(this.data.homepagePlayFriends!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepagePlayFriends!.draft = structuredClone(published);
+    this.data.homepagePlayFriends!.published = published;
+    this.persist();
+    return this.getAdminHomepagePlayFriendsState();
+  }
+
+  public restoreHomepagePlayFriendsRevision(revisionId: string): HomepagePlayFriendsConfig | null {
+    this.syncHomepagePlayFriendsDefaults();
+    const rev = this.data.homepagePlayFriends!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepagePlayFriendsConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepagePlayFriends!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepageRelaxDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.homepageRelax) {
+      const def = createDefaultHomepageRelaxConfig(now);
+      this.data.homepageRelax = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageRelax(): HomepageRelaxConfig | null {
+    this.syncHomepageRelaxDefaults();
+    return this.data.homepageRelax?.published
+      ? structuredClone(this.data.homepageRelax.published)
+      : null;
+  }
+
+  public getAdminHomepageRelaxState(): HomepageRelaxAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepageRelaxDefaults();
+    return {
+      draft: structuredClone(this.data.homepageRelax!.draft),
+      published: this.data.homepageRelax?.published
+        ? structuredClone(this.data.homepageRelax.published)
+        : null,
+      revisions: structuredClone(this.data.homepageRelax!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageRelaxDraft(
+    patch: Omit<HomepageRelaxConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageRelaxConfig {
+    this.syncHomepageRelaxDefaults();
+    const cur = this.data.homepageRelax!.draft;
+    const updated: HomepageRelaxConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageRelax!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageRelax(
+    savedBy: string,
+    draftOverride?: Omit<HomepageRelaxConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageRelaxAdminState {
+    this.syncHomepageRelaxDefaults();
+    if (draftOverride) {
+      this.saveHomepageRelaxDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageRelax!.published) {
+      this.data.homepageRelax!.revisions.unshift({
+        id: `relrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageRelax!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Need a Little Break configuration',
+      });
+      this.data.homepageRelax!.revisions = this.data.homepageRelax!.revisions.slice(0, 15);
+    }
+    const published: HomepageRelaxConfig = {
+      ...structuredClone(this.data.homepageRelax!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageRelax!.draft = structuredClone(published);
+    this.data.homepageRelax!.published = published;
+    this.persist();
+    return this.getAdminHomepageRelaxState();
+  }
+
+  public restoreHomepageRelaxRevision(revisionId: string): HomepageRelaxConfig | null {
+    this.syncHomepageRelaxDefaults();
+    const rev = this.data.homepageRelax!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageRelaxConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageRelax!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepageRecommendedDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.homepageRecommended) {
+      const def = createDefaultHomepageRecommendedConfig(this.data.games, now);
+      this.data.homepageRecommended = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageRecommended(): HomepageRecommendedConfig | null {
+    this.syncHomepageRecommendedDefaults();
+    return this.data.homepageRecommended?.published
+      ? structuredClone(this.data.homepageRecommended.published)
+      : null;
+  }
+
+  public getAdminHomepageRecommendedState(): HomepageRecommendedAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepageRecommendedDefaults();
+    return {
+      draft: structuredClone(this.data.homepageRecommended!.draft),
+      published: this.data.homepageRecommended?.published
+        ? structuredClone(this.data.homepageRecommended.published)
+        : null,
+      revisions: structuredClone(this.data.homepageRecommended!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageRecommendedDraft(
+    patch: Omit<HomepageRecommendedConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageRecommendedConfig {
+    this.syncHomepageRecommendedDefaults();
+    const cur = this.data.homepageRecommended!.draft;
+    const updated: HomepageRecommendedConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageRecommended!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageRecommended(
+    savedBy: string,
+    draftOverride?: Omit<HomepageRecommendedConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageRecommendedAdminState {
+    this.syncHomepageRecommendedDefaults();
+    if (draftOverride) {
+      this.saveHomepageRecommendedDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageRecommended!.published) {
+      this.data.homepageRecommended!.revisions.unshift({
+        id: `recrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageRecommended!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Recommended Games configuration',
+      });
+      this.data.homepageRecommended!.revisions = this.data.homepageRecommended!.revisions.slice(0, 15);
+    }
+    const published: HomepageRecommendedConfig = {
+      ...structuredClone(this.data.homepageRecommended!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageRecommended!.draft = structuredClone(published);
+    this.data.homepageRecommended!.published = published;
+    this.persist();
+    return this.getAdminHomepageRecommendedState();
+  }
+
+  public restoreHomepageRecommendedRevision(revisionId: string): HomepageRecommendedConfig | null {
+    this.syncHomepageRecommendedDefaults();
+    const rev = this.data.homepageRecommended!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageRecommendedConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageRecommended!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepageDiscoveryDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.homepageDiscovery) {
+      const def = createDefaultHomepageDiscoveryConfig(this.data.games, now);
+      this.data.homepageDiscovery = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageDiscovery(): HomepageDiscoveryConfig | null {
+    this.syncHomepageDiscoveryDefaults();
+    return this.data.homepageDiscovery?.published
+      ? structuredClone(this.data.homepageDiscovery.published)
+      : null;
+  }
+
+  public getAdminHomepageDiscoveryState(): HomepageDiscoveryAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepageDiscoveryDefaults();
+    return {
+      draft: structuredClone(this.data.homepageDiscovery!.draft),
+      published: this.data.homepageDiscovery?.published
+        ? structuredClone(this.data.homepageDiscovery.published)
+        : null,
+      revisions: structuredClone(this.data.homepageDiscovery!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageDiscoveryDraft(
+    patch: Omit<HomepageDiscoveryConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageDiscoveryConfig {
+    this.syncHomepageDiscoveryDefaults();
+    const cur = this.data.homepageDiscovery!.draft;
+    const updated: HomepageDiscoveryConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageDiscovery!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageDiscovery(
+    savedBy: string,
+    draftOverride?: Omit<HomepageDiscoveryConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageDiscoveryAdminState {
+    this.syncHomepageDiscoveryDefaults();
+    if (draftOverride) {
+      this.saveHomepageDiscoveryDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageDiscovery!.published) {
+      this.data.homepageDiscovery!.revisions.unshift({
+        id: `discrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageDiscovery!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Discover Something New configuration',
+      });
+      this.data.homepageDiscovery!.revisions = this.data.homepageDiscovery!.revisions.slice(0, 15);
+    }
+    const published: HomepageDiscoveryConfig = {
+      ...structuredClone(this.data.homepageDiscovery!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageDiscovery!.draft = structuredClone(published);
+    this.data.homepageDiscovery!.published = published;
+    this.persist();
+    return this.getAdminHomepageDiscoveryState();
+  }
+
+  public restoreHomepageDiscoveryRevision(revisionId: string): HomepageDiscoveryConfig | null {
+    this.syncHomepageDiscoveryDefaults();
+    const rev = this.data.homepageDiscovery!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageDiscoveryConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageDiscovery!.draft = restored;
     this.persist();
     return structuredClone(restored);
   }

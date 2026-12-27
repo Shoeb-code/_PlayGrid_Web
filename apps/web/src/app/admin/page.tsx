@@ -26,8 +26,12 @@ import {
 import Link from 'next/link';
 import React, { useState } from 'react';
 import { CategoryExplorerCmsEditor } from '@/components/admin/CategoryExplorerCmsEditor';
+import { DiscoveryCmsEditor } from '@/components/admin/DiscoveryCmsEditor';
 import { HeroCmsEditor } from '@/components/admin/HeroCmsEditor';
+import { PlayFriendsCmsEditor } from '@/components/admin/PlayFriendsCmsEditor';
 import { PopularCmsEditor } from '@/components/admin/PopularCmsEditor';
+import { RecommendedCmsEditor } from '@/components/admin/RecommendedCmsEditor';
+import { RelaxCmsEditor } from '@/components/admin/RelaxCmsEditor';
 import {
   apiFetch,
   type AdminAnalyticsPayload,
@@ -40,7 +44,7 @@ export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
 
   const [adminSection, setAdminSection] = useState<'operations' | 'website'>('operations');
-  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories'>('popular');
+  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories' | 'play-friends' | 'relax' | 'recommended' | 'discovery'>('popular');
   const [showGameModal, setShowGameModal] = useState(false);
   const [editingGame, setEditingGame] = useState<GameRegistryEntry | null>(null);
   const [formError, setFormError] = useState('');
@@ -351,6 +355,50 @@ export default function AdminDashboardPage() {
               >
                 Find Your Kind of Fun
               </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('play-friends')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'play-friends'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Play With Friends
+              </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('relax')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'relax'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Need a Little Break?
+              </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('recommended')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'recommended'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Recommended Games
+              </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('discovery')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'discovery'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Discover Something New
+              </button>
             </div>
           </div>
 
@@ -358,12 +406,24 @@ export default function AdminDashboardPage() {
             <HeroCmsEditor token={token!} />
           ) : cmsPageSection === 'popular' ? (
             <PopularCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
-          ) : (
+          ) : cmsPageSection === 'categories' ? (
             <CategoryExplorerCmsEditor
               token={token!}
               catalogCategories={categoriesQuery.data?.categories ?? []}
               catalogGames={gamesQuery.data?.items ?? []}
             />
+          ) : cmsPageSection === 'play-friends' ? (
+            <PlayFriendsCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          ) : cmsPageSection === 'relax' ? (
+            <RelaxCmsEditor
+              token={token!}
+              catalogGames={gamesQuery.data?.items ?? []}
+              catalogCategories={categoriesQuery.data?.categories ?? []}
+            />
+          ) : cmsPageSection === 'recommended' ? (
+            <RecommendedCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          ) : (
+            <DiscoveryCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
           )}
         </div>
       ) : (

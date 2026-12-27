@@ -555,3 +555,551 @@ export function createDefaultHomepageCategoriesConfig(
     publishedAt: nowIso,
   };
 }
+
+export type PlayFriendsLayoutStyle = 'split-lobby' | 'reversed-lobby';
+export type PlayFriendsAnimationIntensity = 'minimal' | 'subtle' | 'dynamic';
+export type PlayFriendsSpacingPreset = 'compact' | 'editorial' | 'spacious';
+export type PlayFriendsPanelSpacing = 'tight' | 'balanced' | 'airy';
+export type PlayFriendsBackgroundStyle = 'obsidian' | 'slate-dark' | 'gradient-subtle';
+export type PlayFriendsCardSurfaceStyle = 'metallic-dark' | 'obsidian-matte';
+export type PlayFriendsCopperIntensity = 'subtle' | 'balanced' | 'bold';
+export type PlayFriendsGameSource = 'multiplayer-catalog' | 'all-published';
+
+export interface PlayFriendsCreatePanelConfig {
+  visible: boolean;
+  heading: string;
+  description: string;
+  illustration: string;
+  buttonLabel: string;
+  gameSource: PlayFriendsGameSource;
+}
+
+export interface PlayFriendsJoinPanelConfig {
+  visible: boolean;
+  heading: string;
+  description: string;
+  illustration: string;
+  placeholder: string;
+  buttonLabel: string;
+}
+
+export interface HomepagePlayFriendsConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  description: string;
+  showTrophyIcon: boolean;
+  layoutStyle: PlayFriendsLayoutStyle;
+  characterAsset: string;
+  controllerAsset: string;
+  desktopIllustration: string;
+  mobileIllustration: string;
+  illustrationPositionX: number;
+  illustrationPositionY: number;
+  enableAnimations: boolean;
+  animationIntensity: PlayFriendsAnimationIntensity;
+  createPanel: PlayFriendsCreatePanelConfig;
+  joinPanel: PlayFriendsJoinPanelConfig;
+  sectionSpacing: PlayFriendsSpacingPreset;
+  panelSpacing: PlayFriendsPanelSpacing;
+  backgroundStyle: PlayFriendsBackgroundStyle;
+  cardSurfaceStyle: PlayFriendsCardSurfaceStyle;
+  copperAccentIntensity: PlayFriendsCopperIntensity;
+  showGamesShowcase: boolean;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepagePlayFriendsRevision {
+  id: string;
+  config: HomepagePlayFriendsConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepagePlayFriendsAdminState {
+  draft: HomepagePlayFriendsConfig;
+  published: HomepagePlayFriendsConfig | null;
+  revisions: HomepagePlayFriendsRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultHomepagePlayFriendsConfig(
+  nowIso = new Date().toISOString()
+): HomepagePlayFriendsConfig {
+  return {
+    id: 'play-friends-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'BETTER TOGETHER',
+    heading: 'Play With Friends.',
+    description:
+      'Great games are even better together. Create a room, invite your friends, and let the fun begin.',
+    showTrophyIcon: true,
+    layoutStyle: 'split-lobby',
+    characterAsset: '/multiplayer/friends-characters-desktop.webp',
+    controllerAsset: '/multiplayer/friends-controller.webp',
+    desktopIllustration: '/multiplayer/friends-characters-desktop.webp',
+    mobileIllustration: '/multiplayer/friends-characters-mobile.webp',
+    illustrationPositionX: 50,
+    illustrationPositionY: 50,
+    enableAnimations: true,
+    animationIntensity: 'subtle',
+    createPanel: {
+      visible: true,
+      heading: 'Create a Room',
+      description: 'Start your own game room and invite your friends.',
+      illustration: '/multiplayer/create-room-3d.webp',
+      buttonLabel: 'Create Room',
+      gameSource: 'multiplayer-catalog',
+    },
+    joinPanel: {
+      visible: true,
+      heading: 'Join a Room',
+      description: 'Have a room code? Enter it and join your friends.',
+      illustration: '/multiplayer/join-room-3d.webp',
+      placeholder: 'E.G. K7M4P2',
+      buttonLabel: 'Join Room',
+    },
+    sectionSpacing: 'editorial',
+    panelSpacing: 'balanced',
+    backgroundStyle: 'obsidian',
+    cardSurfaceStyle: 'metallic-dark',
+    copperAccentIntensity: 'balanced',
+    showGamesShowcase: true,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}
+
+export type RelaxLayoutStyle = 'editorial-left' | 'editorial-right';
+export type RelaxAnimationIntensity = 'minimal' | 'calm' | 'lively';
+export type RelaxSpacingPreset = 'compact' | 'editorial' | 'spacious';
+export type RelaxCardSpacing = 'tight' | 'balanced' | 'airy';
+export type RelaxCardSize = 'compact' | 'standard' | 'relaxed';
+export type RelaxIllustrationSize = 'compact' | 'standard' | 'large';
+export type RelaxBackgroundStyle = 'obsidian' | 'slate-dark' | 'gradient-subtle';
+export type RelaxCopperIntensity = 'subtle' | 'balanced' | 'bold';
+
+export interface RelaxShortcutItem {
+  id: string;
+  enabled: boolean;
+  kind: 'category' | 'game';
+  targetSlug: string;
+  customTitle: string;
+  customDescription: string;
+  destination: string;
+  illustration: string;
+}
+
+export interface HomepageRelaxConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  headingHighlight: string;
+  description: string;
+  ctaLabel: string;
+  ctaHref: string;
+  showCoffeeBadge: boolean;
+  layoutStyle: RelaxLayoutStyle;
+  backgroundStyle: RelaxBackgroundStyle;
+  sectionSpacing: RelaxSpacingPreset;
+  desktopIllustration: string;
+  mobileIllustration: string;
+  controllerIllustration: string;
+  imagePositionX: number;
+  imagePositionY: number;
+  illustrationSize: RelaxIllustrationSize;
+  altText: string;
+  enableAnimations: boolean;
+  animationIntensity: RelaxAnimationIntensity;
+  cardSize: RelaxCardSize;
+  cardSpacing: RelaxCardSpacing;
+  copperAccentIntensity: RelaxCopperIntensity;
+  showEasygoingShowcase: boolean;
+  shortcuts: RelaxShortcutItem[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageRelaxRevision {
+  id: string;
+  config: HomepageRelaxConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepageRelaxAdminState {
+  draft: HomepageRelaxConfig;
+  published: HomepageRelaxConfig | null;
+  revisions: HomepageRelaxRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultHomepageRelaxConfig(
+  nowIso = new Date().toISOString()
+): HomepageRelaxConfig {
+  return {
+    id: 'relax-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'YOUR MOMENT TO UNWIND',
+    heading: 'Need a Little Break?',
+    headingHighlight: 'Little Break?',
+    description:
+      'Slow down, play something simple, and enjoy a little moment just for yourself.',
+    ctaLabel: 'Explore Relaxing Games',
+    ctaHref: '/games?category=casual-games',
+    showCoffeeBadge: true,
+    layoutStyle: 'editorial-left',
+    backgroundStyle: 'obsidian',
+    sectionSpacing: 'editorial',
+    desktopIllustration: '/relax/relax-lounge-desktop.webp',
+    mobileIllustration: '/relax/relax-lounge-mobile.webp',
+    controllerIllustration: '/relax/relax-controller.webp',
+    imagePositionX: 50,
+    imagePositionY: 50,
+    illustrationSize: 'large',
+    altText: 'Cozy 3D miniature gaming lounge with relaxing mascot, beanbag, and warm studio light',
+    enableAnimations: true,
+    animationIntensity: 'calm',
+    cardSize: 'standard',
+    cardSpacing: 'balanced',
+    copperAccentIntensity: 'balanced',
+    showEasygoingShowcase: true,
+    shortcuts: [
+      {
+        id: 'relax-sc-puzzle',
+        enabled: true,
+        kind: 'category',
+        targetSlug: 'puzzle',
+        customTitle: '',
+        customDescription: '',
+        destination: '/category/puzzle',
+        illustration: '/relax/cat-puzzle.webp',
+      },
+      {
+        id: 'relax-sc-casual',
+        enabled: true,
+        kind: 'category',
+        targetSlug: 'casual-games',
+        customTitle: '',
+        customDescription: '',
+        destination: '/category/casual-games',
+        illustration: '/relax/cat-casual-games.webp',
+      },
+      {
+        id: 'relax-sc-arcade',
+        enabled: true,
+        kind: 'category',
+        targetSlug: 'arcade',
+        customTitle: '',
+        customDescription: '',
+        destination: '/category/arcade',
+        illustration: '/relax/cat-arcade.webp',
+      },
+      {
+        id: 'relax-sc-simulation',
+        enabled: true,
+        kind: 'category',
+        targetSlug: 'simulation',
+        customTitle: '',
+        customDescription: '',
+        destination: '/category/simulation',
+        illustration: '/relax/cat-simulation.webp',
+      },
+    ],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}
+
+export type RecommendedFeaturedMode = 'dynamic' | 'pinned';
+export type RecommendedSelectionMode = 'dynamic' | 'curated';
+export type RecommendedCopperIntensity = 'subtle' | 'balanced' | 'bold';
+
+export interface RecommendedGameItemConfig {
+  gameSlug: string;
+  enabled: boolean;
+  customLabel: string;
+  desktopArtwork: string;
+  mobileArtwork: string;
+  imagePositionX: number;
+  imagePositionY: number;
+}
+
+export interface HomepageRecommendedConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  description: string;
+  seeAllLabel: string;
+  seeAllHref: string;
+  featuredMode: RecommendedFeaturedMode;
+  pinnedFeaturedSlug: string;
+  selectionMode: RecommendedSelectionMode;
+  enableHoverZoom: boolean;
+  enableAnimations: boolean;
+  copperAccentIntensity: RecommendedCopperIntensity;
+  items: RecommendedGameItemConfig[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageRecommendedRevision {
+  id: string;
+  config: HomepageRecommendedConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepageRecommendedAdminState {
+  draft: HomepageRecommendedConfig;
+  published: HomepageRecommendedConfig | null;
+  revisions: HomepageRecommendedRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function getDefaultRecommendedArtwork(slug: string): {
+  desktopArtwork: string;
+  mobileArtwork: string;
+} {
+  return {
+    desktopArtwork: `/recommended/${slug}.webp`,
+    mobileArtwork: `/recommended/${slug}-mobile.webp`,
+  };
+}
+
+export function createDefaultHomepageRecommendedConfig(
+  games: GameRegistryEntry[] = [],
+  nowIso = new Date().toISOString()
+): HomepageRecommendedConfig {
+  const defaultPriorityOrder = [
+    'apex-circuit-3d',
+    'robot-balance-3d',
+    'mathbot-rush-3d',
+    'snake-evolution-3d',
+    'marble-rush-3d',
+    'water-sort-3d',
+    'tower-master-3d',
+    'stratos-runner-3d',
+    'strike-sector-arena',
+    'hexgrid-vault',
+    'orbit-pulse',
+  ];
+
+  const published = games.filter((g) => g.status === 'published');
+  const ordered = [
+    ...defaultPriorityOrder
+      .map((slug) => published.find((g) => g.slug === slug))
+      .filter((g): g is GameRegistryEntry => Boolean(g)),
+    ...published.filter((g) => !defaultPriorityOrder.includes(g.slug)),
+  ];
+
+  const items: RecommendedGameItemConfig[] = (
+    ordered.length > 0
+      ? ordered.map((g, idx) => {
+          const art = getDefaultRecommendedArtwork(g.slug);
+          return {
+            gameSlug: g.slug,
+            enabled: idx < 4,
+            customLabel: '',
+            desktopArtwork: art.desktopArtwork,
+            mobileArtwork: art.mobileArtwork,
+            imagePositionX: 50,
+            imagePositionY: 50,
+          };
+        })
+      : defaultPriorityOrder.map((slug, idx) => {
+          const art = getDefaultRecommendedArtwork(slug);
+          return {
+            gameSlug: slug,
+            enabled: idx < 4,
+            customLabel: '',
+            desktopArtwork: art.desktopArtwork,
+            mobileArtwork: art.mobileArtwork,
+            imagePositionX: 50,
+            imagePositionY: 50,
+          };
+        })
+  );
+
+  return {
+    id: 'recommended-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'PICKED FOR YOUR NEXT PLAY',
+    heading: 'Recommended Games',
+    description: "A few games we think you'll love. Find your next favorite adventure.",
+    seeAllLabel: 'See All',
+    seeAllHref: '/games',
+    featuredMode: 'dynamic',
+    pinnedFeaturedSlug: items[0]?.gameSlug ?? 'apex-circuit-3d',
+    selectionMode: 'dynamic',
+    enableHoverZoom: true,
+    enableAnimations: true,
+    copperAccentIntensity: 'balanced',
+    items,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}
+
+export type DiscoveryBackgroundStyle = 'obsidian' | 'charcoal-glow' | 'deep-bronze';
+export type DiscoveryPlatformSize = 'compact' | 'standard' | 'expansive';
+export type DiscoveryPortalSize = 'sm' | 'md' | 'lg';
+export type DiscoveryPortalSpacing = 'compact' | 'balanced' | 'airy';
+export type DiscoveryIntensityPreset = 'subtle' | 'balanced' | 'dramatic';
+export type DiscoveryShadowPreset = 'subtle' | 'balanced' | 'deep';
+export type DiscoveryAnimationIntensity = 'minimal' | 'calm' | 'lively';
+
+export interface DiscoveryPortalItemConfig {
+  gameSlug: string;
+  enabled: boolean;
+  surpriseEligible: boolean;
+  isRecentlyAdded: boolean;
+  customBadge: string;
+  customTitle: string;
+  customDescription: string;
+  customCategory: string;
+  ctaLabel: string;
+  detailsHref: string;
+  portalArtwork: string;
+  mobilePortalArtwork: string;
+}
+
+export interface HomepageDiscoveryConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  description: string;
+  surpriseMeLabel: string;
+  allGamesLabel: string;
+  allGamesHref: string;
+  defaultFeaturedSlug: string;
+  desktopPlatformAsset: string;
+  mobilePlatformAsset: string;
+  desktopBackground: DiscoveryBackgroundStyle;
+  mobileBackground: DiscoveryBackgroundStyle;
+  platformSize: DiscoveryPlatformSize;
+  platformPositionY: number;
+  portalSize: DiscoveryPortalSize;
+  portalSpacing: DiscoveryPortalSpacing;
+  lightingIntensity: DiscoveryIntensityPreset;
+  shadowIntensity: DiscoveryShadowPreset;
+  enableAnimations: boolean;
+  animationIntensity: DiscoveryAnimationIntensity;
+  portals: DiscoveryPortalItemConfig[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageDiscoveryRevision {
+  id: string;
+  config: HomepageDiscoveryConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepageDiscoveryAdminState {
+  draft: HomepageDiscoveryConfig;
+  published: HomepageDiscoveryConfig | null;
+  revisions: HomepageDiscoveryRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultHomepageDiscoveryConfig(
+  games: GameRegistryEntry[] = [],
+  nowIso = new Date().toISOString()
+): HomepageDiscoveryConfig {
+  const defaultSlugs = [
+    'snake-evolution-3d',
+    'water-sort-3d',
+    'tower-master-3d',
+    'marble-rush-3d',
+    'mathbot-rush-3d',
+    'apex-circuit-3d',
+    'robot-balance-3d',
+  ];
+
+  const published = games.filter((g) => g.status === 'published');
+  const ordered = [
+    ...defaultSlugs
+      .map((slug) => published.find((g) => g.slug === slug))
+      .filter((g): g is GameRegistryEntry => Boolean(g)),
+    ...published.filter((g) => !defaultSlugs.includes(g.slug)),
+  ];
+
+  const portals: DiscoveryPortalItemConfig[] = (
+    ordered.length > 0
+      ? ordered.map((g, idx) => ({
+          gameSlug: g.slug,
+          enabled: idx < 5,
+          surpriseEligible: true,
+          isRecentlyAdded: idx < 2,
+          customBadge: idx === 0 ? 'Recently Added' : '',
+          customTitle: '',
+          customDescription: '',
+          customCategory: '',
+          ctaLabel: 'Play Now',
+          detailsHref: `/games/${g.slug}`,
+          portalArtwork: `/recommended/${g.slug}.webp`,
+          mobilePortalArtwork: `/recommended/${g.slug}-mobile.webp`,
+        }))
+      : defaultSlugs.map((slug, idx) => ({
+          gameSlug: slug,
+          enabled: idx < 5,
+          surpriseEligible: true,
+          isRecentlyAdded: idx < 2,
+          customBadge: idx === 0 ? 'Recently Added' : '',
+          customTitle: '',
+          customDescription: '',
+          customCategory: '',
+          ctaLabel: 'Play Now',
+          detailsHref: `/games/${slug}`,
+          portalArtwork: `/recommended/${slug}.webp`,
+          mobilePortalArtwork: `/recommended/${slug}-mobile.webp`,
+        }))
+  );
+
+  return {
+    id: 'discovery-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'FRESH EXPERIENCES AWAIT',
+    heading: 'Discover Something New.',
+    description:
+      'Your next favorite game might be just around the corner. Explore fresh worlds, unexpected adventures, and exciting new experiences.',
+    surpriseMeLabel: 'Surprise Me',
+    allGamesLabel: 'All Games',
+    allGamesHref: '/games',
+    defaultFeaturedSlug: portals[0]?.gameSlug ?? 'snake-evolution-3d',
+    desktopPlatformAsset: '/discovery/discovery-island-desktop.webp',
+    mobilePlatformAsset: '/discovery/discovery-island-mobile.webp',
+    desktopBackground: 'charcoal-glow',
+    mobileBackground: 'charcoal-glow',
+    platformSize: 'standard',
+    platformPositionY: 0,
+    portalSize: 'md',
+    portalSpacing: 'balanced',
+    lightingIntensity: 'balanced',
+    shadowIntensity: 'balanced',
+    enableAnimations: true,
+    animationIntensity: 'calm',
+    portals,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}

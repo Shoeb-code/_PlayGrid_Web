@@ -470,4 +470,296 @@ describe('PlayGrid Fastify API Integration', () => {
     });
     expect(badDest.statusCode).toBe(400);
   });
+
+  it('manages Play With Friends CMS draft, publish workflow, revisions, and panel validation', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/play-friends' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialPf = pubRes.json().playFriends;
+    expect(initialPf.eyebrowText).toBe('BETTER TOGETHER');
+    expect(initialPf.heading).toBe('Play With Friends.');
+    expect(initialPf.createPanel.heading).toBe('Create a Room');
+    expect(initialPf.joinPanel.heading).toBe('Join a Room');
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/play-friends',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const updatedPayload = {
+      ...editable,
+      eyebrowText: 'ONLINE SQUAD LOBBY',
+      heading: 'Squad Up Live.',
+      createPanel: {
+        ...editable.createPanel,
+        buttonLabel: 'Launch Lobby',
+      },
+    };
+
+    const saveRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/play-friends',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().playFriends.heading).toBe('Squad Up Live.');
+
+    // Public stays unchanged until published
+    expect((await app.inject({ method: 'GET', url: '/api/cms/play-friends' })).json().playFriends.heading).toBe(
+      'Play With Friends.'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/play-friends/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Play With Friends CMS publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/play-friends' })).json().playFriends.heading).toBe(
+      'Squad Up Live.'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/play-friends/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Play With Friends.');
+
+    // Reject invalid illustration path
+    const badImgRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/play-friends',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { ...updatedPayload, controllerAsset: 'javascript:alert(1)' },
+    });
+    expect(badImgRes.statusCode).toBe(400);
+  });
+
+  it('manages Need a Little Break CMS draft, publish workflow, revisions, and shortcut validation', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/relax' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialRelax = pubRes.json().relax;
+    expect(initialRelax.eyebrowText).toBe('YOUR MOMENT TO UNWIND');
+    expect(initialRelax.heading).toBe('Need a Little Break?');
+    expect(initialRelax.ctaLabel).toBe('Explore Relaxing Games');
+    expect(initialRelax.shortcuts.length).toBe(4);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/relax',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const updatedPayload = {
+      ...editable,
+      eyebrowText: 'COZY SESSION MODE',
+      heading: 'Take a Quiet Pause.',
+      ctaLabel: 'Browse Cozy Picks',
+    };
+
+    const saveRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/relax',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().relax.heading).toBe('Take a Quiet Pause.');
+
+    // Public stays unchanged until published
+    expect((await app.inject({ method: 'GET', url: '/api/cms/relax' })).json().relax.heading).toBe(
+      'Need a Little Break?'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/relax/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Need a Little Break publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/relax' })).json().relax.heading).toBe(
+      'Take a Quiet Pause.'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/relax/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Need a Little Break?');
+
+    // Reject external redirect on shortcut destination
+    const badDestRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/relax',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        ...updatedPayload,
+        shortcuts: updatedPayload.shortcuts.map((s: Record<string, unknown>, idx: number) =>
+          idx === 0 ? { ...s, destination: 'https://evil.example.com' } : s
+        ),
+      },
+    });
+    expect(badDestRes.statusCode).toBe(400);
+  });
+
+  it('manages Recommended Games CMS draft, publish workflow, revisions, and artwork validation', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/recommended' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialRec = pubRes.json().recommended;
+    expect(initialRec.heading).toBe('Recommended Games');
+    expect(initialRec.items[0].desktopArtwork).toBe('/recommended/apex-circuit-3d.webp');
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/recommended',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const updatedPayload = {
+      ...editable,
+      heading: 'Staff Picks 3D',
+      featuredMode: 'pinned',
+      pinnedFeaturedSlug: 'robot-balance-3d',
+    };
+
+    const saveRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/recommended',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().recommended.heading).toBe('Staff Picks 3D');
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/recommended' })).json().recommended.heading).toBe(
+      'Recommended Games'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/recommended/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Recommended CMS publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/recommended' })).json().recommended.heading).toBe(
+      'Staff Picks 3D'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/recommended/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Recommended Games');
+
+    const badArtRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/recommended',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        ...updatedPayload,
+        items: updatedPayload.items.map((item: Record<string, unknown>, idx: number) =>
+          idx === 0 ? { ...item, desktopArtwork: 'javascript:alert(1)' } : item
+        ),
+      },
+    });
+    expect(badArtRes.statusCode).toBe(400);
+  });
+
+  it('manages Discover Something New CMS draft, publish workflow, revisions, and portal validation', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/discovery' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialDisc = pubRes.json().discovery;
+    expect(initialDisc.eyebrowText).toBe('FRESH EXPERIENCES AWAIT');
+    expect(initialDisc.heading).toBe('Discover Something New.');
+    expect(initialDisc.surpriseMeLabel).toBe('Surprise Me');
+    expect(initialDisc.portals.length).toBeGreaterThanOrEqual(5);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/discovery',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const updatedPayload = {
+      ...editable,
+      eyebrowText: 'EXPLORE NEW WORLDS',
+      heading: 'Portal Universe.',
+      surpriseMeLabel: 'Random Portal',
+    };
+
+    const saveRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/discovery',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().discovery.heading).toBe('Portal Universe.');
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/discovery' })).json().discovery.heading).toBe(
+      'Discover Something New.'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/discovery/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Discovery CMS publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/discovery' })).json().discovery.heading).toBe(
+      'Portal Universe.'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/discovery/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Discover Something New.');
+
+    const badPortalDest = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/discovery',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        ...updatedPayload,
+        portals: updatedPayload.portals.map((p: Record<string, unknown>, idx: number) =>
+          idx === 0 ? { ...p, detailsHref: 'https://evil.example.com' } : p
+        ),
+      },
+    });
+    expect(badPortalDest.statusCode).toBe(400);
+  });
 });

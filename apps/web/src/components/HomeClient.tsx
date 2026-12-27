@@ -4,8 +4,12 @@ import type {
   CategorySummary,
   GameRegistryEntry,
   HomepageCategoriesConfig,
+  HomepageDiscoveryConfig,
   HomepageHeroConfig,
+  HomepagePlayFriendsConfig,
   HomepagePopularConfig,
+  HomepageRecommendedConfig,
+  HomepageRelaxConfig,
   LeaderboardEntry,
 } from '@playgrid/shared-types';
 import { Button, SurfaceCard } from '@playgrid/ui';
@@ -32,6 +36,10 @@ export function HomeClient({
   hero,
   popular,
   categoriesConfig,
+  playFriends,
+  relax,
+  recommended,
+  discovery,
 }: {
   games: GameRegistryEntry[];
   categories: CategorySummary[];
@@ -39,6 +47,10 @@ export function HomeClient({
   hero: HomepageHeroConfig;
   popular: HomepagePopularConfig;
   categoriesConfig: HomepageCategoriesConfig;
+  playFriends: HomepagePlayFriendsConfig;
+  relax: HomepageRelaxConfig;
+  recommended: HomepageRecommendedConfig;
+  discovery: HomepageDiscoveryConfig;
 }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const { user, token } = useAuthStore();
@@ -101,12 +113,16 @@ export function HomeClient({
       {/* =====================================================================
           4. MULTIPLAYER SECTION — Play With Friends
          ===================================================================== */}
-      <PlayWithFriends multiplayerGames={multiplayerGames} />
+      <PlayWithFriends
+        multiplayerGames={multiplayerGames}
+        allGames={games}
+        config={playFriends}
+      />
 
       {/* =====================================================================
           5. RELAX & PLAY SECTION — Need a Little Break?
          ===================================================================== */}
-      <NeedALittleBreak games={relaxGames} categories={categories} />
+      <NeedALittleBreak games={relaxGames} allGames={games} categories={categories} config={relax} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 space-y-20">
         {/* Recently Played for Logged-in Users */}
@@ -147,6 +163,7 @@ export function HomeClient({
           favorites={userFavorites}
           recentSessions={userRecentSessions}
           excludeSlugs={spotlightExcludeSlugs}
+          config={recommended}
         />
       </div>
 
@@ -154,7 +171,7 @@ export function HomeClient({
           6C. DISCOVER SOMETHING NEW — Interactive 3D Discovery Universe
          =================================================================== */}
       <div>
-        <DiscoveryUniverse games={games} playedSlugs={playedSlugs} />
+        <DiscoveryUniverse games={games} playedSlugs={playedSlugs} config={discovery} />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 space-y-20">

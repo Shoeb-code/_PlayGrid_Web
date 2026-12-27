@@ -7,8 +7,12 @@ import {
 } from '@playgrid/game-registry';
 import {
   createDefaultHomepageCategoriesConfig,
+  createDefaultHomepageDiscoveryConfig,
   createDefaultHomepageHeroConfig,
+  createDefaultHomepagePlayFriendsConfig,
   createDefaultHomepagePopularConfig,
+  createDefaultHomepageRecommendedConfig,
+  createDefaultHomepageRelaxConfig,
   type AchievementItem,
   type AdminAnalytics,
   type CategorySummary,
@@ -17,10 +21,18 @@ import {
   type GameSessionRecord,
   type HomepageCategoriesAdminState,
   type HomepageCategoriesConfig,
+  type HomepageDiscoveryAdminState,
+  type HomepageDiscoveryConfig,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
+  type HomepagePlayFriendsAdminState,
+  type HomepagePlayFriendsConfig,
   type HomepagePopularAdminState,
   type HomepagePopularConfig,
+  type HomepageRecommendedAdminState,
+  type HomepageRecommendedConfig,
+  type HomepageRelaxAdminState,
+  type HomepageRelaxConfig,
   type LeaderboardEntry,
   type RoomSummary,
   type UploadedMediaAsset,
@@ -247,6 +259,62 @@ export async function fetchPublishedCategoriesSafe(
   }
 }
 
+export async function fetchPublishedPlayFriendsSafe(): Promise<HomepagePlayFriendsConfig> {
+  try {
+    const res = await apiFetch<{ playFriends: HomepagePlayFriendsConfig | null }>(
+      '/api/cms/play-friends',
+      { cache: 'no-store' }
+    );
+    if (res.playFriends) return res.playFriends;
+    return createDefaultHomepagePlayFriendsConfig();
+  } catch {
+    return createDefaultHomepagePlayFriendsConfig();
+  }
+}
+
+export async function fetchPublishedRelaxSafe(): Promise<HomepageRelaxConfig> {
+  try {
+    const res = await apiFetch<{ relax: HomepageRelaxConfig | null }>(
+      '/api/cms/relax',
+      { cache: 'no-store' }
+    );
+    if (res.relax) return res.relax;
+    return createDefaultHomepageRelaxConfig();
+  } catch {
+    return createDefaultHomepageRelaxConfig();
+  }
+}
+
+export async function fetchPublishedRecommendedSafe(
+  fallbackGames: GameRegistryEntry[] = CORE_GAME_REGISTRY
+): Promise<HomepageRecommendedConfig> {
+  try {
+    const res = await apiFetch<{ recommended: HomepageRecommendedConfig | null }>(
+      '/api/cms/recommended',
+      { cache: 'no-store' }
+    );
+    if (res.recommended) return res.recommended;
+    return createDefaultHomepageRecommendedConfig(fallbackGames);
+  } catch {
+    return createDefaultHomepageRecommendedConfig(fallbackGames);
+  }
+}
+
+export async function fetchPublishedDiscoverySafe(
+  fallbackGames: GameRegistryEntry[] = CORE_GAME_REGISTRY
+): Promise<HomepageDiscoveryConfig> {
+  try {
+    const res = await apiFetch<{ discovery: HomepageDiscoveryConfig | null }>(
+      '/api/cms/discovery',
+      { cache: 'no-store' }
+    );
+    if (res.discovery) return res.discovery;
+    return createDefaultHomepageDiscoveryConfig(fallbackGames);
+  } catch {
+    return createDefaultHomepageDiscoveryConfig(fallbackGames);
+  }
+}
+
 export type ProfilePayload = {
   user: UserProfile;
   favorites: GameRegistryEntry[];
@@ -261,9 +329,17 @@ export type RoomPayload = { room: RoomSummary };
 export type {
   HomepageCategoriesAdminState,
   HomepageCategoriesConfig,
+  HomepageDiscoveryAdminState,
+  HomepageDiscoveryConfig,
   HomepageHeroAdminState,
   HomepageHeroConfig,
+  HomepagePlayFriendsAdminState,
+  HomepagePlayFriendsConfig,
   HomepagePopularAdminState,
   HomepagePopularConfig,
+  HomepageRecommendedAdminState,
+  HomepageRecommendedConfig,
+  HomepageRelaxAdminState,
+  HomepageRelaxConfig,
   UploadedMediaAsset,
 };

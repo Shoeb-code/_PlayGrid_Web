@@ -326,3 +326,161 @@ export const HomepageCategoriesUpdateSchema = z.object({
   perspectiveDepth: z.number().int().min(750).max(2400).default(1180),
   items: z.array(CategoryExplorerItemSchema).max(20),
 });
+
+export const HomepagePlayFriendsUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(260),
+  showTrophyIcon: z.boolean(),
+  layoutStyle: z.enum(['split-lobby', 'reversed-lobby']),
+  characterAsset: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid character illustration path'),
+  controllerAsset: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid controller illustration path'),
+  desktopIllustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop illustration path'),
+  mobileIllustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile illustration path'),
+  illustrationPositionX: z.number().min(0).max(100),
+  illustrationPositionY: z.number().min(0).max(100),
+  enableAnimations: z.boolean(),
+  animationIntensity: z.enum(['minimal', 'subtle', 'dynamic']),
+  createPanel: z.object({
+    visible: z.boolean(),
+    heading: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(180),
+    illustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid Create Room illustration path'),
+    buttonLabel: z.string().trim().min(1).max(36),
+    gameSource: z.enum(['multiplayer-catalog', 'all-published']),
+  }),
+  joinPanel: z.object({
+    visible: z.boolean(),
+    heading: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(180),
+    illustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid Join Room illustration path'),
+    placeholder: z.string().trim().max(28),
+    buttonLabel: z.string().trim().min(1).max(36),
+  }),
+  sectionSpacing: z.enum(['compact', 'editorial', 'spacious']),
+  panelSpacing: z.enum(['tight', 'balanced', 'airy']),
+  backgroundStyle: z.enum(['obsidian', 'slate-dark', 'gradient-subtle']),
+  cardSurfaceStyle: z.enum(['metallic-dark', 'obsidian-matte']),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  showGamesShowcase: z.boolean(),
+});
+
+export const RelaxShortcutItemSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  enabled: z.boolean(),
+  kind: z.enum(['category', 'game']),
+  targetSlug: z.string().trim().min(1).max(80),
+  customTitle: z.string().trim().max(48),
+  customDescription: z.string().trim().max(160),
+  destination: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Shortcut destination must be an internal route starting with / or #.'
+  ),
+  illustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid shortcut illustration path'),
+});
+
+export const HomepageRelaxUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(80),
+  headingHighlight: z.string().trim().max(60),
+  description: z.string().trim().max(260),
+  ctaLabel: z.string().trim().min(1).max(48),
+  ctaHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'CTA destination must be an internal route starting with / or #.'
+  ),
+  showCoffeeBadge: z.boolean(),
+  layoutStyle: z.enum(['editorial-left', 'editorial-right']),
+  backgroundStyle: z.enum(['obsidian', 'slate-dark', 'gradient-subtle']),
+  sectionSpacing: z.enum(['compact', 'editorial', 'spacious']),
+  desktopIllustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop illustration path'),
+  mobileIllustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile illustration path'),
+  controllerIllustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid controller illustration path'),
+  imagePositionX: z.number().min(0).max(100),
+  imagePositionY: z.number().min(0).max(100),
+  illustrationSize: z.enum(['compact', 'standard', 'large']),
+  altText: z.string().trim().max(200),
+  enableAnimations: z.boolean(),
+  animationIntensity: z.enum(['minimal', 'calm', 'lively']),
+  cardSize: z.enum(['compact', 'standard', 'relaxed']),
+  cardSpacing: z.enum(['tight', 'balanced', 'airy']),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  showEasygoingShowcase: z.boolean(),
+  shortcuts: z.array(RelaxShortcutItemSchema).max(12),
+});
+
+export const RecommendedGameItemSchema = z.object({
+  gameSlug: z.string().trim().min(1).max(80),
+  enabled: z.boolean(),
+  customLabel: z.string().trim().max(48),
+  desktopArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop artwork path'),
+  mobileArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile artwork path'),
+  imagePositionX: z.number().min(0).max(100),
+  imagePositionY: z.number().min(0).max(100),
+});
+
+export const HomepageRecommendedUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(260),
+  seeAllLabel: z.string().trim().min(1).max(36),
+  seeAllHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'See All destination must be an internal route starting with / or #.'
+  ),
+  featuredMode: z.enum(['dynamic', 'pinned']),
+  pinnedFeaturedSlug: z.string().trim().min(1).max(80),
+  selectionMode: z.enum(['dynamic', 'curated']),
+  enableHoverZoom: z.boolean(),
+  enableAnimations: z.boolean(),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  items: z.array(RecommendedGameItemSchema).min(1).max(30),
+});
+
+export const DiscoveryPortalItemSchema = z.object({
+  gameSlug: z.string().trim().min(1).max(80),
+  enabled: z.boolean(),
+  surpriseEligible: z.boolean(),
+  isRecentlyAdded: z.boolean(),
+  customBadge: z.string().trim().max(40),
+  customTitle: z.string().trim().max(60),
+  customDescription: z.string().trim().max(200),
+  customCategory: z.string().trim().max(40),
+  ctaLabel: z.string().trim().min(1).max(32),
+  detailsHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Details destination must be an internal route starting with / or #.'
+  ),
+  portalArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid portal artwork path'),
+  mobilePortalArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile portal artwork path'),
+});
+
+export const HomepageDiscoveryUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(260),
+  surpriseMeLabel: z.string().trim().min(1).max(36),
+  allGamesLabel: z.string().trim().min(1).max(36),
+  allGamesHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'All Games destination must be an internal route starting with / or #.'
+  ),
+  defaultFeaturedSlug: z.string().trim().min(1).max(80),
+  desktopPlatformAsset: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop platform path'),
+  mobilePlatformAsset: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile platform path'),
+  desktopBackground: z.enum(['obsidian', 'charcoal-glow', 'deep-bronze']),
+  mobileBackground: z.enum(['obsidian', 'charcoal-glow', 'deep-bronze']),
+  platformSize: z.enum(['compact', 'standard', 'expansive']),
+  platformPositionY: z.number().min(-40).max(40),
+  portalSize: z.enum(['sm', 'md', 'lg']),
+  portalSpacing: z.enum(['compact', 'balanced', 'airy']),
+  lightingIntensity: z.enum(['subtle', 'balanced', 'dramatic']),
+  shadowIntensity: z.enum(['subtle', 'balanced', 'deep']),
+  enableAnimations: z.boolean(),
+  animationIntensity: z.enum(['minimal', 'calm', 'lively']),
+  portals: z.array(DiscoveryPortalItemSchema).min(1).max(20),
+});

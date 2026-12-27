@@ -19,8 +19,12 @@ import {
   ForgotPasswordSchema,
   GameQuerySchema,
   HomepageCategoriesUpdateSchema,
+  HomepageDiscoveryUpdateSchema,
   HomepageHeroUpdateSchema,
+  HomepagePlayFriendsUpdateSchema,
   HomepagePopularUpdateSchema,
+  HomepageRecommendedUpdateSchema,
+  HomepageRelaxUpdateSchema,
   JoinRoomCodeSchema,
   LeaderboardQuerySchema,
   LoginSchema,
@@ -797,6 +801,194 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     const restored = store.restoreHomepageCategoriesRevision(revisionId);
     if (!restored) {
       return reply.status(404).send({ error: 'Categories revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE PLAY WITH FRIENDS CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/play-friends', async () => {
+    return { playFriends: store.getPublishedHomepagePlayFriends() };
+  });
+
+  app.get('/api/admin/cms/play-friends', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepagePlayFriendsState();
+  });
+
+  app.put('/api/admin/cms/play-friends', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepagePlayFriendsUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid Play With Friends configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepagePlayFriendsDraft(parsed.data);
+    return { playFriends: saved };
+  });
+
+  app.post('/api/admin/cms/play-friends/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepagePlayFriendsUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepagePlayFriendsUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid Play With Friends configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepagePlayFriends(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/play-friends/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepagePlayFriendsRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Play With Friends revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE NEED A LITTLE BREAK (RELAX & PLAY) CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/relax', async () => {
+    return { relax: store.getPublishedHomepageRelax() };
+  });
+
+  app.get('/api/admin/cms/relax', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageRelaxState();
+  });
+
+  app.put('/api/admin/cms/relax', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageRelaxUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid Need a Little Break configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageRelaxDraft(parsed.data);
+    return { relax: saved };
+  });
+
+  app.post('/api/admin/cms/relax/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageRelaxUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageRelaxUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid Need a Little Break configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageRelax(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/relax/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageRelaxRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Need a Little Break revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE RECOMMENDED GAMES CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/recommended', async () => {
+    return { recommended: store.getPublishedHomepageRecommended() };
+  });
+
+  app.get('/api/admin/cms/recommended', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageRecommendedState();
+  });
+
+  app.put('/api/admin/cms/recommended', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageRecommendedUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid Recommended Games configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageRecommendedDraft(parsed.data);
+    return { recommended: saved };
+  });
+
+  app.post('/api/admin/cms/recommended/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageRecommendedUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageRecommendedUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid Recommended Games configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageRecommended(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/recommended/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageRecommendedRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Recommended Games revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE DISCOVER SOMETHING NEW CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/discovery', async () => {
+    return { discovery: store.getPublishedHomepageDiscovery() };
+  });
+
+  app.get('/api/admin/cms/discovery', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageDiscoveryState();
+  });
+
+  app.put('/api/admin/cms/discovery', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageDiscoveryUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid Discovery configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageDiscoveryDraft(parsed.data);
+    return { discovery: saved };
+  });
+
+  app.post('/api/admin/cms/discovery/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageDiscoveryUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageDiscoveryUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid Discovery configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageDiscovery(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/discovery/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageDiscoveryRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Discovery revision not found' });
     }
     return { draft: restored };
   });

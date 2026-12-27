@@ -4,8 +4,8 @@ import type { CameraMode } from '../types.js';
 export class CameraController {
   public readonly camera: FreeCamera;
   private mode: CameraMode = 'chase';
-  private showroomAngle = 0.78;
-  private showroomDistance = 6.2;
+  private showroomAngle = 0.82;
+  private showroomDistance = 7.45;
   private smoothedTarget = new Vector3(0, 0.9, 8);
   private impactPulse = 0;
 
@@ -45,14 +45,14 @@ export class CameraController {
 
   public setShowroomPreset(preset: 'quarter' | 'side' | 'rear'): void {
     if (preset === 'quarter') {
-      this.showroomAngle = 0.78;
-      this.showroomDistance = 6.1;
+      this.showroomAngle = 0.85;
+      this.showroomDistance = 7.75;
     } else if (preset === 'side') {
       this.showroomAngle = Math.PI / 2;
-      this.showroomDistance = 5.6;
+      this.showroomDistance = 7.5;
     } else {
-      this.showroomAngle = Math.PI + 0.35;
-      this.showroomDistance = 5.4;
+      this.showroomAngle = Math.PI + 0.38;
+      this.showroomDistance = 7.15;
     }
   }
 
@@ -90,7 +90,8 @@ export class CameraController {
     carZ: number,
     heading: number,
     steerAngle: number,
-    forwardSpeed: number
+    forwardSpeed: number,
+    lateralSpeed = 0
   ): void {
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
@@ -120,10 +121,10 @@ export class CameraController {
       lookAhead = 14 + speedNorm * 6;
       targetFov += 0.04;
     } else if (this.mode === 'hood') {
-      distBack = -0.58;
-      heightUp = 1.4;
+      distBack = -0.18;
+      heightUp = 1.18;
       lookAhead = 28 + speedNorm * 8;
-      targetFov += 0.06;
+      targetFov += 0.05;
     }
 
     // Gentle damped impact pullback (clean, never random jitter)
@@ -132,7 +133,9 @@ export class CameraController {
       this.impactPulse *= Math.exp(-8 * dt);
     }
 
-    const sideSwing = this.mode === 'hood' ? 0 : -steerAngle * 0.55;
+    const driftSlipSwing =
+      this.mode === 'hood' ? 0 : Math.max(-1.45, Math.min(1.45, lateralSpeed * 0.11));
+    const sideSwing = this.mode === 'hood' ? 0 : -steerAngle * 0.55 + driftSlipSwing;
     // Stronger follow stiffness at high speeds so car feels planted & responsive
     const followStiffness = 11.5 + speedNorm * 4.5;
     const desiredPos = new Vector3(
@@ -141,9 +144,9 @@ export class CameraController {
       carZ - fz * distBack + rz * sideSwing
     );
     const desiredTarget = new Vector3(
-      carX + fx * lookAhead,
+      carX + fx * lookAhead - rx * driftSlipSwing * 0.45,
       carY + 0.85,
-      carZ + fz * lookAhead
+      carZ + fz * lookAhead - rz * driftSlipSwing * 0.45
     );
 
     if (this.mode === 'hood') {

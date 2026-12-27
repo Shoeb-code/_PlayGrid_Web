@@ -238,10 +238,11 @@ export class VehiclePhysics {
         : this.stats.maxForwardSpeed) * integrityFactor;
     forwardSpeed = Math.max(this.stats.maxReverseSpeed, Math.min(effectiveMax, forwardSpeed));
 
-    // Yaw rate scaled by forward velocity & stability
+    // Yaw rate scaled by forward velocity, trail-braking front bite & stability
     const turnScale = Math.min(1, Math.abs(forwardSpeed) / 6.5);
     const dirSign = forwardSpeed >= -0.4 ? 1 : -1;
-    const yawAuth = input.handbrake ? this.stats.driftControl : this.stats.handlingSensitivity;
+    const trailBrakeBite = brake > 0.2 && forwardSpeed > 12 ? 1 + 0.1 * Math.min(1, brake) : 1;
+    const yawAuth = (input.handbrake ? this.stats.driftControl : this.stats.handlingSensitivity) * trailBrakeBite;
     this.heading += this.steerAngle * yawAuth * turnScale * dirSign * clampedDt;
 
     const uFx = Math.sin(this.heading);
@@ -255,11 +256,13 @@ export class VehiclePhysics {
     forwardSpeed = worldVx * uFx + worldVz * uFz;
     lateralSpeed = worldVx * uRx + worldVz * uRz;
 
+    // Aerodynamic downforce plants tires progressively above 100+ km/h; trail-braking loosens rear slightly
+    const downforceBoost = 1 + 0.18 * Math.pow(Math.min(1, Math.abs(forwardSpeed) / this.stats.maxForwardSpeed), 1.4);
     const brakeGripPenalty = brake > 0.45 && Math.abs(this.steerAngle) > 0.35 ? 0.78 : 1.0;
     const instabilityPenalty = 1 - this.instability * 0.42;
     const baseLatGrip = input.handbrake
       ? 1.95
-      : this.stats.tireGrip * surfaceInfo.gripMultiplier * brakeGripPenalty * instabilityPenalty;
+      : this.stats.tireGrip * surfaceInfo.gripMultiplier * downforceBoost * brakeGripPenalty * instabilityPenalty;
     lateralSpeed *= Math.exp(-baseLatGrip * clampedDt);
 
     this.vx = uFx * forwardSpeed + uRx * lateralSpeed;

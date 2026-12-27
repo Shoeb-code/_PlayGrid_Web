@@ -63,8 +63,8 @@ function createInitialState(): PlayerProgressState {
     playerLevel: 1,
     selectedCarId: 'street-racer',
     unlockedCarIds: ['street-racer'],
-    selectedSkinId: 'electric-cyan',
-    unlockedSkinIds: ['electric-cyan'],
+    selectedSkinId: 'copper-gt',
+    unlockedSkinIds: ['copper-gt'],
     upgrades: { engine: 0, handling: 0, brakes: 0 },
     levels: {},
     achievements: [],
@@ -99,8 +99,12 @@ export class ProgressionManager {
               : ['street-racer'],
           unlockedSkinIds:
             Array.isArray(parsed.unlockedSkinIds) && parsed.unlockedSkinIds.length > 0
-              ? parsed.unlockedSkinIds
-              : ['electric-cyan'],
+              ? Array.from(new Set(['copper-gt', ...parsed.unlockedSkinIds.filter((s) => s !== 'electric-cyan')]))
+              : ['copper-gt'],
+          selectedSkinId:
+            parsed.selectedSkinId && parsed.selectedSkinId !== 'electric-cyan'
+              ? parsed.selectedSkinId
+              : 'copper-gt',
         };
       }
     } catch {

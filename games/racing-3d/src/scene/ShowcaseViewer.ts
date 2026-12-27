@@ -60,8 +60,8 @@ export function mountApexShowcaseViewer(
       scene.imageProcessingConfiguration.toneMappingEnabled = true;
       scene.imageProcessingConfiguration.toneMappingType =
         ImageProcessingConfiguration.TONEMAPPING_ACES;
-      scene.imageProcessingConfiguration.exposure = 1.15;
-      scene.imageProcessingConfiguration.contrast = 1.12;
+      scene.imageProcessingConfiguration.exposure = 1.04;
+      scene.imageProcessingConfiguration.contrast = 1.08;
     }
 
     const faces = createPlayGridStudioHdrCubeData(32);
@@ -70,13 +70,13 @@ export function mountApexShowcaseViewer(
       faces,
       32,
       Constants.TEXTUREFORMAT_RGBA,
-      Constants.TEXTURETYPE_UNSIGNED_INT,
-      false,
+      Constants.TEXTURETYPE_UNSIGNED_BYTE,
+      true,
       false,
       Constants.TEXTURE_TRILINEAR_SAMPLINGMODE
     );
     scene.environmentTexture = cubeTex;
-    scene.environmentIntensity = 1.4;
+    scene.environmentIntensity = 1.1;
 
     const hemi = new HemisphericLight('inspectHemi', new Vector3(0.2, 1, 0.3), scene);
     hemi.intensity = 1.1;

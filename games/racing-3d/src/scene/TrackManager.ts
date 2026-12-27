@@ -1,6 +1,7 @@
 import {
   Color3,
   Color4,
+  Constants,
   DirectionalLight,
   DynamicTexture,
   HemisphericLight,
@@ -47,6 +48,7 @@ export interface ActiveTrackObjects {
   sunLight: DirectionalLight;
   hemiLight: HemisphericLight;
   shadowGen: ShadowGenerator | null;
+  updateLightingFocus(carX: number, carZ: number): void;
   highlightCheckpoint(activeCheckpointIdx: number): void;
   syncObstacles(elapsedSec: number): void;
   setDebugVisible(visible: boolean): void;
@@ -58,7 +60,7 @@ export interface ActiveTrackObjects {
  * and glass canopies reflect authentic sky & horizon highlights with zero external HDR fetch.
  */
 function createProceduralEnvCubeTexture(scene: Scene, themeId: EnvironmentThemeId): RawCubeTexture {
-  const size = 16;
+  const size = 32;
   const makeFace = (topRgb: [number, number, number], botRgb: [number, number, number]) => {
     const buf = new Uint8Array(size * size * 4);
     for (let y = 0; y < size; y++) {
@@ -76,64 +78,72 @@ function createProceduralEnvCubeTexture(scene: Scene, themeId: EnvironmentThemeI
 
   const skyTop: [number, number, number] =
     themeId === 'night'
-      ? [14, 24, 48]
+      ? [68, 92, 138]
       : themeId === 'sunset'
-        ? [72, 92, 145]
-        : [120, 185, 240];
+        ? [82, 68, 98]
+        : [110, 165, 220];
   const horizon: [number, number, number] =
     themeId === 'night'
-      ? [28, 70, 120]
+      ? [128, 148, 182]
       : themeId === 'sunset'
-        ? [210, 148, 118]
-        : [215, 236, 252];
-  const groundBot: [number, number, number] = [20, 26, 36];
+        ? [232, 162, 112]
+        : [186, 206, 226];
+  const groundBot: [number, number, number] = themeId === 'night' ? [56, 58, 66] : [42, 38, 34];
 
   const px = makeFace(skyTop, horizon);
   const py = makeFace(skyTop, skyTop);
   const ny = makeFace(groundBot, groundBot);
+  const isWebGpu = Boolean((scene.getEngine() as { isWebGPU?: boolean }).isWebGPU);
   return new RawCubeTexture(
     scene,
     [px, px, py, ny, px, px],
     size,
-    undefined,
-    undefined,
+    Constants.TEXTUREFORMAT_RGBA,
+    Constants.TEXTURETYPE_UNSIGNED_BYTE,
+    !isWebGpu,
     false,
-    false,
-    undefined,
-    null
+    isWebGpu ? Constants.TEXTURE_BILINEAR_SAMPLINGMODE : Constants.TEXTURE_TRILINEAR_SAMPLINGMODE
   );
 }
 
 function createAsphaltTexture(scene: Scene): DynamicTexture {
-  const tex = new DynamicTexture('asphaltTex1024', { width: 512, height: 512 }, scene, true);
+  const tex = new DynamicTexture('asphaltTex1024', { width: 1024, height: 1024 }, scene, true);
   const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
 
-  ctx.fillStyle = '#181F29';
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = '#252830';
+  ctx.fillRect(0, 0, 1024, 1024);
 
-  // Subtle tire rubber wear bands along both driving lanes
-  ctx.fillStyle = 'rgba(10, 14, 20, 0.35)';
-  ctx.fillRect(88, 0, 110, 512);
-  ctx.fillRect(314, 0, 110, 512);
+  // Dual rubbered-in racing grooves + center crown tone variation
+  ctx.fillStyle = 'rgba(12, 14, 18, 0.36)';
+  ctx.fillRect(160, 0, 230, 1024);
+  ctx.fillRect(634, 0, 230, 1024);
 
-  // Fine mineral asphalt grain
-  for (let i = 0; i < 6400; i++) {
-    const x = (i * 79) % 512;
-    const y = (i * 211) % 512;
-    const shade = 22 + ((i * 29) % 26);
-    ctx.fillStyle = `rgb(${shade},${shade + 5},${shade + 11})`;
+  // Subtle longitudinal tire wear & patched seams
+  for (let i = 0; i < 42; i++) {
+    const lx = ((i * 197) % 860) + 82;
+    const ly = (i * 149) % 1024;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(16,18,22,0.3)' : 'rgba(54,58,64,0.22)';
+    ctx.fillRect(lx, ly, 3 + (i % 4), 48 + (i % 60));
+  }
+
+  // Natural aggregate mineral noise
+  for (let i = 0; i < 16000; i++) {
+    const x = (i * 131) % 1024;
+    const y = (i * 383) % 1024;
+    const shade = 30 + ((i * 29) % 30);
+    ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 3})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
-  // White edge shoulder lines
-  ctx.fillStyle = '#E2E8F0';
-  ctx.fillRect(14, 0, 10, 512);
-  ctx.fillRect(488, 0, 10, 512);
+  // Crisp FIA track boundary solid lines
+  ctx.fillStyle = '#ECEAE6';
+  ctx.fillRect(26, 0, 18, 1024);
+  ctx.fillRect(980, 0, 18, 1024);
 
-  // Dashed lane divider
-  ctx.fillStyle = '#38BDF8';
-  for (let y = 16; y < 512; y += 64) {
-    ctx.fillRect(252, y, 8, 36);
+  // Subtle muted amber-ivory center lane dashed line
+  ctx.fillStyle = '#C9B8A3';
+  for (let y = 24; y < 1024; y += 128) {
+    ctx.fillRect(504, y, 16, 72);
   }
 
   tex.update();
@@ -165,33 +175,59 @@ function createCurbTexture(
 }
 
 function createCheckeredTexture(scene: Scene): DynamicTexture {
-  const tex = new DynamicTexture('startFinishTex', { width: 256, height: 64 }, scene, true);
+  const tex = new DynamicTexture('startFinishTex', { width: 512, height: 128 }, scene, true);
   const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  const cell = 16;
+  const cell = 32;
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 16; c++) {
-      ctx.fillStyle = (r + c) % 2 === 0 ? '#FFFFFF' : '#0F172A';
+      ctx.fillStyle = (r + c) % 2 === 0 ? '#F5F2EF' : '#121110';
       ctx.fillRect(c * cell, r * cell, cell, cell);
     }
   }
   tex.update();
+  tex.anisotropicFilteringLevel = 8;
   return tex;
 }
 
 function createBannerTexture(scene: Scene, label: string): DynamicTexture {
   const tex = new DynamicTexture(`bannerTex-${label}`, { width: 512, height: 128 }, scene, true);
   const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.fillStyle = '#0B111E';
+  ctx.fillStyle = '#110E0C';
   ctx.fillRect(0, 0, 512, 128);
-  ctx.strokeStyle = '#0284C7';
+  ctx.strokeStyle = '#A75A32';
   ctx.lineWidth = 8;
   ctx.strokeRect(6, 6, 500, 116);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 44px sans-serif';
+  ctx.fillStyle = '#F5F2EF';
+  ctx.font = 'bold 42px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 256, 66);
   tex.update();
+  tex.wrapU = 1;
+  tex.wrapV = 1;
+  tex.uScale = 5;
+  tex.vScale = 1;
+  return tex;
+}
+
+function createGridSlotTexture(scene: Scene): DynamicTexture {
+  const tex = new DynamicTexture('gridSlotTex', { width: 128, height: 256 }, scene, true);
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+  ctx.clearRect(0, 0, 128, 256);
+  ctx.strokeStyle = 'rgba(245, 242, 239, 0.85)';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(14, 90);
+  ctx.lineTo(14, 14);
+  ctx.lineTo(114, 14);
+  ctx.lineTo(114, 90);
+  ctx.stroke();
+  tex.hasAlpha = true;
+  tex.update();
+  tex.wrapU = 1;
+  tex.wrapV = 1;
+  tex.uScale = 5;
+  tex.vScale = 1;
   return tex;
 }
 
@@ -221,6 +257,10 @@ function createSkyDomeTexture(
     }
   }
   tex.update();
+  tex.wrapU = 1;
+  tex.wrapV = 1;
+  tex.uScale = 5;
+  tex.vScale = 1;
   return tex;
 }
 
@@ -283,13 +323,13 @@ export function buildRaceTrackEnvironment(
 
   const envTex = createProceduralEnvCubeTexture(scene, level.environment);
   scene.environmentTexture = envTex;
-  scene.environmentIntensity = level.environment === 'night' ? 1.15 : 0.95;
+  scene.environmentIntensity = level.environment === 'night' ? 1.25 : 0.94;
 
   if (scene.imageProcessingConfiguration) {
     scene.imageProcessingConfiguration.toneMappingEnabled = true;
     scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-    scene.imageProcessingConfiguration.exposure = 1.06;
-    scene.imageProcessingConfiguration.contrast = 1.12;
+    scene.imageProcessingConfiguration.exposure = 1.0;
+    scene.imageProcessingConfiguration.contrast = 1.06;
   }
 
   const asphaltPbrSet = generatePbrTextureSet('asphalt-worn', 128);
@@ -391,28 +431,34 @@ export function buildRaceTrackEnvironment(
   skyMat.diffuseColor = Color3.Black();
   skyMat.specularColor = Color3.Black();
   skyMat.disableLighting = true;
+  skyMat.fogEnabled = false;
   skyDome.material = skyMat;
   skyDome.isPickable = false;
 
   const hemiLight = new HemisphericLight('trackHemi', new Vector3(0, 1, 0), scene);
   hemiLight.intensity = theme.hemiIntensity;
-  hemiLight.diffuse = new Color3(0.88, 0.94, 1);
-  hemiLight.groundColor = new Color3(0.14, 0.19, 0.18);
+  hemiLight.diffuse = new Color3(0.92, 0.94, 0.98);
+  hemiLight.groundColor = new Color3(0.24, 0.22, 0.2);
 
   const sunLight = new DirectionalLight(
     'trackSun',
     new Vector3(theme.sunDirection[0], theme.sunDirection[1], theme.sunDirection[2]),
     scene
   );
-  sunLight.position = new Vector3(bounds.cx, 240, bounds.cz + 100);
+  sunLight.position = new Vector3(bounds.cx, 120, bounds.cz + 60);
   sunLight.diffuse = new Color3(theme.sunColor[0], theme.sunColor[1], theme.sunColor[2]);
   sunLight.intensity = theme.sunIntensity;
+  sunLight.shadowMinZ = 10;
+  sunLight.shadowMaxZ = 240;
+  sunLight.shadowOrthoScale = 0.22;
 
   let shadowGen: ShadowGenerator | null = null;
   if (shadowsEnabled) {
-    const sg = new ShadowGenerator(quality === 'high' ? 1024 : 512, sunLight);
+    const mapRes = quality === 'high' ? 1024 : 512;
+    const sg = new ShadowGenerator(mapRes, sunLight);
     sg.useBlurExponentialShadowMap = true;
-    sg.blurKernel = 12;
+    sg.blurKernel = quality === 'high' ? 6 : 4;
+    sg.forceBackFacesOnly = true;
     shadowGen = sg;
   }
 
@@ -489,10 +535,10 @@ export function buildRaceTrackEnvironment(
   roadMat.metallicTexture = asphaltOrmTex;
   roadMat.useRoughnessFromMetallicTextureAlpha = false;
   roadMat.useRoughnessFromMetallicTextureGreen = true;
-  roadMat.useMetallnessFromMetallicTextureBlue = true;
+  roadMat.useMetallnessFromMetallicTextureBlue = false;
   roadMat.useAmbientOcclusionFromMetallicTextureRed = true;
-  roadMat.roughness = level.environment === 'night' ? 0.88 : 1.0;
-  roadMat.metallic = 1.0;
+  roadMat.roughness = level.environment === 'night' ? 0.82 : 0.96;
+  roadMat.metallic = 0.06;
 
   // invertUV: true aligns Texture U across road width and Texture V along spline length!
   const roadRibbon = MeshBuilder.CreateRibbon(
@@ -599,16 +645,16 @@ export function buildRaceTrackEnvironment(
   poleMaster.material = railMat;
 
   const lampGlowMat = new StandardMaterial('lampGlowMat', scene);
-  lampGlowMat.emissiveColor = new Color3(0.7, 0.94, 1.0);
-  lampGlowMat.diffuseColor = new Color3(0.9, 0.98, 1.0);
+  lampGlowMat.emissiveColor = new Color3(1.0, 0.86, 0.66);
+  lampGlowMat.diffuseColor = new Color3(1.0, 0.94, 0.84);
 
   const lampHeadMaster = MeshBuilder.CreateBox('lampHeadMaster', { width: 1.8, height: 0.28, depth: 0.7 }, scene);
   lampHeadMaster.isVisible = false;
   lampHeadMaster.parent = root;
   lampHeadMaster.material = lampGlowMat;
 
-  // High-speed Parallax Distance Marker / Chevron Board
-  const markerTex = createBannerTexture(scene, '» » »');
+  // High-speed Parallax Distance Marker / Brake Board
+  const markerTex = createBannerTexture(scene, '100m »');
   const markerMat = new StandardMaterial('chevronMarkerMat', scene);
   markerMat.diffuseTexture = markerTex;
   markerMat.emissiveTexture = markerTex;
@@ -823,16 +869,38 @@ export function buildRaceTrackEnvironment(
   finishMat.diffuseTexture = checkeredTex;
   finishMat.specularColor = Color3.Black();
 
-  const finishStrip = MeshBuilder.CreateBox(
+  const finishStrip = MeshBuilder.CreateGround(
     'finishStrip',
-    { width: level.roadWidth - 0.8, height: 0.04, depth: 3.4 },
+    { width: level.roadWidth - 0.8, height: 3.6 },
     scene
   );
   finishStrip.parent = root;
-  finishStrip.position.set(startSample.x, startSample.y + 0.12, startSample.z);
+  finishStrip.position.set(startSample.x, startSample.y + 0.106, startSample.z);
   finishStrip.rotation.y = startAngle;
   finishStrip.material = finishMat;
   finishStrip.receiveShadows = true;
+
+  // Painted FIA Staggered Starting Grid Boxes behind start line
+  const gridSlotTex = createGridSlotTexture(scene);
+  const gridSlotMat = new StandardMaterial('gridSlotMat', scene);
+  gridSlotMat.diffuseTexture = gridSlotTex;
+  gridSlotMat.opacityTexture = gridSlotTex;
+  gridSlotMat.specularColor = Color3.Black();
+  gridSlotMat.alpha = 0.88;
+  for (let slot = 0; slot < 4; slot++) {
+    const slotMesh = MeshBuilder.CreateGround(`gridSlot-${slot}`, { width: 2.8, height: 4.8 }, scene);
+    slotMesh.parent = root;
+    const latOffset = slot % 2 === 0 ? -3.1 : 3.1;
+    const backOffset = 6.2 + slot * 5.2;
+    slotMesh.position.set(
+      startSample.x + startRx * latOffset - startSample.tx * backOffset,
+      startSample.y + 0.108,
+      startSample.z + startRz * latOffset - startSample.tz * backOffset
+    );
+    slotMesh.rotation.y = startAngle;
+    slotMesh.material = gridSlotMat;
+    slotMesh.isPickable = false;
+  }
 
   const gantryMat = new PBRMaterial('gantryMat', scene);
   gantryMat.albedoColor = new Color3(0.12, 0.16, 0.22);
@@ -905,7 +973,7 @@ export function buildRaceTrackEnvironment(
     board.freezeWorldMatrix();
   }
 
-  // Checkpoints (10 clean checkpoint gates)
+  // Checkpoints (10 sleek overhead copper-gold sector gantries with unobstructed road sightline)
   const checkpointGates: ActiveTrackObjects['checkpointGates'] = [];
   const cpCount = 10;
   for (let c = 0; c < cpCount; c++) {
@@ -913,30 +981,43 @@ export function buildRaceTrackEnvironment(
     const s = samples[sIdx];
     const ang = Math.atan2(s.tx, s.tz);
     const gateMat = new StandardMaterial(`cpGateMat-${c}`, scene);
-    gateMat.diffuseColor = new Color3(0.1, 0.65, 0.98);
-    gateMat.emissiveColor = new Color3(0.06, 0.3, 0.5);
-    gateMat.alpha = 0.28;
+    gateMat.diffuseColor = new Color3(0.68, 0.36, 0.2);
+    gateMat.emissiveColor = new Color3(0.42, 0.2, 0.1);
+    gateMat.alpha = 0.72;
 
     const gate = MeshBuilder.CreateBox(
       `cpGate-${c}`,
-      { width: level.roadWidth - 0.8, height: 4.2, depth: 0.4 },
+      { width: level.roadWidth + 0.6, height: 0.22, depth: 0.28 },
       scene
     );
     gate.parent = root;
-    gate.position.set(s.x, s.y + 2.1, s.z);
+    gate.position.set(s.x, s.y + 4.35, s.z);
     gate.rotation.y = ang;
     gate.material = gateMat;
     gate.isPickable = false;
+
+    for (const side of [-1, 1]) {
+      const pylon = MeshBuilder.CreateBox(
+        `cpPylon-${c}-${side}`,
+        { width: 0.26, height: 4.35, depth: 0.28 },
+        scene
+      );
+      pylon.parent = gate;
+      pylon.position.set(side * (level.roadWidth * 0.5 + 0.22), -2.175, 0);
+      pylon.material = gateMat;
+      pylon.isPickable = false;
+    }
+
     checkpointGates.push({ sampleIndex: sIdx, mesh: gate, material: gateMat });
   }
 
-  // Drift-Zone Visual Polished Overlays
+  // Drift-Zone Visual Polished Resin Overlays
   if (level.driftZones && level.driftZones.length > 0) {
     const dzMat = new PBRMaterial('driftZoneMat', scene);
-    dzMat.albedoColor = new Color3(0.12, 0.34, 0.56);
-    dzMat.roughness = 0.22;
-    dzMat.metallic = 0.15;
-    dzMat.alpha = 0.42;
+    dzMat.albedoColor = new Color3(0.28, 0.24, 0.21);
+    dzMat.roughness = 0.18;
+    dzMat.metallic = 0.16;
+    dzMat.alpha = 0.44;
 
     level.driftZones.forEach((dz, dzIdx) => {
       const startIdx = Math.max(0, Math.floor(dz.startSampleFrac * samples.length));
@@ -981,13 +1062,13 @@ export function buildRaceTrackEnvironment(
   hazardAmberMat.emissiveColor = new Color3(0.65, 0.32, 0.04);
 
   const botArmorMat = new PBRMaterial('botArmorMat', scene);
-  botArmorMat.albedoColor = new Color3(0.14, 0.22, 0.34);
+  botArmorMat.albedoColor = new Color3(0.16, 0.15, 0.15);
   botArmorMat.metallic = 0.78;
   botArmorMat.roughness = 0.24;
 
   const botGlowMat = new StandardMaterial('botGlowMat', scene);
-  botGlowMat.diffuseColor = new Color3(0.22, 0.84, 1.0);
-  botGlowMat.emissiveColor = new Color3(0.2, 0.75, 1.0);
+  botGlowMat.diffuseColor = new Color3(0.92, 0.5, 0.25);
+  botGlowMat.emissiveColor = new Color3(0.85, 0.42, 0.18);
 
   const laneMarkMat = new StandardMaterial('hazardLaneMat', scene);
   laneMarkMat.diffuseColor = new Color3(0.96, 0.58, 0.08);
@@ -1290,16 +1371,23 @@ export function buildRaceTrackEnvironment(
     sunLight,
     hemiLight,
     shadowGen,
+    updateLightingFocus(carX: number, carZ: number) {
+      sunLight.position.set(
+        carX - theme.sunDirection[0] * 72,
+        120,
+        carZ - theme.sunDirection[2] * 72
+      );
+    },
     highlightCheckpoint(activeCpIdx: number) {
       checkpointGates.forEach((g, idx) => {
         if (idx === activeCpIdx) {
-          g.material.diffuseColor = new Color3(0.22, 0.82, 1.0);
-          g.material.emissiveColor = new Color3(0.08, 0.45, 0.72);
-          g.material.alpha = 0.56;
+          g.material.diffuseColor = new Color3(0.92, 0.54, 0.3);
+          g.material.emissiveColor = new Color3(0.58, 0.28, 0.12);
+          g.material.alpha = 0.5;
         } else {
-          g.material.diffuseColor = new Color3(0.2, 0.34, 0.55);
-          g.material.emissiveColor = new Color3(0.04, 0.08, 0.16);
-          g.material.alpha = 0.12;
+          g.material.diffuseColor = new Color3(0.32, 0.24, 0.2);
+          g.material.emissiveColor = new Color3(0.08, 0.05, 0.03);
+          g.material.alpha = 0.1;
         }
       });
     },
@@ -1331,10 +1419,13 @@ export function buildRaceTrackEnvironment(
       asphaltTex.dispose();
       curbTex.dispose();
       checkeredTex.dispose();
+      gridSlotTex.dispose();
       bannerTex.dispose();
       sponsorTex.dispose();
       markerTex.dispose();
       shadowGen?.dispose();
+      sunLight.dispose();
+      hemiLight.dispose();
       root.dispose(false, true);
     },
   };

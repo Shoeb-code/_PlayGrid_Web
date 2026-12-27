@@ -1,4 +1,4 @@
-import { Engine, Scene, WebGPUEngine } from '@babylonjs/core';
+import { Color4, DefaultRenderingPipeline, Engine, Scene, WebGPUEngine } from '@babylonjs/core';
 import {
   PerformanceMonitor,
   type GameContext,
@@ -94,6 +94,9 @@ export class Racing3DGame implements GameInstance {
   private disposed = false;
   private debugOverlayEnabled = false;
   private physicsAccumulator = 0;
+  private isWebGPU = false;
+  private postPipeline: DefaultRenderingPipeline | null = null;
+  private bloomEnabled = true;
 
   // Race timing & telemetry
   private countdownSecRemaining = 0;
@@ -161,6 +164,7 @@ export class Racing3DGame implements GameInstance {
       });
     }
 
+    this.isWebGPU = useWebGPU;
     this.perf = new PerformanceMonitor(
       useWebGPU ? 'webgpu' : 'webgl2',
       context.graphics.hardwareScalingLevel
@@ -171,6 +175,8 @@ export class Racing3DGame implements GameInstance {
     this.scene = scene;
     this.cameraCtrl = new CameraController(scene);
     this.driftFx = new DriftEffectsPool(scene, context.graphics.particleDensity);
+    this.bloomEnabled = context.graphics.quality !== 'low';
+    this.applyPostProcessing();
 
     this.ui = new RacingUI(context.container, {
       onUserInteraction: () => this.audio.unlockFromUserGesture(),
@@ -195,6 +201,30 @@ export class Racing3DGame implements GameInstance {
         this.audio.configure(m, master, eng, sfx);
       },
       onGetAudioState: () => this.audio.getVolumes(),
+      onSetGraphics: (patch) => {
+        this.bloomEnabled = patch.bloomEnabled;
+        const prevShadows = this.graphicsSettings.shadowsEnabled;
+        const prevQuality = this.graphicsSettings.quality;
+        this.graphicsSettings = {
+          ...this.graphicsSettings,
+          quality: patch.quality,
+          shadowsEnabled: patch.shadowsEnabled,
+          hardwareScalingLevel: patch.quality === 'low' ? 1.5 : patch.quality === 'medium' ? 1.25 : 1,
+        };
+        this.engine?.setHardwareScalingLevel(this.graphicsSettings.hardwareScalingLevel);
+        this.applyPostProcessing();
+        if (prevShadows !== patch.shadowsEnabled || prevQuality !== patch.quality) {
+          this.loadLevelVisuals(this.currentLevel);
+          if (this.screenState === 'paused' || this.screenState === 'racing') {
+            this.rebuildPlayerCarMesh();
+          }
+        }
+      },
+      onGetGraphicsState: () => ({
+        quality: this.graphicsSettings.quality,
+        shadowsEnabled: this.graphicsSettings.shadowsEnabled,
+        bloomEnabled: this.bloomEnabled,
+      }),
       onTouchInput: (patch) => this.setTouchInput(patch),
     });
 
@@ -338,6 +368,8 @@ export class Racing3DGame implements GameInstance {
   private returnToShowroomMenu(): void {
     this.cancelAutoAdvance();
     this.paused = false;
+    this.cameraCtrl?.setMode('chase');
+    this.context?.onHudUpdate?.({ isPaused: false });
     this.audio.silenceContinuous();
     for (const c of this.opponentCars.values()) c.dispose();
     this.opponentCars.clear();
@@ -357,6 +389,7 @@ export class Racing3DGame implements GameInstance {
     this.audio.playUiClick();
     this.currentMode = mode;
     this.paused = false;
+    this.context?.onHudUpdate?.({ isPaused: false });
     this.raceFinished = false;
     this.lap = 1;
     this.nextCheckpoint = 1;
@@ -420,6 +453,9 @@ export class Racing3DGame implements GameInstance {
     this.ui?.mountRaceHud({
       levelName: level.name,
       mode,
+      levelWaypoints: level.waypoints,
+      playerWorld: { x: this.physics.getSnapshot().x, z: this.physics.getSnapshot().z },
+      opponentWorlds: racers.map((r) => ({ x: r.x, z: r.z })),
       countdownText: '3',
       position: 1,
       totalRacers: racers.length + 1,
@@ -508,8 +544,9 @@ export class Racing3DGame implements GameInstance {
       const snap = this.physics.getSnapshot();
       const autoRotate =
         (this.screenState === 'menu' || this.screenState === 'garage') && !this.dragOrbitState.active;
+      this.trackObjects.updateLightingFocus(snap.x, snap.z);
       this.cameraCtrl.updateShowroom(dtSec, snap.x, snap.y, snap.z, autoRotate);
-      this.playerCar?.setLights(true, false);
+      this.playerCar?.setLights(ENVIRONMENT_THEMES[this.currentLevel.environment].useHeadlights, false);
       this.audio.updateTelemetry(950, 1, 0, false, false);
       return;
     }
@@ -528,10 +565,13 @@ export class Racing3DGame implements GameInstance {
         this.audio.playCountdownBeep(step === 0);
       }
       const snap = this.physics.getSnapshot();
-      this.cameraCtrl.updateRaceFollow(dtSec, snap.x, snap.y, snap.z, snap.heading, 0, 0);
+      this.trackObjects.updateLightingFocus(snap.x, snap.z);
+      this.cameraCtrl.updateRaceFollow(dtSec, snap.x, snap.y, snap.z, snap.heading, 0, 0, 0);
       this.ui?.updateHud({
         levelName: this.currentLevel.name,
         mode: this.currentMode,
+        playerWorld: { x: snap.x, z: snap.z },
+        opponentWorlds: this.ai.racers.map((r) => ({ x: r.x, z: r.z })),
         countdownText: step > 0 ? String(step) : 'GO!',
         position: 1,
         totalRacers: this.ai.racers.length + 1,
@@ -682,6 +722,7 @@ export class Racing3DGame implements GameInstance {
       interpSnap.heading,
       interpSnap.isDrifting
     );
+    this.trackObjects.updateLightingFocus(interpSnap.x, interpSnap.z);
     this.cameraCtrl.updateRaceFollow(
       dtSec,
       interpSnap.x,
@@ -689,14 +730,17 @@ export class Racing3DGame implements GameInstance {
       interpSnap.z,
       interpSnap.heading,
       interpSnap.steerAngle,
-      interpSnap.forwardSpeed
+      interpSnap.forwardSpeed,
+      interpSnap.lateralSpeed
     );
     this.audio.updateTelemetry(
       interpSnap.rpm,
       interpSnap.gear,
       interpSnap.speedKmh,
       interpSnap.isDrifting,
-      true
+      true,
+      interpSnap.surface,
+      interpSnap.isBraking
     );
 
     // Checkpoints & Laps
@@ -760,6 +804,8 @@ export class Racing3DGame implements GameInstance {
     this.ui?.updateHud({
       levelName: this.currentLevel.name,
       mode: this.currentMode,
+      playerWorld: { x: interpSnap.x, z: interpSnap.z },
+      opponentWorlds: this.ai.racers.map((r) => ({ x: r.x, z: r.z })),
       position: rank,
       totalRacers,
       lap: this.lap,
@@ -963,6 +1009,9 @@ export class Racing3DGame implements GameInstance {
       this.ui?.mountRaceHud({
         levelName: this.currentLevel.name,
         mode: this.currentMode,
+        levelWaypoints: this.currentLevel.waypoints,
+        playerWorld: { x: this.physics.getSnapshot().x, z: this.physics.getSnapshot().z },
+        opponentWorlds: this.ai.racers.map((r) => ({ x: r.x, z: r.z })),
         position: 1,
         totalRacers: this.ai.racers.length + 1,
         lap: this.lap,
@@ -996,11 +1045,45 @@ export class Racing3DGame implements GameInstance {
     }
   }
 
+  private applyPostProcessing(): void {
+    if (!this.scene || !this.cameraCtrl) return;
+    // Avoid WebGPU HDR swapchain texture validation warnings; keep crisp WebGL2 pipeline with safe bloom threshold
+    if (this.isWebGPU) return;
+    try {
+      if (!this.postPipeline) {
+        this.postPipeline = new DefaultRenderingPipeline(
+          'apexPostPipeline',
+          false,
+          this.scene,
+          [this.cameraCtrl.camera]
+        );
+      }
+      const p = this.postPipeline;
+      const q = this.graphicsSettings.quality;
+      p.fxaaEnabled = true;
+      p.samples = q === 'high' ? 2 : 1;
+      p.bloomEnabled = this.bloomEnabled && q !== 'low';
+      p.bloomThreshold = 1.18;
+      p.bloomWeight = 0.08;
+      p.bloomKernel = 24;
+      p.imageProcessingEnabled = true;
+      if (p.imageProcessing) {
+        p.imageProcessing.vignetteEnabled = true;
+        p.imageProcessing.vignetteWeight = 0.72;
+        p.imageProcessing.vignetteStretch = 0.45;
+        p.imageProcessing.vignetteColor = new Color4(0.03, 0.02, 0.015, 0);
+      }
+    } catch {
+      // Optional post-processing fallback on constrained GPUs
+    }
+  }
+
   public setGraphics(settings: Partial<GraphicsSettings>): void {
     this.graphicsSettings = { ...this.graphicsSettings, ...settings };
     if (this.engine && settings.hardwareScalingLevel) {
       this.engine.setHardwareScalingLevel(settings.hardwareScalingLevel);
     }
+    this.applyPostProcessing();
   }
 
   public setMuted(muted: boolean, volume = 0.75): void {
@@ -1033,6 +1116,8 @@ export class Racing3DGame implements GameInstance {
     this.opponentCars.clear();
     this.driftFx?.dispose();
     this.driftFx = null;
+    this.postPipeline?.dispose();
+    this.postPipeline = null;
     this.trackObjects?.dispose();
     this.trackObjects = null;
 

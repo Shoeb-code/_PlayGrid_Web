@@ -7,11 +7,13 @@ export class AudioManager {
   private disposed = false;
 
   private engineOscPrimary: OscillatorNode | null = null;
+  private engineOscFifth: OscillatorNode | null = null;
   private engineOscSub: OscillatorNode | null = null;
   private engineGain: GainNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
 
   private skidNoiseNode: AudioBufferSourceNode | null = null;
+  private skidFilter: BiquadFilterNode | null = null;
   private skidGain: GainNode | null = null;
   private lastGear = 1;
 
@@ -57,37 +59,65 @@ export class AudioManager {
     }
   }
 
+  private makeDriveCurve(amount = 24): Float32Array {
+    const samples = 256;
+    const curve = new Float32Array(samples);
+    const k = amount;
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    return curve;
+  }
+
   private setupContinuousLayers(ctx: AudioContext): void {
     try {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this.makeDriveCurve(16) as Float32Array<ArrayBuffer>;
+      shaper.oversample = '2x';
+
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = 340;
+      filter.Q.value = 2.1;
 
       const gain = ctx.createGain();
       gain.gain.value = 0.0001;
 
       const osc1 = ctx.createOscillator();
       osc1.type = 'sawtooth';
-      osc1.frequency.value = 56;
+      osc1.frequency.value = 54;
 
-      const osc2 = ctx.createOscillator();
-      osc2.type = 'triangle';
-      osc2.frequency.value = 112;
+      const oscFifth = ctx.createOscillator();
+      oscFifth.type = 'sawtooth';
+      oscFifth.frequency.value = 81;
 
-      osc1.connect(filter);
-      osc2.connect(filter);
+      const oscSub = ctx.createOscillator();
+      oscSub.type = 'triangle';
+      oscSub.frequency.value = 108;
+
+      const fifthGain = ctx.createGain();
+      fifthGain.gain.value = 0.36;
+
+      osc1.connect(shaper);
+      oscFifth.connect(fifthGain);
+      fifthGain.connect(shaper);
+      oscSub.connect(filter);
+      shaper.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
 
       osc1.start();
-      osc2.start();
+      oscFifth.start();
+      oscSub.start();
 
       this.engineOscPrimary = osc1;
-      this.engineOscSub = osc2;
+      this.engineOscFifth = oscFifth;
+      this.engineOscSub = oscSub;
       this.engineFilter = filter;
       this.engineGain = gain;
 
-      // Skid noise loop
+      // Surface / tire screech / curb / wind noise generator
       const bufferSize = ctx.sampleRate * 1.5;
       const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const output = noiseBuffer.getChannelData(0);
@@ -100,7 +130,7 @@ export class AudioManager {
 
       const skidFilter = ctx.createBiquadFilter();
       skidFilter.type = 'bandpass';
-      skidFilter.frequency.value = 1250;
+      skidFilter.frequency.value = 1280;
       skidFilter.Q.value = 2.4;
 
       const sGain = ctx.createGain();
@@ -112,13 +142,22 @@ export class AudioManager {
       noise.start();
 
       this.skidNoiseNode = noise;
+      this.skidFilter = skidFilter;
       this.skidGain = sGain;
     } catch {
       // Audio initialization is optional in restricted contexts
     }
   }
 
-  public updateTelemetry(rpm: number, gear: number, speedKmh: number, isDrifting: boolean, active: boolean): void {
+  public updateTelemetry(
+    rpm: number,
+    gear: number,
+    speedKmh: number,
+    isDrifting: boolean,
+    active: boolean,
+    surface = 'asphalt',
+    braking = false
+  ): void {
     if (!this.ctx || this.muted || !active) {
       this.silenceContinuous();
       return;
@@ -128,25 +167,55 @@ export class AudioManager {
 
     const now = this.ctx.currentTime;
     const normRpm = Math.max(0, Math.min(1, (rpm - 900) / 7000));
-    const speedNorm = Math.max(0, Math.min(1.2, speedKmh / 200));
-    const baseFreq = 48 + normRpm * 145 + speedNorm * 22;
+    const speedNorm = Math.max(0, Math.min(1.25, speedKmh / 200));
+    const baseFreq = 46 + normRpm * 150 + speedNorm * 20;
 
-    this.engineOscPrimary.frequency.setTargetAtTime(baseFreq, now, 0.035);
-    this.engineOscSub?.frequency.setTargetAtTime(baseFreq * 1.99, now, 0.035);
-    this.engineFilter?.frequency.setTargetAtTime(260 + normRpm * 980 + speedNorm * 420, now, 0.045);
+    this.engineOscPrimary.frequency.setTargetAtTime(baseFreq, now, 0.032);
+    this.engineOscFifth?.frequency.setTargetAtTime(baseFreq * 1.498, now, 0.032);
+    this.engineOscSub?.frequency.setTargetAtTime(baseFreq * 1.99, now, 0.032);
+    this.engineFilter?.frequency.setTargetAtTime(240 + normRpm * 1120 + speedNorm * 460, now, 0.045);
 
-    const engVol = this.masterVolume * this.engineVolume * (0.045 + normRpm * 0.068 + speedNorm * 0.018);
-    this.engineGain?.gain.setTargetAtTime(engVol, now, 0.045);
+    const engVol = this.masterVolume * this.engineVolume * (0.042 + normRpm * 0.072 + speedNorm * 0.02);
+    this.engineGain?.gain.setTargetAtTime(engVol, now, 0.042);
 
-    if (gear !== this.lastGear && gear > this.lastGear && speedKmh > 25) {
-      this.playTone(190, 0.05, 'triangle', 0.08);
+    if (gear !== this.lastGear && speedKmh > 25) {
+      if (gear > this.lastGear) {
+        // Upshift exhaust snap
+        this.playTone(165, 0.06, 'sawtooth', 0.075);
+      } else {
+        // Downshift blip
+        this.playTone(220, 0.045, 'triangle', 0.055);
+      }
     }
     this.lastGear = gear;
 
-    // Subtle tire/wind rush scales smoothly past 100-200+ km/h; stronger screech during drifts
-    const windVol = speedKmh > 70 ? Math.min(0.032, ((speedKmh - 70) / 140) * 0.032) : 0.0001;
-    const targetSkid = this.masterVolume * this.sfxVolume * (isDrifting ? 0.095 : windVol);
-    this.skidGain?.gain.setTargetAtTime(targetSkid, now, 0.06);
+    // Tire/surface noise adaptation (asphalt drift screech, curb rumble, gravel scatter, or high-speed wind rush)
+    const windVol = speedKmh > 65 ? Math.min(0.034, ((speedKmh - 65) / 145) * 0.034) : 0.0001;
+    let targetFreq = 1280;
+    let targetQ = 2.4;
+    let targetSkid = windVol;
+
+    if (isDrifting) {
+      targetFreq = 1480;
+      targetQ = 3.2;
+      targetSkid = 0.095;
+    } else if (surface === 'curb' && speedKmh > 18) {
+      targetFreq = 320;
+      targetQ = 1.1;
+      targetSkid = 0.055;
+    } else if ((surface === 'shoulder' || surface === 'grass') && speedKmh > 15) {
+      targetFreq = 680;
+      targetQ = 0.8;
+      targetSkid = 0.068;
+    } else if (braking && speedKmh > 55) {
+      targetFreq = 1850;
+      targetQ = 4.0;
+      targetSkid = 0.042;
+    }
+
+    this.skidFilter?.frequency.setTargetAtTime(targetFreq, now, 0.05);
+    this.skidFilter?.Q.setTargetAtTime(targetQ, now, 0.05);
+    this.skidGain?.gain.setTargetAtTime(this.masterVolume * this.sfxVolume * targetSkid, now, 0.05);
   }
 
   public silenceContinuous(): void {
@@ -182,7 +251,7 @@ export class AudioManager {
   }
 
   public playImpact(intensity = 0.6): void {
-    this.playTone(95, 0.18, 'sawtooth', 0.14 + intensity * 0.14);
+    this.playTone(92, 0.2, 'sawtooth', 0.14 + intensity * 0.14);
   }
 
   public playUiClick(): void {
@@ -199,12 +268,14 @@ export class AudioManager {
     this.disposed = true;
     try {
       this.engineOscPrimary?.stop();
+      this.engineOscFifth?.stop();
       this.engineOscSub?.stop();
       this.skidNoiseNode?.stop();
     } catch {
       // Already stopped
     }
     this.engineOscPrimary = null;
+    this.engineOscFifth = null;
     this.engineOscSub = null;
     this.skidNoiseNode = null;
     if (this.ctx && this.ctx.state !== 'closed') {

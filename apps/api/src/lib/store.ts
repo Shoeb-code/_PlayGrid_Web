@@ -8,8 +8,11 @@ import {
   getCanonicalGameKey,
 } from '@playgrid/game-registry';
 import {
+  createDefaultGameApexCircuitConfig,
+  createDefaultHomepageAdventuresConfig,
   createDefaultHomepageCategoriesConfig,
   createDefaultHomepageDiscoveryConfig,
+  createDefaultHomepageEasygoingConfig,
   createDefaultHomepageHeroConfig,
   createDefaultHomepagePlayFriendsConfig,
   createDefaultHomepagePopularConfig,
@@ -20,14 +23,23 @@ import {
   type AdminAnalytics,
   type CategorySummary,
   type DeveloperSubmission,
+  type GameApexCircuitAdminState,
+  type GameApexCircuitConfig,
+  type GameApexCircuitRevision,
   type GameRegistryEntry,
   type GameSessionRecord,
+  type HomepageAdventuresAdminState,
+  type HomepageAdventuresConfig,
+  type HomepageAdventuresRevision,
   type HomepageCategoriesAdminState,
   type HomepageCategoriesConfig,
   type HomepageCategoriesRevision,
   type HomepageDiscoveryAdminState,
   type HomepageDiscoveryConfig,
   type HomepageDiscoveryRevision,
+  type HomepageEasygoingAdminState,
+  type HomepageEasygoingConfig,
+  type HomepageEasygoingRevision,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
   type HomepageHeroRevision,
@@ -121,6 +133,21 @@ export interface StoredStoreData {
     draft: SiteFooterConfig;
     published: SiteFooterConfig | null;
     revisions: SiteFooterRevision[];
+  };
+  homepageEasygoing?: {
+    draft: HomepageEasygoingConfig;
+    published: HomepageEasygoingConfig | null;
+    revisions: HomepageEasygoingRevision[];
+  };
+  homepageAdventures?: {
+    draft: HomepageAdventuresConfig;
+    published: HomepageAdventuresConfig | null;
+    revisions: HomepageAdventuresRevision[];
+  };
+  gameApexCircuit?: {
+    draft: GameApexCircuitConfig;
+    published: GameApexCircuitConfig | null;
+    revisions: GameApexCircuitRevision[];
   };
   mediaAssets: UploadedMediaAsset[];
 }
@@ -1739,6 +1766,288 @@ export class LocalDataStore {
       updatedAt: new Date().toISOString(),
     };
     this.data.siteFooter!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepageEasygoingDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.homepageEasygoing) {
+      const def = createDefaultHomepageEasygoingConfig(this.data.games, now);
+      this.data.homepageEasygoing = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageEasygoing(): HomepageEasygoingConfig | null {
+    this.syncHomepageEasygoingDefaults();
+    return this.data.homepageEasygoing?.published
+      ? structuredClone(this.data.homepageEasygoing.published)
+      : null;
+  }
+
+  public getAdminHomepageEasygoingState(): HomepageEasygoingAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepageEasygoingDefaults();
+    return {
+      draft: structuredClone(this.data.homepageEasygoing!.draft),
+      published: this.data.homepageEasygoing?.published
+        ? structuredClone(this.data.homepageEasygoing.published)
+        : null,
+      revisions: structuredClone(this.data.homepageEasygoing!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageEasygoingDraft(
+    patch: Omit<HomepageEasygoingConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageEasygoingConfig {
+    this.syncHomepageEasygoingDefaults();
+    const cur = this.data.homepageEasygoing!.draft;
+    const updated: HomepageEasygoingConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageEasygoing!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageEasygoing(
+    savedBy: string,
+    draftOverride?: Omit<HomepageEasygoingConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageEasygoingAdminState {
+    this.syncHomepageEasygoingDefaults();
+    if (draftOverride) {
+      this.saveHomepageEasygoingDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageEasygoing!.published) {
+      this.data.homepageEasygoing!.revisions.unshift({
+        id: `easyrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageEasygoing!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Easygoing Picks configuration',
+      });
+      this.data.homepageEasygoing!.revisions = this.data.homepageEasygoing!.revisions.slice(0, 15);
+    }
+    const published: HomepageEasygoingConfig = {
+      ...structuredClone(this.data.homepageEasygoing!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageEasygoing!.draft = structuredClone(published);
+    this.data.homepageEasygoing!.published = published;
+    this.persist();
+    return this.getAdminHomepageEasygoingState();
+  }
+
+  public restoreHomepageEasygoingRevision(revisionId: string): HomepageEasygoingConfig | null {
+    this.syncHomepageEasygoingDefaults();
+    const rev = this.data.homepageEasygoing!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageEasygoingConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageEasygoing!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepageAdventuresDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.homepageAdventures) {
+      const def = createDefaultHomepageAdventuresConfig(this.data.games, now);
+      this.data.homepageAdventures = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageAdventures(): HomepageAdventuresConfig | null {
+    this.syncHomepageAdventuresDefaults();
+    return this.data.homepageAdventures?.published
+      ? structuredClone(this.data.homepageAdventures.published)
+      : null;
+  }
+
+  public getAdminHomepageAdventuresState(): HomepageAdventuresAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepageAdventuresDefaults();
+    return {
+      draft: structuredClone(this.data.homepageAdventures!.draft),
+      published: this.data.homepageAdventures?.published
+        ? structuredClone(this.data.homepageAdventures.published)
+        : null,
+      revisions: structuredClone(this.data.homepageAdventures!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageAdventuresDraft(
+    patch: Omit<HomepageAdventuresConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageAdventuresConfig {
+    this.syncHomepageAdventuresDefaults();
+    const cur = this.data.homepageAdventures!.draft;
+    const updated: HomepageAdventuresConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageAdventures!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageAdventures(
+    savedBy: string,
+    draftOverride?: Omit<HomepageAdventuresConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageAdventuresAdminState {
+    this.syncHomepageAdventuresDefaults();
+    if (draftOverride) {
+      this.saveHomepageAdventuresDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageAdventures!.published) {
+      this.data.homepageAdventures!.revisions.unshift({
+        id: `advrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageAdventures!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published 3D Adventures configuration',
+      });
+      this.data.homepageAdventures!.revisions = this.data.homepageAdventures!.revisions.slice(0, 15);
+    }
+    const published: HomepageAdventuresConfig = {
+      ...structuredClone(this.data.homepageAdventures!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageAdventures!.draft = structuredClone(published);
+    this.data.homepageAdventures!.published = published;
+    this.persist();
+    return this.getAdminHomepageAdventuresState();
+  }
+
+  public restoreHomepageAdventuresRevision(revisionId: string): HomepageAdventuresConfig | null {
+    this.syncHomepageAdventuresDefaults();
+    const rev = this.data.homepageAdventures!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageAdventuresConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageAdventures!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncGameApexCircuitDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.gameApexCircuit) {
+      const def = createDefaultGameApexCircuitConfig(now);
+      this.data.gameApexCircuit = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedGameApexCircuit(): GameApexCircuitConfig | null {
+    this.syncGameApexCircuitDefaults();
+    return this.data.gameApexCircuit?.published
+      ? structuredClone(this.data.gameApexCircuit.published)
+      : null;
+  }
+
+  public getAdminGameApexCircuitState(): GameApexCircuitAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncGameApexCircuitDefaults();
+    return {
+      draft: structuredClone(this.data.gameApexCircuit!.draft),
+      published: this.data.gameApexCircuit?.published
+        ? structuredClone(this.data.gameApexCircuit.published)
+        : null,
+      revisions: structuredClone(this.data.gameApexCircuit!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveGameApexCircuitDraft(
+    patch: Omit<GameApexCircuitConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): GameApexCircuitConfig {
+    this.syncGameApexCircuitDefaults();
+    const cur = this.data.gameApexCircuit!.draft;
+    const updated: GameApexCircuitConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.gameApexCircuit!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishGameApexCircuit(
+    savedBy: string,
+    draftOverride?: Omit<GameApexCircuitConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): GameApexCircuitAdminState {
+    this.syncGameApexCircuitDefaults();
+    if (draftOverride) {
+      this.saveGameApexCircuitDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.gameApexCircuit!.published) {
+      this.data.gameApexCircuit!.revisions.unshift({
+        id: `apexrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.gameApexCircuit!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Apex Circuit 3D configuration',
+      });
+      this.data.gameApexCircuit!.revisions = this.data.gameApexCircuit!.revisions.slice(0, 15);
+    }
+    const published: GameApexCircuitConfig = {
+      ...structuredClone(this.data.gameApexCircuit!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.gameApexCircuit!.draft = structuredClone(published);
+    this.data.gameApexCircuit!.published = published;
+    this.persist();
+    return this.getAdminGameApexCircuitState();
+  }
+
+  public restoreGameApexCircuitRevision(revisionId: string): GameApexCircuitConfig | null {
+    this.syncGameApexCircuitDefaults();
+    const rev = this.data.gameApexCircuit!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: GameApexCircuitConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.gameApexCircuit!.draft = restored;
     this.persist();
     return structuredClone(restored);
   }

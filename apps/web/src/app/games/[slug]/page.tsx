@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import React from 'react';
 import { GameDetailsClient } from '@/components/GameDetailsClient';
-import { fetchGameBySlugSafe } from '@/lib/api-client';
+import { fetchGameBySlugSafe, fetchPublishedApexCircuitSafe } from '@/lib/api-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,5 +16,14 @@ export default async function GameDetailsPage({
     notFound();
   }
 
-  return <GameDetailsClient game={data.game} similar={data.similar} />;
+  const apexCircuitConfig =
+    slug === 'apex-circuit-3d' ? await fetchPublishedApexCircuitSafe() : null;
+
+  return (
+    <GameDetailsClient
+      game={data.game}
+      similar={data.similar}
+      apexCircuitConfig={apexCircuitConfig}
+    />
+  );
 }

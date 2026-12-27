@@ -17,9 +17,12 @@ import {
   DeveloperSubmissionSchema,
   EndSessionSchema,
   ForgotPasswordSchema,
+  GameApexCircuitUpdateSchema,
   GameQuerySchema,
+  HomepageAdventuresUpdateSchema,
   HomepageCategoriesUpdateSchema,
   HomepageDiscoveryUpdateSchema,
+  HomepageEasygoingUpdateSchema,
   HomepageHeroUpdateSchema,
   HomepagePlayFriendsUpdateSchema,
   HomepagePopularUpdateSchema,
@@ -1041,6 +1044,100 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     return { draft: restored };
   });
 
+  // ===========================================================================
+  // HOMEPAGE EASYGOING PICKS CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/easygoing', async () => {
+    return { easygoing: store.getPublishedHomepageEasygoing() };
+  });
+
+  app.get('/api/admin/cms/easygoing', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageEasygoingState();
+  });
+
+  app.put('/api/admin/cms/easygoing', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageEasygoingUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid Easygoing Picks configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageEasygoingDraft(parsed.data);
+    return { easygoing: saved };
+  });
+
+  app.post('/api/admin/cms/easygoing/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageEasygoingUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageEasygoingUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid Easygoing Picks configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageEasygoing(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/easygoing/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageEasygoingRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Easygoing Picks revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE 3D ADVENTURES CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/adventures', async () => {
+    return { adventures: store.getPublishedHomepageAdventures() };
+  });
+
+  app.get('/api/admin/cms/adventures', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageAdventuresState();
+  });
+
+  app.put('/api/admin/cms/adventures', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageAdventuresUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid 3D Adventures configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageAdventuresDraft(parsed.data);
+    return { adventures: saved };
+  });
+
+  app.post('/api/admin/cms/adventures/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageAdventuresUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageAdventuresUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid 3D Adventures configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageAdventures(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/adventures/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageAdventuresRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: '3D Adventures revision not found' });
+    }
+    return { draft: restored };
+  });
+
   app.get('/api/admin/uploads', { preHandler: auth.requireAdmin }, async () => {
     return { assets: store.listMediaAssets() };
   });
@@ -1144,6 +1241,53 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     const updated = store.updateSubmissionStatus(id, parsed.data.status, parsed.data.notes);
     if (!updated) return reply.status(404).send({ error: 'Submission not found' });
     return { submission: updated };
+  });
+
+  // ===========================================================================
+  // GAME PAGE CMS: APEX CIRCUIT 3D ROUTES
+  // ===========================================================================
+  app.get('/api/cms/games/apex-circuit-3d', async () => {
+    return { apexCircuit: store.getPublishedGameApexCircuit() };
+  });
+
+  app.get('/api/admin/cms/games/apex-circuit-3d', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminGameApexCircuitState();
+  });
+
+  app.put('/api/admin/cms/games/apex-circuit-3d', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = GameApexCircuitUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid Apex Circuit CMS configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveGameApexCircuitDraft(parsed.data);
+    return { apexCircuit: saved };
+  });
+
+  app.post('/api/admin/cms/games/apex-circuit-3d/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof GameApexCircuitUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = GameApexCircuitUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid Apex Circuit CMS configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishGameApexCircuit(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/games/apex-circuit-3d/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreGameApexCircuitRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Apex Circuit revision not found' });
+    }
+    return { draft: restored };
   });
 
   return app;

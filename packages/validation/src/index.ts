@@ -591,3 +591,146 @@ export const SiteFooterUpdateSchema = z.object({
   copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
   responsiveMode: z.enum(['auto-accordion', 'always-grid']),
 });
+
+export const EasygoingGameItemSchema = z.object({
+  gameSlug: z.string().trim().min(1).max(80),
+  enabled: z.boolean(),
+  customTitle: z.string().trim().max(72),
+  customDescription: z.string().trim().max(240),
+  badgeLabel: z.string().trim().max(32),
+  desktopArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop artwork path'),
+  mobileArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile artwork path'),
+  imagePositionX: z.number().min(0).max(100),
+  imagePositionY: z.number().min(0).max(100),
+  altText: z.string().trim().max(200),
+});
+
+export const HomepageEasygoingUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(96),
+  description: z.string().trim().max(260),
+  exploreAllLabel: z.string().trim().min(1).max(40),
+  exploreAllHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Explore All destination must be an internal route starting with / or #.'
+  ),
+  sectionSpacing: z.enum(['compact', 'editorial', 'spacious']),
+  layoutMode: z.enum(['editorial-split', 'featured-top']),
+  featuredGameSlug: z.string().trim().min(1).max(80),
+  featuredSize: z.enum(['standard', 'large', 'cinematic']),
+  secondarySize: z.enum(['compact', 'standard', 'tall']),
+  gridSpacing: z.enum(['tight', 'balanced', 'airy']),
+  imageAspectRatio: z.enum(['16/9', '16/10', '4/3']),
+  borderIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  shadowIntensity: z.enum(['subtle', 'balanced', 'deep']),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  enableHoverAnimation: z.boolean(),
+  items: z.array(EasygoingGameItemSchema).min(1).max(30),
+});
+
+export const AdventuresGameItemSchema = z.object({
+  gameSlug: z.string().trim().min(1).max(80),
+  enabled: z.boolean(),
+  featured: z.boolean(),
+  customCategoryLabel: z.string().trim().max(48),
+  customPlayerModeLabel: z.string().trim().max(32),
+  desktopArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop artwork path'),
+  mobileArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile artwork path'),
+  imagePositionX: z.number().min(0).max(100),
+  imagePositionY: z.number().min(0).max(100),
+  altText: z.string().trim().max(200),
+});
+
+export const HomepageAdventuresUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  heading: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(240),
+  viewAllLabel: z.string().trim().min(1).max(40),
+  viewAllHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'View All destination must be an internal route starting with / or #.'
+  ),
+  sectionSpacing: z.enum(['compact', 'editorial', 'spacious']),
+  backgroundStyle: z.enum(['obsidian', 'slate-dark', 'gradient-subtle']),
+  cardWidth: z.enum(['compact', 'standard', 'wide']),
+  cardHeight: z.enum(['compact', 'standard', 'tall']),
+  thumbnailAspectRatio: z.enum(['16/9', '16/10', '4/3']),
+  cardSpacing: z.enum(['tight', 'balanced', 'airy']),
+  borderRadius: z.enum(['md', 'lg', 'xl']),
+  shadowIntensity: z.enum(['subtle', 'balanced', 'deep']),
+  hoverEffect: z.enum(['lift', 'copper-glow', 'depth']),
+  enableAnimations: z.boolean(),
+  items: z.array(AdventuresGameItemSchema).min(1).max(30),
+});
+
+export const ApexCircuitFeatureItemSchema = z.object({
+  id: z.string().trim().min(1).max(48),
+  enabled: z.boolean(),
+  eyebrow: z.string().trim().max(48),
+  title: z.string().trim().min(1).max(64),
+  description: z.string().trim().max(260),
+  image: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid feature image path'),
+});
+
+export const ApexCircuitGalleryItemSchema = z.object({
+  id: z.string().trim().min(1).max(48),
+  enabled: z.boolean(),
+  title: z.string().trim().min(1).max(64),
+  caption: z.string().trim().max(200),
+  image: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid gallery image path'),
+});
+
+export const ApexCircuitSpecItemSchema = z.object({
+  id: z.string().trim().min(1).max(48),
+  label: z.string().trim().min(1).max(48),
+  value: z.string().trim().min(1).max(96),
+});
+
+export const ApexCircuitControlItemSchema = z.object({
+  action: z.string().trim().min(1).max(48),
+  keys: z.array(z.string().trim().min(1).max(24)).min(1).max(6),
+});
+
+export const GameApexCircuitUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  mainTitle: z.string().trim().min(1).max(64),
+  highlightedTitle: z.string().trim().max(40),
+  supportingHeadline: z.string().trim().max(80),
+  description: z.string().trim().max(260),
+  primaryCtaLabel: z.string().trim().min(1).max(36),
+  primaryCtaAction: z.enum(['inline-player', 'play-route']),
+  primaryCtaHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Primary CTA destination must be an internal route starting with / or #.'
+  ),
+  secondaryCtaLabel: z.string().trim().min(1).max(36),
+  secondaryCtaHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Secondary CTA destination must be an internal route starting with / or #.'
+  ),
+  categoryLabel: z.string().trim().min(1).max(40),
+  playerModeLabel: z.string().trim().min(1).max(40),
+  controlsSummary: z.string().trim().max(96),
+  desktopBackground: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop background path'),
+  mobileBackground: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile background path'),
+  carArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid car artwork path'),
+  carPositionX: z.number().min(0).max(100),
+  carPositionY: z.number().min(0).max(100),
+  heroPositionX: z.number().min(0).max(100),
+  heroPositionY: z.number().min(0).max(100),
+  lightingMood: z.enum(['copper-twilight', 'floodlit-obsidian', 'sunset-bronze']),
+  aboutTitle: z.string().trim().min(1).max(96),
+  aboutDescription: z.string().trim().max(600),
+  heroHeight: z.enum(['compact', 'cinematic', 'immersive']),
+  textPosition: z.enum(['left', 'bottom-left']),
+  backgroundOverlay: z.enum(['subtle', 'balanced', 'dramatic']),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  enableAnimations: z.boolean(),
+  enableInteractive3DInspect: z.boolean(),
+  features: z.array(ApexCircuitFeatureItemSchema).max(8),
+  specifications: z.array(ApexCircuitSpecItemSchema).max(10),
+  controls: z.array(ApexCircuitControlItemSchema).max(8),
+  gallery: z.array(ApexCircuitGalleryItemSchema).max(12),
+});

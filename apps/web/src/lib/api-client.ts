@@ -6,8 +6,11 @@ import {
   getSimilarGames,
 } from '@playgrid/game-registry';
 import {
+  createDefaultGameApexCircuitConfig,
+  createDefaultHomepageAdventuresConfig,
   createDefaultHomepageCategoriesConfig,
   createDefaultHomepageDiscoveryConfig,
+  createDefaultHomepageEasygoingConfig,
   createDefaultHomepageHeroConfig,
   createDefaultHomepagePlayFriendsConfig,
   createDefaultHomepagePopularConfig,
@@ -18,12 +21,18 @@ import {
   type AdminAnalytics,
   type CategorySummary,
   type DeveloperSubmission,
+  type GameApexCircuitAdminState,
+  type GameApexCircuitConfig,
   type GameRegistryEntry,
   type GameSessionRecord,
+  type HomepageAdventuresAdminState,
+  type HomepageAdventuresConfig,
   type HomepageCategoriesAdminState,
   type HomepageCategoriesConfig,
   type HomepageDiscoveryAdminState,
   type HomepageDiscoveryConfig,
+  type HomepageEasygoingAdminState,
+  type HomepageEasygoingConfig,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
   type HomepagePlayFriendsAdminState,
@@ -330,6 +339,47 @@ export async function fetchPublishedFooterSafe(): Promise<SiteFooterConfig> {
   }
 }
 
+export async function fetchPublishedEasygoingSafe(
+  fallbackGames: GameRegistryEntry[] = CORE_GAME_REGISTRY
+): Promise<HomepageEasygoingConfig> {
+  try {
+    const res = await apiFetch<{ easygoing: HomepageEasygoingConfig | null }>('/api/cms/easygoing', {
+      cache: 'no-store',
+    });
+    if (res.easygoing) return res.easygoing;
+    return createDefaultHomepageEasygoingConfig(fallbackGames);
+  } catch {
+    return createDefaultHomepageEasygoingConfig(fallbackGames);
+  }
+}
+
+export async function fetchPublishedAdventuresSafe(
+  fallbackGames: GameRegistryEntry[] = CORE_GAME_REGISTRY
+): Promise<HomepageAdventuresConfig> {
+  try {
+    const res = await apiFetch<{ adventures: HomepageAdventuresConfig | null }>('/api/cms/adventures', {
+      cache: 'no-store',
+    });
+    if (res.adventures) return res.adventures;
+    return createDefaultHomepageAdventuresConfig(fallbackGames);
+  } catch {
+    return createDefaultHomepageAdventuresConfig(fallbackGames);
+  }
+}
+
+export async function fetchPublishedApexCircuitSafe(): Promise<GameApexCircuitConfig> {
+  try {
+    const res = await apiFetch<{ apexCircuit: GameApexCircuitConfig | null }>(
+      '/api/cms/games/apex-circuit-3d',
+      { cache: 'no-store' }
+    );
+    if (res.apexCircuit) return res.apexCircuit;
+    return createDefaultGameApexCircuitConfig();
+  } catch {
+    return createDefaultGameApexCircuitConfig();
+  }
+}
+
 export type ProfilePayload = {
   user: UserProfile;
   favorites: GameRegistryEntry[];
@@ -342,10 +392,16 @@ export type AdminAnalyticsPayload = { analytics: AdminAnalytics };
 export type AdminSubmissionsPayload = { submissions: DeveloperSubmission[] };
 export type RoomPayload = { room: RoomSummary };
 export type {
+  GameApexCircuitAdminState,
+  GameApexCircuitConfig,
+  HomepageAdventuresAdminState,
+  HomepageAdventuresConfig,
   HomepageCategoriesAdminState,
   HomepageCategoriesConfig,
   HomepageDiscoveryAdminState,
   HomepageDiscoveryConfig,
+  HomepageEasygoingAdminState,
+  HomepageEasygoingConfig,
   HomepageHeroAdminState,
   HomepageHeroConfig,
   HomepagePlayFriendsAdminState,

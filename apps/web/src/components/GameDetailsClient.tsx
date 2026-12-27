@@ -1,6 +1,6 @@
 'use client';
 
-import type { GameRegistryEntry } from '@playgrid/shared-types';
+import type { GameApexCircuitConfig, GameRegistryEntry } from '@playgrid/shared-types';
 import { Badge, Button, Input, SurfaceCard } from '@playgrid/ui';
 import { Box, Heart, Keyboard, Laptop, Play, Smartphone, Star, Tablet, Users } from 'lucide-react';
 import Link from 'next/link';
@@ -23,9 +23,11 @@ import { useAuthStore } from '@/store/useAuthStore';
 export function GameDetailsClient({
   game,
   similar,
+  apexCircuitConfig,
 }: {
   game: GameRegistryEntry;
   similar: GameRegistryEntry[];
+  apexCircuitConfig?: GameApexCircuitConfig | null;
 }) {
   const router = useRouter();
   const { user, token } = useAuthStore();
@@ -35,7 +37,13 @@ export function GameDetailsClient({
   const [favLoading, setFavLoading] = useState(false);
 
   if (game.slug === 'apex-circuit-3d') {
-    return <ApexCircuitExperience game={game} similar={similar} />;
+    return (
+      <ApexCircuitExperience
+        game={game}
+        similar={similar}
+        config={apexCircuitConfig}
+      />
+    );
   }
   if (game.slug === 'stratos-runner-3d') {
     return <StratosRunnerExperience game={game} similar={similar} />;

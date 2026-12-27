@@ -1327,3 +1327,556 @@ export function createDefaultSiteFooterConfig(
     publishedAt: nowIso,
   };
 }
+
+export type EasygoingSpacingPreset = 'compact' | 'editorial' | 'spacious';
+export type EasygoingLayoutMode = 'editorial-split' | 'featured-top';
+export type EasygoingFeaturedSize = 'standard' | 'large' | 'cinematic';
+export type EasygoingSecondarySize = 'compact' | 'standard' | 'tall';
+export type EasygoingGridSpacing = 'tight' | 'balanced' | 'airy';
+export type EasygoingImageAspectRatio = '16/9' | '16/10' | '4/3';
+export type EasygoingIntensityPreset = 'subtle' | 'balanced' | 'bold';
+export type EasygoingShadowIntensity = 'subtle' | 'balanced' | 'deep';
+
+export interface EasygoingGameItemConfig {
+  gameSlug: string;
+  enabled: boolean;
+  customTitle: string;
+  customDescription: string;
+  badgeLabel: string;
+  desktopArtwork: string;
+  mobileArtwork: string;
+  imagePositionX: number;
+  imagePositionY: number;
+  altText: string;
+}
+
+export interface HomepageEasygoingConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  description: string;
+  exploreAllLabel: string;
+  exploreAllHref: string;
+  sectionSpacing: EasygoingSpacingPreset;
+  layoutMode: EasygoingLayoutMode;
+  featuredGameSlug: string;
+  featuredSize: EasygoingFeaturedSize;
+  secondarySize: EasygoingSecondarySize;
+  gridSpacing: EasygoingGridSpacing;
+  imageAspectRatio: EasygoingImageAspectRatio;
+  borderIntensity: EasygoingIntensityPreset;
+  shadowIntensity: EasygoingShadowIntensity;
+  copperAccentIntensity: EasygoingIntensityPreset;
+  enableHoverAnimation: boolean;
+  items: EasygoingGameItemConfig[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageEasygoingRevision {
+  id: string;
+  config: HomepageEasygoingConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepageEasygoingAdminState {
+  draft: HomepageEasygoingConfig;
+  published: HomepageEasygoingConfig | null;
+  revisions: HomepageEasygoingRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+const EASYGOING_DEDICATED_SLUGS = new Set([
+  'mathbot-rush-3d',
+  'snake-evolution-3d',
+  'tower-master-3d',
+  'water-sort-3d',
+  'marble-rush-3d',
+]);
+
+export function getDefaultEasygoingArtwork(slug: string): {
+  desktopArtwork: string;
+  mobileArtwork: string;
+} {
+  if (EASYGOING_DEDICATED_SLUGS.has(slug)) {
+    return {
+      desktopArtwork: `/easygoing/${slug}.webp`,
+      mobileArtwork: `/easygoing/${slug}-mobile.webp`,
+    };
+  }
+  return {
+    desktopArtwork: `/recommended/${slug}.webp`,
+    mobileArtwork: `/recommended/${slug}-mobile.webp`,
+  };
+}
+
+export function createDefaultHomepageEasygoingConfig(
+  games: GameRegistryEntry[] = [],
+  nowIso = new Date().toISOString()
+): HomepageEasygoingConfig {
+  const defaultPriorityOrder = [
+    'mathbot-rush-3d',
+    'snake-evolution-3d',
+    'tower-master-3d',
+    'water-sort-3d',
+    'marble-rush-3d',
+    'robot-balance-3d',
+    'hexgrid-vault',
+    'orbit-pulse',
+    'stratos-runner-3d',
+    'apex-circuit-3d',
+    'strike-sector-arena',
+  ];
+
+  const published = games.filter((g) => g.status === 'published');
+  const ordered = [
+    ...defaultPriorityOrder
+      .map((slug) => published.find((g) => g.slug === slug))
+      .filter((g): g is GameRegistryEntry => Boolean(g)),
+    ...published.filter((g) => !defaultPriorityOrder.includes(g.slug)),
+  ];
+
+  const items: EasygoingGameItemConfig[] = (
+    ordered.length > 0
+      ? ordered.map((g, idx) => {
+          const art = getDefaultEasygoingArtwork(g.slug);
+          return {
+            gameSlug: g.slug,
+            enabled: idx < 5,
+            customTitle: '',
+            customDescription: '',
+            badgeLabel: idx === 0 ? 'Quick Pick' : '',
+            desktopArtwork: art.desktopArtwork,
+            mobileArtwork: art.mobileArtwork,
+            imagePositionX: 50,
+            imagePositionY: 50,
+            altText: `${g.title} — ${g.primaryCategory.replace('-', ' ')} 3D gameplay showcase`,
+          };
+        })
+      : defaultPriorityOrder.map((slug, idx) => {
+          const art = getDefaultEasygoingArtwork(slug);
+          return {
+            gameSlug: slug,
+            enabled: idx < 5,
+            customTitle: '',
+            customDescription: '',
+            badgeLabel: idx === 0 ? 'Quick Pick' : '',
+            desktopArtwork: art.desktopArtwork,
+            mobileArtwork: art.mobileArtwork,
+            imagePositionX: 50,
+            imagePositionY: 50,
+            altText: `${slug.replace(/-/g, ' ')} 3D gameplay showcase`,
+          };
+        })
+  );
+
+  return {
+    id: 'easygoing-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'QUICK PLAY COLLECTION',
+    heading: 'Easygoing Picks for a Short Break',
+    description: 'Short on time? Discover fun little games that fit perfectly into your day.',
+    exploreAllLabel: 'Explore All',
+    exploreAllHref: '/games',
+    sectionSpacing: 'editorial',
+    layoutMode: 'editorial-split',
+    featuredGameSlug: items[0]?.gameSlug ?? 'mathbot-rush-3d',
+    featuredSize: 'large',
+    secondarySize: 'standard',
+    gridSpacing: 'balanced',
+    imageAspectRatio: '16/9',
+    borderIntensity: 'balanced',
+    shadowIntensity: 'balanced',
+    copperAccentIntensity: 'balanced',
+    enableHoverAnimation: true,
+    items,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}
+
+export type AdventuresSpacingPreset = 'compact' | 'editorial' | 'spacious';
+export type AdventuresBackgroundStyle = 'obsidian' | 'slate-dark' | 'gradient-subtle';
+export type AdventuresCardWidth = 'compact' | 'standard' | 'wide';
+export type AdventuresCardHeight = 'compact' | 'standard' | 'tall';
+export type AdventuresAspectRatio = '16/9' | '16/10' | '4/3';
+export type AdventuresCardSpacing = 'tight' | 'balanced' | 'airy';
+export type AdventuresBorderRadius = 'md' | 'lg' | 'xl';
+export type AdventuresShadowIntensity = 'subtle' | 'balanced' | 'deep';
+export type AdventuresHoverEffect = 'lift' | 'copper-glow' | 'depth';
+
+export interface AdventuresGameItemConfig {
+  gameSlug: string;
+  enabled: boolean;
+  featured: boolean;
+  customCategoryLabel: string;
+  customPlayerModeLabel: string;
+  desktopArtwork: string;
+  mobileArtwork: string;
+  imagePositionX: number;
+  imagePositionY: number;
+  altText: string;
+}
+
+export interface HomepageAdventuresConfig {
+  id: string;
+  isEnabled: boolean;
+  heading: string;
+  description: string;
+  viewAllLabel: string;
+  viewAllHref: string;
+  sectionSpacing: AdventuresSpacingPreset;
+  backgroundStyle: AdventuresBackgroundStyle;
+  cardWidth: AdventuresCardWidth;
+  cardHeight: AdventuresCardHeight;
+  thumbnailAspectRatio: AdventuresAspectRatio;
+  cardSpacing: AdventuresCardSpacing;
+  borderRadius: AdventuresBorderRadius;
+  shadowIntensity: AdventuresShadowIntensity;
+  hoverEffect: AdventuresHoverEffect;
+  enableAnimations: boolean;
+  items: AdventuresGameItemConfig[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageAdventuresRevision {
+  id: string;
+  config: HomepageAdventuresConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepageAdventuresAdminState {
+  draft: HomepageAdventuresConfig;
+  published: HomepageAdventuresConfig | null;
+  revisions: HomepageAdventuresRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+const ADVENTURES_DEDICATED_SLUGS = new Set([
+  'apex-circuit-3d',
+  'stratos-runner-3d',
+  'robot-balance-3d',
+  'mathbot-rush-3d',
+  'snake-evolution-3d',
+  'marble-rush-3d',
+  'tower-master-3d',
+  'water-sort-3d',
+]);
+
+export function getDefaultAdventuresArtwork(slug: string): {
+  desktopArtwork: string;
+  mobileArtwork: string;
+} {
+  if (ADVENTURES_DEDICATED_SLUGS.has(slug)) {
+    return {
+      desktopArtwork: `/adventures/${slug}.webp`,
+      mobileArtwork: `/adventures/${slug}-mobile.webp`,
+    };
+  }
+  return {
+    desktopArtwork: `/recommended/${slug}.webp`,
+    mobileArtwork: `/recommended/${slug}-mobile.webp`,
+  };
+}
+
+export function createDefaultHomepageAdventuresConfig(
+  games: GameRegistryEntry[] = [],
+  nowIso = new Date().toISOString()
+): HomepageAdventuresConfig {
+  const defaultPriorityOrder = [
+    'apex-circuit-3d',
+    'stratos-runner-3d',
+    'robot-balance-3d',
+    'mathbot-rush-3d',
+    'snake-evolution-3d',
+    'marble-rush-3d',
+    'tower-master-3d',
+    'water-sort-3d',
+  ];
+
+  const published = games.filter((g) => g.status === 'published');
+  const ordered = [
+    ...defaultPriorityOrder
+      .map((slug) => published.find((g) => g.slug === slug))
+      .filter((g): g is GameRegistryEntry => Boolean(g)),
+    ...published.filter((g) => !defaultPriorityOrder.includes(g.slug)),
+  ];
+
+  const items: AdventuresGameItemConfig[] = (
+    ordered.length > 0
+      ? ordered.map((g, idx) => {
+          const art = getDefaultAdventuresArtwork(g.slug);
+          return {
+            gameSlug: g.slug,
+            enabled: g.gameType === '3d' || idx < 8,
+            featured: idx === 0,
+            customCategoryLabel: '',
+            customPlayerModeLabel: '',
+            desktopArtwork: art.desktopArtwork,
+            mobileArtwork: art.mobileArtwork,
+            imagePositionX: 50,
+            imagePositionY: 50,
+            altText: `${g.title} — stylized 3D gameplay showcase`,
+          };
+        })
+      : defaultPriorityOrder.map((slug, idx) => {
+          const art = getDefaultAdventuresArtwork(slug);
+          return {
+            gameSlug: slug,
+            enabled: true,
+            featured: idx === 0,
+            customCategoryLabel: '',
+            customPlayerModeLabel: '',
+            desktopArtwork: art.desktopArtwork,
+            mobileArtwork: art.mobileArtwork,
+            imagePositionX: 50,
+            imagePositionY: 50,
+            altText: `${slug.replace(/-/g, ' ')} stylized 3D gameplay showcase`,
+          };
+        })
+  );
+
+  return {
+    id: 'adventures-homepage-default',
+    isEnabled: true,
+    heading: '3D Adventures',
+    description: 'Colorful Babylon.js worlds with smooth 3D controls.',
+    viewAllLabel: 'View All',
+    viewAllHref: '/category/3d-games',
+    sectionSpacing: 'editorial',
+    backgroundStyle: 'obsidian',
+    cardWidth: 'standard',
+    cardHeight: 'standard',
+    thumbnailAspectRatio: '16/9',
+    cardSpacing: 'balanced',
+    borderRadius: 'lg',
+    shadowIntensity: 'balanced',
+    hoverEffect: 'copper-glow',
+    enableAnimations: true,
+    items,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}
+
+export type ApexCircuitHeroHeight = 'compact' | 'cinematic' | 'immersive';
+export type ApexCircuitTextPosition = 'left' | 'bottom-left';
+export type ApexCircuitIntensityPreset = 'subtle' | 'balanced' | 'bold';
+export type ApexCircuitOverlayIntensity = 'subtle' | 'balanced' | 'dramatic';
+
+export interface ApexCircuitFeatureItemConfig {
+  id: string;
+  enabled: boolean;
+  eyebrow: string;
+  title: string;
+  description: string;
+  image: string;
+}
+
+export interface ApexCircuitGalleryItemConfig {
+  id: string;
+  enabled: boolean;
+  title: string;
+  caption: string;
+  image: string;
+}
+
+export interface ApexCircuitSpecItemConfig {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface ApexCircuitControlItemConfig {
+  action: string;
+  keys: string[];
+}
+
+export interface GameApexCircuitConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  mainTitle: string;
+  highlightedTitle: string;
+  supportingHeadline: string;
+  description: string;
+  primaryCtaLabel: string;
+  primaryCtaAction: 'inline-player' | 'play-route';
+  primaryCtaHref: string;
+  secondaryCtaLabel: string;
+  secondaryCtaHref: string;
+  categoryLabel: string;
+  playerModeLabel: string;
+  controlsSummary: string;
+  desktopBackground: string;
+  mobileBackground: string;
+  carArtwork: string;
+  carPositionX: number;
+  carPositionY: number;
+  heroPositionX: number;
+  heroPositionY: number;
+  lightingMood: 'copper-twilight' | 'floodlit-obsidian' | 'sunset-bronze';
+  aboutTitle: string;
+  aboutDescription: string;
+  heroHeight: ApexCircuitHeroHeight;
+  textPosition: ApexCircuitTextPosition;
+  backgroundOverlay: ApexCircuitOverlayIntensity;
+  copperAccentIntensity: ApexCircuitIntensityPreset;
+  enableAnimations: boolean;
+  enableInteractive3DInspect: boolean;
+  features: ApexCircuitFeatureItemConfig[];
+  specifications: ApexCircuitSpecItemConfig[];
+  controls: ApexCircuitControlItemConfig[];
+  gallery: ApexCircuitGalleryItemConfig[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface GameApexCircuitRevision {
+  id: string;
+  config: GameApexCircuitConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface GameApexCircuitAdminState {
+  draft: GameApexCircuitConfig;
+  published: GameApexCircuitConfig | null;
+  revisions: GameApexCircuitRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultGameApexCircuitConfig(
+  nowIso = new Date().toISOString()
+): GameApexCircuitConfig {
+  return {
+    id: 'game-apex-circuit-default',
+    isEnabled: true,
+    eyebrowText: '3D RACING EXPERIENCE',
+    mainTitle: 'APEX CIRCUIT',
+    highlightedTitle: 'CIRCUIT',
+    supportingHeadline: 'OWN EVERY TURN.',
+    description: 'Push your limits. Master every turn. Own the circuit.',
+    primaryCtaLabel: 'PLAY NOW',
+    primaryCtaAction: 'inline-player',
+    primaryCtaHref: '/play/apex-circuit-3d',
+    secondaryCtaLabel: 'EXPLORE GAME',
+    secondaryCtaHref: '#game-info',
+    categoryLabel: '3D Racing',
+    playerModeLabel: 'Single Player',
+    controlsSummary: 'WASD / Arrow Keys · Space – Drift',
+    desktopBackground: '/apex-circuit/hero-bg.webp',
+    mobileBackground: '/apex-circuit/hero-bg-mobile.webp',
+    carArtwork: '/apex-circuit/hero-car.webp',
+    carPositionX: 52,
+    carPositionY: 56,
+    heroPositionX: 50,
+    heroPositionY: 50,
+    lightingMood: 'copper-twilight',
+    aboutTitle: 'Precision Circuit Racing in Your Browser',
+    aboutDescription:
+      'Tear through 5 distinct Grand Prix environments in Apex Circuit 3D. Built directly on Babylon.js with physically based automotive paint, clearcoat reflections, dynamic chase optics, sequential checkpoint gates, AI rivals, drift braking, and live lap telemetry.',
+    heroHeight: 'cinematic',
+    textPosition: 'left',
+    backgroundOverlay: 'balanced',
+    copperAccentIntensity: 'balanced',
+    enableAnimations: true,
+    enableInteractive3DInspect: true,
+    features: [
+      {
+        id: 'feat-physics',
+        enabled: true,
+        eyebrow: 'VEHICLE DYNAMICS',
+        title: 'Racing Physics & Drifting',
+        description:
+          'Progressive throttle curve, speed-dependent steering, handbrake slip angles, and suspension pitch/roll across 3 unlockable car classes.',
+        image: '/apex-circuit/precision-driving.webp',
+      },
+      {
+        id: 'feat-checkpoints',
+        enabled: true,
+        eyebrow: 'CIRCUIT TELEMETRY',
+        title: 'Checkpoints & Lap Splits',
+        description:
+          'Full 10-gate sequential checkpoints, 4-lap Grand Prix timing, best-lap split tracking, and clean spline barrier collision recovery.',
+        image: '/apex-circuit/dynamic-camera.webp',
+      },
+      {
+        id: 'feat-modes',
+        enabled: true,
+        eyebrow: '5 RACE ENVIRONMENTS',
+        title: 'Career, Drift & AI Rivals',
+        description:
+          'Compete across Green Valley, Sunset Coastal, Forest Route, Night Arena, and Mountain Speedway against spline-navigating AI opponents.',
+        image: '/apex-circuit/racing-environment.webp',
+      },
+      {
+        id: 'feat-pbr',
+        enabled: true,
+        eyebrow: 'BABYLON.JS PBR ENGINE',
+        title: 'WebGL 2 & WebGPU Graphics',
+        description:
+          'Physically based car clearcoat, normal-mapped asphalt & tire treads, adaptive scaling, and hardware-accelerated WebGL 2 / WebGPU rendering.',
+        image: '/apex-circuit/performance-engine.webp',
+      },
+    ],
+    specifications: [
+      { id: 'spec-genre', label: 'Genre', value: '3D Circuit Racing' },
+      { id: 'spec-mode', label: 'Player Mode', value: 'Single Player (vs AI Rivals)' },
+      { id: 'spec-tech', label: 'Technology', value: 'Babylon.js · WebGL 2 / WebGPU' },
+      { id: 'spec-controls', label: 'Controls', value: 'WASD / Arrows · Space Drift · Touch' },
+      { id: 'spec-avail', label: 'Availability', value: 'Instant Browser Play (Desktop & Mobile)' },
+    ],
+    controls: [
+      { action: 'Accelerate', keys: ['W', 'ArrowUp'] },
+      { action: 'Brake / Reverse', keys: ['S', 'ArrowDown'] },
+      { action: 'Steer Left / Right', keys: ['A', 'D', 'ArrowLeft', 'ArrowRight'] },
+      { action: 'Drift / Handbrake', keys: ['Space'] },
+    ],
+    gallery: [
+      {
+        id: 'gal-green',
+        enabled: true,
+        title: 'Green Valley Circuit',
+        caption: 'Chase camera view entering Turn 1 past painted curbs and AI rivals.',
+        image: '/apex-circuit/gallery-1-green-valley.webp',
+      },
+      {
+        id: 'gal-sunset',
+        enabled: true,
+        title: 'Sunset Coastal Circuit',
+        caption: 'Golden-hour asphalt surface reflections with GT Track Racer aero package.',
+        image: '/apex-circuit/gallery-2-sunset-coastal.webp',
+      },
+      {
+        id: 'gal-night',
+        enabled: true,
+        title: 'Night Racing Arena',
+        caption: 'Floodlit circuit with active spot headlights and illuminated checkpoints.',
+        image: '/apex-circuit/gallery-3-night-arena.webp',
+      },
+      {
+        id: 'gal-closeup',
+        enabled: true,
+        title: 'PBR Chassis & Wheel Detail',
+        caption: 'Clearcoat metallic bodywork, slotted brake rotors, and multi-spoke alloy wheels.',
+        image: '/apex-circuit/gallery-4-car-closeup.webp',
+      },
+    ],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}

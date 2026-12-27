@@ -829,4 +829,212 @@ describe('PlayGrid Fastify API Integration', () => {
     });
     expect(badHref.statusCode).toBe(400);
   });
+
+  it('supports Easygoing Picks CMS draft, publish, thumbnail override, and revision restore', async () => {
+    const pub = await app.inject({ method: 'GET', url: '/api/cms/easygoing' });
+    expect(pub.statusCode).toBe(200);
+    const initial = pub.json().easygoing;
+    expect(initial.heading).toBe('Easygoing Picks for a Short Break');
+    expect(initial.items.slice(0, 5).map((i: { gameSlug: string }) => i.gameSlug)).toEqual([
+      'mathbot-rush-3d',
+      'snake-evolution-3d',
+      'tower-master-3d',
+      'water-sort-3d',
+      'marble-rush-3d',
+    ]);
+
+    const unauth = await app.inject({ method: 'GET', url: '/api/admin/cms/easygoing' });
+    expect(unauth.statusCode).toBe(401);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/easygoing',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+
+    const { id: _id, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = adminState.json().draft;
+    const updatedPayload = {
+      ...editable,
+      heading: 'Curated Quick Breaks',
+      featuredGameSlug: 'water-sort-3d',
+      items: editable.items.map((item: { gameSlug: string; desktopArtwork: string }) =>
+        item.gameSlug === 'water-sort-3d'
+          ? { ...item, desktopArtwork: '/thumbnails/water-sort-3d.webp' }
+          : item
+      ),
+    };
+
+    const draftRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/easygoing',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(draftRes.statusCode).toBe(200);
+    expect(draftRes.json().easygoing.featuredGameSlug).toBe('water-sort-3d');
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/easygoing/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Swap featured game to Water Sort' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    const liveAfter = await app.inject({ method: 'GET', url: '/api/cms/easygoing' });
+    expect(liveAfter.json().easygoing.heading).toBe('Curated Quick Breaks');
+    expect(liveAfter.json().easygoing.featuredGameSlug).toBe('water-sort-3d');
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/easygoing/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Easygoing Picks for a Short Break');
+
+    const badHref = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/easygoing',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { ...updatedPayload, exploreAllHref: 'https://evil.example.com' },
+    });
+    expect(badHref.statusCode).toBe(400);
+  });
+
+  it('supports 3D Adventures CMS draft, publish, thumbnail replacement, and revision restore', async () => {
+    const pub = await app.inject({ method: 'GET', url: '/api/cms/adventures' });
+    expect(pub.statusCode).toBe(200);
+    const initial = pub.json().adventures;
+    expect(initial.heading).toBe('3D Adventures');
+    expect(initial.items.slice(0, 5).map((i: { gameSlug: string }) => i.gameSlug)).toEqual([
+      'apex-circuit-3d',
+      'stratos-runner-3d',
+      'robot-balance-3d',
+      'mathbot-rush-3d',
+      'snake-evolution-3d',
+    ]);
+
+    const unauth = await app.inject({ method: 'GET', url: '/api/admin/cms/adventures' });
+    expect(unauth.statusCode).toBe(401);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/adventures',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+
+    const { id: _id, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = adminState.json().draft;
+    const updatedPayload = {
+      ...editable,
+      heading: '3D Worlds Showcase',
+      cardWidth: 'wide',
+      items: editable.items.map((item: { gameSlug: string; desktopArtwork: string }) =>
+        item.gameSlug === 'apex-circuit-3d'
+          ? { ...item, desktopArtwork: '/thumbnails/apex-circuit-3d.webp' }
+          : item
+      ),
+    };
+
+    const draftRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/adventures',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(draftRes.statusCode).toBe(200);
+    expect(draftRes.json().adventures.cardWidth).toBe('wide');
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/adventures/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Test 3D Adventures CMS publish' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    const liveAfter = await app.inject({ method: 'GET', url: '/api/cms/adventures' });
+    expect(liveAfter.json().adventures.heading).toBe('3D Worlds Showcase');
+    expect(liveAfter.json().adventures.items[0].desktopArtwork).toBe('/thumbnails/apex-circuit-3d.webp');
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/adventures/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('3D Adventures');
+
+    const badHref = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/adventures',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { ...updatedPayload, viewAllHref: 'https://evil.example.com' },
+    });
+    expect(badHref.statusCode).toBe(400);
+  });
+
+  it('supports Apex Circuit 3D game page CMS draft, publish, gallery/artwork update, and revision restore', async () => {
+    const pub = await app.inject({ method: 'GET', url: '/api/cms/games/apex-circuit-3d' });
+    expect(pub.statusCode).toBe(200);
+    expect(pub.json().apexCircuit.mainTitle).toBe('APEX CIRCUIT');
+
+    const unauth = await app.inject({ method: 'GET', url: '/api/admin/cms/games/apex-circuit-3d' });
+    expect(unauth.statusCode).toBe(401);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/games/apex-circuit-3d',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+
+    const { id: _id, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = adminState.json().draft;
+    const updatedPayload = {
+      ...editable,
+      supportingHeadline: 'MASTER EVERY APEX.',
+      carArtwork: '/adventures/apex-circuit-3d.webp',
+    };
+
+    const draftRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/games/apex-circuit-3d',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(draftRes.statusCode).toBe(200);
+    expect(draftRes.json().apexCircuit.supportingHeadline).toBe('MASTER EVERY APEX.');
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/games/apex-circuit-3d/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Update Apex headline' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    const liveAfter = await app.inject({ method: 'GET', url: '/api/cms/games/apex-circuit-3d' });
+    expect(liveAfter.json().apexCircuit.supportingHeadline).toBe('MASTER EVERY APEX.');
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/games/apex-circuit-3d/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.supportingHeadline).toBe('OWN EVERY TURN.');
+
+    const badHref = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/games/apex-circuit-3d',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { ...updatedPayload, primaryCtaHref: 'https://evil.example.com' },
+    });
+    expect(badHref.statusCode).toBe(400);
+  });
 });

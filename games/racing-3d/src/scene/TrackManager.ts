@@ -4,16 +4,20 @@ import {
   DirectionalLight,
   DynamicTexture,
   HemisphericLight,
+  ImageProcessingConfiguration,
   Mesh,
   MeshBuilder,
   PBRMaterial,
   RawCubeTexture,
+  RawTexture,
   Scene,
   ShadowGenerator,
   StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
+import { generatePbrTextureSet } from '@playgrid/game-sdk';
 import {
   ObstacleManager,
   TrackBoundaryManager,
@@ -279,6 +283,76 @@ export function buildRaceTrackEnvironment(
 
   const envTex = createProceduralEnvCubeTexture(scene, level.environment);
   scene.environmentTexture = envTex;
+  scene.environmentIntensity = level.environment === 'night' ? 1.15 : 0.95;
+
+  if (scene.imageProcessingConfiguration) {
+    scene.imageProcessingConfiguration.toneMappingEnabled = true;
+    scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+    scene.imageProcessingConfiguration.exposure = 1.06;
+    scene.imageProcessingConfiguration.contrast = 1.12;
+  }
+
+  const asphaltPbrSet = generatePbrTextureSet('asphalt-worn', 128);
+  const asphaltNormalTex = RawTexture.CreateRGBATexture(
+    asphaltPbrSet.normalRgba,
+    asphaltPbrSet.resolution,
+    asphaltPbrSet.resolution,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE
+  );
+  asphaltNormalTex.wrapU = Texture.WRAP_ADDRESSMODE;
+  asphaltNormalTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  asphaltNormalTex.uScale = 2;
+  asphaltNormalTex.vScale = 64;
+  asphaltNormalTex.gammaSpace = false;
+
+  const asphaltOrmTex = RawTexture.CreateRGBATexture(
+    asphaltPbrSet.ormRgba,
+    asphaltPbrSet.resolution,
+    asphaltPbrSet.resolution,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE
+  );
+  asphaltOrmTex.wrapU = Texture.WRAP_ADDRESSMODE;
+  asphaltOrmTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  asphaltOrmTex.uScale = 2;
+  asphaltOrmTex.vScale = 64;
+  asphaltOrmTex.gammaSpace = false;
+
+  const railPbrSet = generatePbrTextureSet('platform-brushed-alloy', 64);
+  const railNormalTex = RawTexture.CreateRGBATexture(
+    railPbrSet.normalRgba,
+    railPbrSet.resolution,
+    railPbrSet.resolution,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE
+  );
+  railNormalTex.wrapU = Texture.WRAP_ADDRESSMODE;
+  railNormalTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  railNormalTex.uScale = 1;
+  railNormalTex.vScale = 80;
+  railNormalTex.gammaSpace = false;
+
+  const railOrmTex = RawTexture.CreateRGBATexture(
+    railPbrSet.ormRgba,
+    railPbrSet.resolution,
+    railPbrSet.resolution,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE
+  );
+  railOrmTex.wrapU = Texture.WRAP_ADDRESSMODE;
+  railOrmTex.wrapV = Texture.WRAP_ADDRESSMODE;
+  railOrmTex.uScale = 1;
+  railOrmTex.vScale = 80;
+  railOrmTex.gammaSpace = false;
 
   const root = new TransformNode(`trackRoot-${level.id}`, scene);
 
@@ -410,8 +484,15 @@ export function buildRaceTrackEnvironment(
   asphaltTex.vScale = 64;
   const roadMat = new PBRMaterial('asphaltPbrMat', scene);
   roadMat.albedoTexture = asphaltTex;
-  roadMat.roughness = 0.66;
-  roadMat.metallic = 0.06;
+  roadMat.bumpTexture = asphaltNormalTex;
+  if (roadMat.bumpTexture) roadMat.bumpTexture.level = 0.55;
+  roadMat.metallicTexture = asphaltOrmTex;
+  roadMat.useRoughnessFromMetallicTextureAlpha = false;
+  roadMat.useRoughnessFromMetallicTextureGreen = true;
+  roadMat.useMetallnessFromMetallicTextureBlue = true;
+  roadMat.useAmbientOcclusionFromMetallicTextureRed = true;
+  roadMat.roughness = level.environment === 'night' ? 0.88 : 1.0;
+  roadMat.metallic = 1.0;
 
   // invertUV: true aligns Texture U across road width and Texture V along spline length!
   const roadRibbon = MeshBuilder.CreateRibbon(
@@ -482,9 +563,16 @@ export function buildRaceTrackEnvironment(
 
   // Continuous Metallic Safety Guardrails
   const railMat = new PBRMaterial('guardrailSteelMat', scene);
-  railMat.albedoColor = new Color3(0.62, 0.68, 0.76);
-  railMat.metallic = 0.8;
-  railMat.roughness = 0.28;
+  railMat.albedoColor = new Color3(0.66, 0.72, 0.79);
+  railMat.bumpTexture = railNormalTex;
+  if (railMat.bumpTexture) railMat.bumpTexture.level = 0.4;
+  railMat.metallicTexture = railOrmTex;
+  railMat.useRoughnessFromMetallicTextureAlpha = false;
+  railMat.useRoughnessFromMetallicTextureGreen = true;
+  railMat.useMetallnessFromMetallicTextureBlue = true;
+  railMat.useAmbientOcclusionFromMetallicTextureRed = true;
+  railMat.metallic = 1.0;
+  railMat.roughness = 1.0;
 
   for (const [idx, pair] of [
     [leftRailBot, leftRailTop],
@@ -1233,6 +1321,10 @@ export function buildRaceTrackEnvironment(
     dispose() {
       scene.environmentTexture = null;
       envTex.dispose();
+      asphaltNormalTex.dispose();
+      asphaltOrmTex.dispose();
+      railNormalTex.dispose();
+      railOrmTex.dispose();
       skyDomeTex.dispose();
       grassTex.dispose();
       gravelTex.dispose();

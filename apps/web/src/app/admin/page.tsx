@@ -25,8 +25,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState } from 'react';
+import { AdventuresCmsEditor } from '@/components/admin/AdventuresCmsEditor';
+import { ApexCircuitCmsEditor } from '@/components/admin/ApexCircuitCmsEditor';
 import { CategoryExplorerCmsEditor } from '@/components/admin/CategoryExplorerCmsEditor';
 import { DiscoveryCmsEditor } from '@/components/admin/DiscoveryCmsEditor';
+import { EasygoingCmsEditor } from '@/components/admin/EasygoingCmsEditor';
 import { FooterCmsEditor } from '@/components/admin/FooterCmsEditor';
 import { HeroCmsEditor } from '@/components/admin/HeroCmsEditor';
 import { PlayFriendsCmsEditor } from '@/components/admin/PlayFriendsCmsEditor';
@@ -45,7 +48,7 @@ export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
 
   const [adminSection, setAdminSection] = useState<'operations' | 'website'>('operations');
-  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories' | 'play-friends' | 'relax' | 'recommended' | 'discovery' | 'footer'>('popular');
+  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories' | 'play-friends' | 'relax' | 'easygoing' | 'adventures' | 'recommended' | 'discovery' | 'footer' | 'game-apex-circuit'>('popular');
   const [showGameModal, setShowGameModal] = useState(false);
   const [editingGame, setEditingGame] = useState<GameRegistryEntry | null>(null);
   const [formError, setFormError] = useState('');
@@ -380,6 +383,28 @@ export default function AdminDashboardPage() {
               </button>
               <button
                 type="button"
+                onClick={() => setCmsPageSection('easygoing')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'easygoing'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Easygoing Picks
+              </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('adventures')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'adventures'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                3D Adventures
+              </button>
+              <button
+                type="button"
                 onClick={() => setCmsPageSection('recommended')}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   cmsPageSection === 'recommended'
@@ -411,6 +436,17 @@ export default function AdminDashboardPage() {
               >
                 Footer Management
               </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('game-apex-circuit')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'game-apex-circuit'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Games: Apex Circuit 3D
+              </button>
             </div>
           </div>
 
@@ -432,10 +468,20 @@ export default function AdminDashboardPage() {
               catalogGames={gamesQuery.data?.items ?? []}
               catalogCategories={categoriesQuery.data?.categories ?? []}
             />
+          ) : cmsPageSection === 'easygoing' ? (
+            <EasygoingCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          ) : cmsPageSection === 'adventures' ? (
+            <AdventuresCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
           ) : cmsPageSection === 'recommended' ? (
             <RecommendedCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
           ) : cmsPageSection === 'discovery' ? (
             <DiscoveryCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          ) : cmsPageSection === 'game-apex-circuit' ? (
+            <ApexCircuitCmsEditor
+              token={token!}
+              allGames={gamesQuery.data?.items ?? []}
+              apexGame={(gamesQuery.data?.items ?? []).find((g) => g.slug === 'apex-circuit-3d')}
+            />
           ) : (
             <FooterCmsEditor token={token!} />
           )}

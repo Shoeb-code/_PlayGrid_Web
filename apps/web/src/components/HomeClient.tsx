@@ -3,8 +3,10 @@
 import type {
   CategorySummary,
   GameRegistryEntry,
+  HomepageAdventuresConfig,
   HomepageCategoriesConfig,
   HomepageDiscoveryConfig,
+  HomepageEasygoingConfig,
   HomepageHeroConfig,
   HomepagePlayFriendsConfig,
   HomepagePopularConfig,
@@ -18,6 +20,7 @@ import { ShieldCheck, Trophy } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import React from 'react';
+import { AdventuresCarousel } from '@/components/AdventuresCarousel';
 import { FindYourKindOfFun } from '@/components/FindYourKindOfFun';
 import { GameRail } from '@/components/GameRail';
 import { HeroSection } from '@/components/hero/HeroSection';
@@ -38,6 +41,8 @@ export function HomeClient({
   categoriesConfig,
   playFriends,
   relax,
+  easygoing,
+  adventures,
   recommended,
   discovery,
 }: {
@@ -49,6 +54,8 @@ export function HomeClient({
   categoriesConfig: HomepageCategoriesConfig;
   playFriends: HomepagePlayFriendsConfig;
   relax: HomepageRelaxConfig;
+  easygoing: HomepageEasygoingConfig;
+  adventures: HomepageAdventuresConfig;
   recommended: HomepageRecommendedConfig;
   discovery: HomepageDiscoveryConfig;
 }) {
@@ -81,7 +88,6 @@ export function HomeClient({
   const recentlyAdded = [...games].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
-  const adventures3D = games.filter((g) => g.gameType === '3d');
   const quickPlayTarget = games.find((g) => g.slug === 'stratos-runner-3d') ?? games[0];
   const playedSlugs = recentlyPlayedGames.map((g) => g.slug);
   const userFavorites = profileQuery.data?.favorites ?? [];
@@ -122,7 +128,13 @@ export function HomeClient({
       {/* =====================================================================
           5. RELAX & PLAY SECTION — Need a Little Break?
          ===================================================================== */}
-      <NeedALittleBreak games={relaxGames} allGames={games} categories={categories} config={relax} />
+      <NeedALittleBreak
+        games={relaxGames}
+        allGames={games}
+        categories={categories}
+        config={relax}
+        easygoingConfig={easygoing}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 space-y-20">
         {/* Recently Played for Logged-in Users */}
@@ -145,19 +157,20 @@ export function HomeClient({
             href="/games?sort=recent"
             games={recentlyAdded}
           />
-          <GameRail
-            title="3D Adventures"
-            subtitle="Colorful Babylon.js worlds with smooth 3D controls."
-            href="/category/3d-games"
-            games={adventures3D}
-          />
         </div>
+      </div>
+
+      {/* ===================================================================
+          6A. 3D ADVENTURES — Stylized 3D Game Gallery Carousel (CMS-Managed)
+         =================================================================== */}
+      <div className="mt-8">
+        <AdventuresCarousel games={games} config={adventures} />
       </div>
 
       {/* ===================================================================
           6B. RECOMMENDED GAMES — Editorial 3D Recommendation Studio
          =================================================================== */}
-      <div className="mt-16">
+      <div className="mt-6">
         <RecommendedGamesStudio
           games={games}
           favorites={userFavorites}

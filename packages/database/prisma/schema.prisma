@@ -565,3 +565,87 @@ model SiteFooterRevision {
 
   @@index([footerId, savedAt(sort: Desc)])
 }
+
+model HomepageEasygoing {
+  id          String                      @id @default(cuid())
+  slug        String                      @unique @default("default")
+  isEnabled   Boolean                     @default(true)
+  config      Json
+  isPublished Boolean                     @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  revisions   HomepageEasygoingRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepageEasygoingRevision {
+  id          String            @id @default(cuid())
+  easygoingId String
+  config      Json
+  savedBy     String
+  note        String?
+  savedAt     DateTime          @default(now())
+
+  easygoing   HomepageEasygoing @relation(fields: [easygoingId], references: [id], onDelete: Cascade)
+
+  @@index([easygoingId, savedAt(sort: Desc)])
+}
+
+model HomepageAdventures {
+  id          String                       @id @default(cuid())
+  slug        String                       @unique @default("default")
+  isEnabled   Boolean                      @default(true)
+  config      Json
+  isPublished Boolean                      @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+
+  revisions   HomepageAdventuresRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepageAdventuresRevision {
+  id           String             @id @default(cuid())
+  adventuresId String
+  config       Json
+  savedBy      String
+  note         String?
+  savedAt      DateTime           @default(now())
+
+  adventures   HomepageAdventures @relation(fields: [adventuresId], references: [id], onDelete: Cascade)
+
+  @@index([adventuresId, savedAt(sort: Desc)])
+}
+
+model GameApexCircuitCms {
+  id          String                       @id @default(cuid())
+  slug        String                       @unique @default("apex-circuit-3d")
+  isEnabled   Boolean                      @default(true)
+  config      Json
+  isPublished Boolean                      @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+
+  revisions   GameApexCircuitCmsRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model GameApexCircuitCmsRevision {
+  id            String             @id @default(cuid())
+  apexCircuitId String
+  config        Json
+  savedBy       String
+  note          String?
+  savedAt       DateTime           @default(now())
+
+  apexCircuit   GameApexCircuitCms @relation(fields: [apexCircuitId], references: [id], onDelete: Cascade)
+
+  @@index([apexCircuitId, savedAt(sort: Desc)])
+}

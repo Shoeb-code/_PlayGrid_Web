@@ -4,8 +4,10 @@ import {
   fetchCategoriesSafe,
   fetchGamesSafe,
   fetchLeaderboardSafe,
+  fetchPublishedAdventuresSafe,
   fetchPublishedCategoriesSafe,
   fetchPublishedDiscoverySafe,
+  fetchPublishedEasygoingSafe,
   fetchPublishedHeroSafe,
   fetchPublishedPlayFriendsSafe,
   fetchPublishedPopularSafe,
@@ -22,11 +24,13 @@ export default async function HomePage() {
     fetchLeaderboardSafe('global', undefined, 10),
     fetchPublishedHeroSafe(),
   ]);
-  const [popular, categoriesConfig, playFriends, relax, recommended, discovery] = await Promise.all([
+  const [popular, categoriesConfig, playFriends, relax, easygoing, adventures, recommended, discovery] = await Promise.all([
     fetchPublishedPopularSafe(gamesRes.items),
     fetchPublishedCategoriesSafe(categories, gamesRes.items),
     fetchPublishedPlayFriendsSafe(),
     fetchPublishedRelaxSafe(),
+    fetchPublishedEasygoingSafe(gamesRes.items),
+    fetchPublishedAdventuresSafe(gamesRes.items),
     fetchPublishedRecommendedSafe(gamesRes.items),
     fetchPublishedDiscoverySafe(gamesRes.items),
   ]);
@@ -41,6 +45,8 @@ export default async function HomePage() {
       categoriesConfig={categoriesConfig}
       playFriends={playFriends}
       relax={relax}
+      easygoing={easygoing}
+      adventures={adventures}
       recommended={recommended}
       discovery={discovery}
     />

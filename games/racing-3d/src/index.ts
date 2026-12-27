@@ -43,6 +43,7 @@ export {
 export { VehiclePhysics } from './physics/VehiclePhysics.js';
 export { OpponentAIController } from './ai/OpponentAI.js';
 export { ProgressionManager } from './progression/ProgressionManager.js';
+export { mountApexShowcaseViewer, type ShowcaseViewerOptions } from './scene/ShowcaseViewer.js';
 
 const FIXED_DT = 1 / 60;
 

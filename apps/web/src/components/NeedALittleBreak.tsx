@@ -3,6 +3,7 @@
 import type {
   CategorySummary,
   GameRegistryEntry,
+  HomepageEasygoingConfig,
   HomepageRelaxConfig,
   RelaxShortcutItem,
 } from '@playgrid/shared-types';
@@ -110,6 +111,7 @@ export function NeedALittleBreak({
   allGames,
   categories,
   config,
+  easygoingConfig,
   loading = false,
   isPreview = false,
   previewDevice = 'desktop',
@@ -118,6 +120,7 @@ export function NeedALittleBreak({
   allGames?: GameRegistryEntry[];
   categories: CategorySummary[];
   config?: HomepageRelaxConfig | null;
+  easygoingConfig?: HomepageEasygoingConfig | null;
   loading?: boolean;
   isPreview?: boolean;
   previewDevice?: 'desktop' | 'mobile';
@@ -499,7 +502,11 @@ export function NeedALittleBreak({
             SUBSECTION: Curated Relaxing Games Showcase
            ================================================================= */}
         {cfg.showEasygoingShowcase && (
-          <EasygoingPicksShowcase games={games} loading={loading} />
+          <EasygoingPicksShowcase
+            games={countSourceGames}
+            config={easygoingConfig}
+            loading={loading}
+          />
         )}
       </div>
     </section>

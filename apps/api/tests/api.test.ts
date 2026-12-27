@@ -762,4 +762,71 @@ describe('PlayGrid Fastify API Integration', () => {
     });
     expect(badPortalDest.statusCode).toBe(400);
   });
+
+  it('manages Site Footer CMS draft, publish workflow, revisions, and link validation', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/footer' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialFooter = pubRes.json().footer;
+    expect(initialFooter.heroEyebrow).toBe('INSTANT PLAY');
+    expect(initialFooter.heroHeading).toBe('Ready for your next game?');
+    expect(initialFooter.tagline).toBe('Made for the love of play.');
+    expect(initialFooter.navGroups.length).toBe(4);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/footer',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const updatedPayload = {
+      ...editable,
+      heroHeading: 'Launch Your Next World.',
+      tagline: 'Crafted for instant browser play.',
+    };
+
+    const saveRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/footer',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().footer.heroHeading).toBe('Launch Your Next World.');
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/footer' })).json().footer.heroHeading).toBe(
+      'Ready for your next game?'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/footer/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Footer CMS publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/footer' })).json().footer.heroHeading).toBe(
+      'Launch Your Next World.'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/footer/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heroHeading).toBe('Ready for your next game?');
+
+    const badHref = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/footer',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { ...updatedPayload, primaryCtaHref: 'https://evil.example.com' },
+    });
+    expect(badHref.statusCode).toBe(400);
+  });
 });

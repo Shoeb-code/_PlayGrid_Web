@@ -27,6 +27,7 @@ import Link from 'next/link';
 import React, { useState } from 'react';
 import { CategoryExplorerCmsEditor } from '@/components/admin/CategoryExplorerCmsEditor';
 import { DiscoveryCmsEditor } from '@/components/admin/DiscoveryCmsEditor';
+import { FooterCmsEditor } from '@/components/admin/FooterCmsEditor';
 import { HeroCmsEditor } from '@/components/admin/HeroCmsEditor';
 import { PlayFriendsCmsEditor } from '@/components/admin/PlayFriendsCmsEditor';
 import { PopularCmsEditor } from '@/components/admin/PopularCmsEditor';
@@ -44,7 +45,7 @@ export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
 
   const [adminSection, setAdminSection] = useState<'operations' | 'website'>('operations');
-  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories' | 'play-friends' | 'relax' | 'recommended' | 'discovery'>('popular');
+  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories' | 'play-friends' | 'relax' | 'recommended' | 'discovery' | 'footer'>('popular');
   const [showGameModal, setShowGameModal] = useState(false);
   const [editingGame, setEditingGame] = useState<GameRegistryEntry | null>(null);
   const [formError, setFormError] = useState('');
@@ -399,6 +400,17 @@ export default function AdminDashboardPage() {
               >
                 Discover Something New
               </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('footer')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'footer'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Footer Management
+              </button>
             </div>
           </div>
 
@@ -422,8 +434,10 @@ export default function AdminDashboardPage() {
             />
           ) : cmsPageSection === 'recommended' ? (
             <RecommendedCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
-          ) : (
+          ) : cmsPageSection === 'discovery' ? (
             <DiscoveryCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          ) : (
+            <FooterCmsEditor token={token!} />
           )}
         </div>
       ) : (

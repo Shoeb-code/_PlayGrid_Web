@@ -13,6 +13,7 @@ import {
   createDefaultHomepagePopularConfig,
   createDefaultHomepageRecommendedConfig,
   createDefaultHomepageRelaxConfig,
+  createDefaultSiteFooterConfig,
   type AchievementItem,
   type AdminAnalytics,
   type CategorySummary,
@@ -35,6 +36,8 @@ import {
   type HomepageRelaxConfig,
   type LeaderboardEntry,
   type RoomSummary,
+  type SiteFooterAdminState,
+  type SiteFooterConfig,
   type UploadedMediaAsset,
   type UserProfile,
 } from '@playgrid/shared-types';
@@ -315,6 +318,18 @@ export async function fetchPublishedDiscoverySafe(
   }
 }
 
+export async function fetchPublishedFooterSafe(): Promise<SiteFooterConfig> {
+  try {
+    const res = await apiFetch<{ footer: SiteFooterConfig | null }>('/api/cms/footer', {
+      cache: 'no-store',
+    });
+    if (res.footer) return res.footer;
+    return createDefaultSiteFooterConfig();
+  } catch {
+    return createDefaultSiteFooterConfig();
+  }
+}
+
 export type ProfilePayload = {
   user: UserProfile;
   favorites: GameRegistryEntry[];
@@ -341,5 +356,7 @@ export type {
   HomepageRecommendedConfig,
   HomepageRelaxAdminState,
   HomepageRelaxConfig,
+  SiteFooterAdminState,
+  SiteFooterConfig,
   UploadedMediaAsset,
 };

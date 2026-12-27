@@ -15,6 +15,7 @@ import {
   createDefaultHomepagePopularConfig,
   createDefaultHomepageRecommendedConfig,
   createDefaultHomepageRelaxConfig,
+  createDefaultSiteFooterConfig,
   type AchievementItem,
   type AdminAnalytics,
   type CategorySummary,
@@ -44,6 +45,9 @@ import {
   type HomepageRelaxRevision,
   type LeaderboardEntry,
   type RoomSummary,
+  type SiteFooterAdminState,
+  type SiteFooterConfig,
+  type SiteFooterRevision,
   type UploadedMediaAsset,
   type UserProfile,
 } from '@playgrid/shared-types';
@@ -112,6 +116,11 @@ export interface StoredStoreData {
     draft: HomepageDiscoveryConfig;
     published: HomepageDiscoveryConfig | null;
     revisions: HomepageDiscoveryRevision[];
+  };
+  siteFooter?: {
+    draft: SiteFooterConfig;
+    published: SiteFooterConfig | null;
+    revisions: SiteFooterRevision[];
   };
   mediaAssets: UploadedMediaAsset[];
 }
@@ -330,6 +339,11 @@ function createInitialStoreData(): StoredStoreData {
     homepageDiscovery: {
       draft: createDefaultHomepageDiscoveryConfig(CORE_GAME_REGISTRY, now),
       published: createDefaultHomepageDiscoveryConfig(CORE_GAME_REGISTRY, now),
+      revisions: [],
+    },
+    siteFooter: {
+      draft: createDefaultSiteFooterConfig(now),
+      published: createDefaultSiteFooterConfig(now),
       revisions: [],
     },
     mediaAssets: [
@@ -1631,6 +1645,100 @@ export class LocalDataStore {
       updatedAt: new Date().toISOString(),
     };
     this.data.homepageDiscovery!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncSiteFooterDefaults(): void {
+    const now = new Date().toISOString();
+    if (!this.data.siteFooter) {
+      const def = createDefaultSiteFooterConfig(now);
+      this.data.siteFooter = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      this.persist();
+    }
+  }
+
+  public getPublishedSiteFooter(): SiteFooterConfig | null {
+    this.syncSiteFooterDefaults();
+    return this.data.siteFooter?.published
+      ? structuredClone(this.data.siteFooter.published)
+      : null;
+  }
+
+  public getAdminSiteFooterState(): SiteFooterAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncSiteFooterDefaults();
+    return {
+      draft: structuredClone(this.data.siteFooter!.draft),
+      published: this.data.siteFooter?.published
+        ? structuredClone(this.data.siteFooter.published)
+        : null,
+      revisions: structuredClone(this.data.siteFooter!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveSiteFooterDraft(
+    patch: Omit<SiteFooterConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): SiteFooterConfig {
+    this.syncSiteFooterDefaults();
+    const cur = this.data.siteFooter!.draft;
+    const updated: SiteFooterConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.siteFooter!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishSiteFooter(
+    savedBy: string,
+    draftOverride?: Omit<SiteFooterConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): SiteFooterAdminState {
+    this.syncSiteFooterDefaults();
+    if (draftOverride) {
+      this.saveSiteFooterDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.siteFooter!.published) {
+      this.data.siteFooter!.revisions.unshift({
+        id: `footrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.siteFooter!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Footer configuration',
+      });
+      this.data.siteFooter!.revisions = this.data.siteFooter!.revisions.slice(0, 15);
+    }
+    const published: SiteFooterConfig = {
+      ...structuredClone(this.data.siteFooter!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.siteFooter!.draft = structuredClone(published);
+    this.data.siteFooter!.published = published;
+    this.persist();
+    return this.getAdminSiteFooterState();
+  }
+
+  public restoreSiteFooterRevision(revisionId: string): SiteFooterConfig | null {
+    this.syncSiteFooterDefaults();
+    const rev = this.data.siteFooter!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: SiteFooterConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.siteFooter!.draft = restored;
     this.persist();
     return structuredClone(restored);
   }

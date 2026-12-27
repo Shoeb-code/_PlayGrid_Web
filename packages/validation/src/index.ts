@@ -484,3 +484,110 @@ export const HomepageDiscoveryUpdateSchema = z.object({
   animationIntensity: z.enum(['minimal', 'calm', 'lively']),
   portals: z.array(DiscoveryPortalItemSchema).min(1).max(20),
 });
+
+export const FooterNavLinkSchema = z.object({
+  id: z.string().trim().min(1).max(48),
+  label: z.string().trim().min(1).max(48),
+  href: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Footer nav link destination must be an internal route starting with / or #.'
+  ),
+  enabled: z.boolean(),
+  visibilityRule: z.enum(['always', 'authenticated', 'guest', 'admin']),
+});
+
+export const FooterNavGroupSchema = z.object({
+  id: z.string().trim().min(1).max(48),
+  title: z.string().trim().min(1).max(48),
+  links: z.array(FooterNavLinkSchema).max(12),
+});
+
+export const FooterSocialAccountSchema = z.object({
+  id: z.string().trim().min(1).max(48),
+  platform: z.enum(['discord', 'x', 'youtube', 'twitch', 'github', 'globe']),
+  label: z.string().trim().min(1).max(40),
+  url: z.string().trim().min(1).max(400).refine(
+    (val) => val.startsWith('https://') || val.startsWith('http://'),
+    'Social URL must start with https:// or http://'
+  ),
+  enabled: z.boolean(),
+});
+
+export const SiteFooterUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  footerBackground: z.enum(['obsidian', 'charcoal', 'gradient-bronze']),
+  brandName: z.string().trim().min(1).max(40),
+  brandLogoMode: z.enum(['cube-emblem', 'custom-image']),
+  customLogoUrl: z.string().trim().max(500).refine(
+    (v) => v === '' || isValidHeroImagePath(v),
+    'Invalid custom logo path'
+  ),
+  tagline: z.string().trim().max(120),
+  copyrightText: z.string().trim().min(1).max(120),
+  copyrightYearMode: z.enum(['auto', 'custom']),
+  customCopyrightYear: z.string().trim().max(16),
+  footerSpacing: z.enum(['compact', 'standard', 'spacious']),
+  heroEyebrow: z.string().trim().max(48),
+  heroHeading: z.string().trim().min(1).max(80),
+  heroHeadingHighlight: z.string().trim().max(50),
+  heroDescription: z.string().trim().max(260),
+  primaryCtaLabel: z.string().trim().min(1).max(40),
+  primaryCtaHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Invalid primary CTA route'
+  ),
+  primaryCtaVisible: z.boolean(),
+  secondaryCtaLabel: z.string().trim().min(1).max(40),
+  secondaryCtaHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Invalid secondary CTA route'
+  ),
+  secondaryCtaVisible: z.boolean(),
+  mascotArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mascot path'),
+  controllerArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid controller path'),
+  accessoryArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid accessory path'),
+  desktopArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop artwork path'),
+  mobileArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile artwork path'),
+  imagePositionX: z.number().min(0).max(100),
+  imagePositionY: z.number().min(0).max(100),
+  imageSize: z.enum(['compact', 'standard', 'large']),
+  enableAnimations: z.boolean(),
+  animationIntensity: z.enum(['minimal', 'calm', 'lively']),
+  sceneBackground: z.enum(['obsidian-glow', 'bronze-studio', 'matte-dark']),
+  navGroups: z.array(FooterNavGroupSchema).max(6),
+  multiplayerPanel: z.object({
+    visible: z.boolean(),
+    eyebrow: z.string().trim().max(48),
+    heading: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(200),
+    trophyArtwork: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid trophy path'),
+    primaryButtonLabel: z.string().trim().min(1).max(40),
+    primaryButtonHref: z.string().trim().min(1).max(400).refine(
+      (val) => isValidHeroDestination(val, 'internal'),
+      'Invalid primary button route'
+    ),
+    secondaryButtonLabel: z.string().trim().min(1).max(40),
+    secondaryButtonHref: z.string().trim().min(1).max(400).refine(
+      (val) => isValidHeroDestination(val, 'internal'),
+      'Invalid secondary button route'
+    ),
+  }),
+  legalLinks: z.array(
+    z.object({
+      id: z.string().trim().min(1).max(48),
+      label: z.string().trim().min(1).max(40),
+      href: z.string().trim().min(1).max(400).refine(
+        (val) => isValidHeroDestination(val, 'internal'),
+        'Invalid legal route'
+      ),
+      enabled: z.boolean(),
+    })
+  ).max(6),
+  socialLinks: z.array(FooterSocialAccountSchema).max(8),
+  panelDimensions: z.enum(['compact', 'standard', 'wide']),
+  navSpacing: z.enum(['tight', 'balanced', 'airy']),
+  borderIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  shadowIntensity: z.enum(['subtle', 'balanced', 'deep']),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  responsiveMode: z.enum(['auto-accordion', 'always-grid']),
+});

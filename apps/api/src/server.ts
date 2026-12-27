@@ -29,6 +29,7 @@ import {
   LeaderboardQuerySchema,
   LoginSchema,
   RegisterSchema,
+  SiteFooterUpdateSchema,
   StartSessionSchema,
   SubmitScoreSchema,
   UpdateGameSchema,
@@ -989,6 +990,53 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     const restored = store.restoreHomepageDiscoveryRevision(revisionId);
     if (!restored) {
       return reply.status(404).send({ error: 'Discovery revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // SITE FOOTER MANAGEMENT CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/footer', async () => {
+    return { footer: store.getPublishedSiteFooter() };
+  });
+
+  app.get('/api/admin/cms/footer', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminSiteFooterState();
+  });
+
+  app.put('/api/admin/cms/footer', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = SiteFooterUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid footer configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveSiteFooterDraft(parsed.data);
+    return { footer: saved };
+  });
+
+  app.post('/api/admin/cms/footer/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof SiteFooterUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = SiteFooterUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid footer configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishSiteFooter(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/footer/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreSiteFooterRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Footer revision not found' });
     }
     return { draft: restored };
   });

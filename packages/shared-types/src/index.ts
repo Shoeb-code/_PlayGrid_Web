@@ -1103,3 +1103,227 @@ export function createDefaultHomepageDiscoveryConfig(
     publishedAt: nowIso,
   };
 }
+
+export type FooterBackgroundStyle = 'obsidian' | 'charcoal' | 'gradient-bronze';
+export type FooterSpacingPreset = 'compact' | 'standard' | 'spacious';
+export type FooterImageSize = 'compact' | 'standard' | 'large';
+export type FooterAnimationIntensity = 'minimal' | 'calm' | 'lively';
+export type FooterSceneBackground = 'obsidian-glow' | 'bronze-studio' | 'matte-dark';
+export type FooterLinkVisibility = 'always' | 'authenticated' | 'guest' | 'admin';
+export type FooterIntensityPreset = 'subtle' | 'balanced' | 'bold';
+export type FooterPanelDimension = 'compact' | 'standard' | 'wide';
+export type FooterResponsiveMode = 'auto-accordion' | 'always-grid';
+export type FooterSocialPlatform = 'discord' | 'x' | 'youtube' | 'twitch' | 'github' | 'globe';
+
+export interface FooterNavLinkItem {
+  id: string;
+  label: string;
+  href: string;
+  enabled: boolean;
+  visibilityRule: FooterLinkVisibility;
+}
+
+export interface FooterNavGroupConfig {
+  id: string;
+  title: string;
+  links: FooterNavLinkItem[];
+}
+
+export interface FooterMultiplayerPanelConfig {
+  visible: boolean;
+  eyebrow: string;
+  heading: string;
+  description: string;
+  trophyArtwork: string;
+  primaryButtonLabel: string;
+  primaryButtonHref: string;
+  secondaryButtonLabel: string;
+  secondaryButtonHref: string;
+}
+
+export interface FooterLegalLinkConfig {
+  id: string;
+  label: string;
+  href: string;
+  enabled: boolean;
+}
+
+export interface FooterSocialAccountConfig {
+  id: string;
+  platform: FooterSocialPlatform;
+  label: string;
+  url: string;
+  enabled: boolean;
+}
+
+export interface SiteFooterConfig {
+  id: string;
+  isEnabled: boolean;
+  footerBackground: FooterBackgroundStyle;
+  brandName: string;
+  brandLogoMode: 'cube-emblem' | 'custom-image';
+  customLogoUrl: string;
+  tagline: string;
+  copyrightText: string;
+  copyrightYearMode: 'auto' | 'custom';
+  customCopyrightYear: string;
+  footerSpacing: FooterSpacingPreset;
+  heroEyebrow: string;
+  heroHeading: string;
+  heroHeadingHighlight: string;
+  heroDescription: string;
+  primaryCtaLabel: string;
+  primaryCtaHref: string;
+  primaryCtaVisible: boolean;
+  secondaryCtaLabel: string;
+  secondaryCtaHref: string;
+  secondaryCtaVisible: boolean;
+  mascotArtwork: string;
+  controllerArtwork: string;
+  accessoryArtwork: string;
+  desktopArtwork: string;
+  mobileArtwork: string;
+  imagePositionX: number;
+  imagePositionY: number;
+  imageSize: FooterImageSize;
+  enableAnimations: boolean;
+  animationIntensity: FooterAnimationIntensity;
+  sceneBackground: FooterSceneBackground;
+  navGroups: FooterNavGroupConfig[];
+  multiplayerPanel: FooterMultiplayerPanelConfig;
+  legalLinks: FooterLegalLinkConfig[];
+  socialLinks: FooterSocialAccountConfig[];
+  panelDimensions: FooterPanelDimension;
+  navSpacing: 'tight' | 'balanced' | 'airy';
+  borderIntensity: FooterIntensityPreset;
+  shadowIntensity: 'subtle' | 'balanced' | 'deep';
+  copperAccentIntensity: FooterIntensityPreset;
+  responsiveMode: FooterResponsiveMode;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface SiteFooterRevision {
+  id: string;
+  config: SiteFooterConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface SiteFooterAdminState {
+  draft: SiteFooterConfig;
+  published: SiteFooterConfig | null;
+  revisions: SiteFooterRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultSiteFooterConfig(
+  nowIso = new Date().toISOString()
+): SiteFooterConfig {
+  return {
+    id: 'site-footer-default',
+    isEnabled: true,
+    footerBackground: 'obsidian',
+    brandName: 'PlayGrid',
+    brandLogoMode: 'cube-emblem',
+    customLogoUrl: '',
+    tagline: 'Made for the love of play.',
+    copyrightText: 'PlayGrid. All rights reserved.',
+    copyrightYearMode: 'auto',
+    customCopyrightYear: String(new Date().getFullYear()),
+    footerSpacing: 'standard',
+    heroEyebrow: 'INSTANT PLAY',
+    heroHeading: 'Ready for your next game?',
+    heroHeadingHighlight: 'next game?',
+    heroDescription: 'Discover new worlds. Challenge your friends. Play without limits.',
+    primaryCtaLabel: 'Explore Games',
+    primaryCtaHref: '/games',
+    primaryCtaVisible: true,
+    secondaryCtaLabel: 'Play With Friends',
+    secondaryCtaHref: '/#play-with-friends',
+    secondaryCtaVisible: true,
+    mascotArtwork: '/footer/footer-mascot-desktop.webp',
+    controllerArtwork: '/footer/footer-controller.webp',
+    accessoryArtwork: '/footer/footer-accessories.webp',
+    desktopArtwork: '/footer/footer-mascot-desktop.webp',
+    mobileArtwork: '/footer/footer-mascot-mobile.webp',
+    imagePositionX: 50,
+    imagePositionY: 50,
+    imageSize: 'large',
+    enableAnimations: true,
+    animationIntensity: 'calm',
+    sceneBackground: 'obsidian-glow',
+    navGroups: [
+      {
+        id: 'explore',
+        title: 'Explore',
+        links: [
+          { id: 'exp-all', label: 'All Games', href: '/games', enabled: true, visibilityRule: 'always' },
+          { id: 'exp-pop', label: 'Popular Games', href: '/games?sort=popular', enabled: true, visibilityRule: 'always' },
+          { id: 'exp-new', label: 'New Games', href: '/games?sort=recent', enabled: true, visibilityRule: 'always' },
+          { id: 'exp-cat', label: 'Categories', href: '/#categories', enabled: true, visibilityRule: 'always' },
+          { id: 'exp-rel', label: 'Relax & Play', href: '/#relax-and-play', enabled: true, visibilityRule: 'always' },
+        ],
+      },
+      {
+        id: 'multiplayer',
+        title: 'Multiplayer',
+        links: [
+          { id: 'mp-games', label: 'Multiplayer Games', href: '/category/multiplayer', enabled: true, visibilityRule: 'always' },
+          { id: 'mp-friends', label: 'Play With Friends', href: '/#play-with-friends', enabled: true, visibilityRule: 'always' },
+          { id: 'mp-room', label: 'Create / Join Room', href: '/games/strike-sector-arena', enabled: true, visibilityRule: 'always' },
+          { id: 'mp-lead', label: 'Leaderboards', href: '/leaderboards', enabled: true, visibilityRule: 'always' },
+        ],
+      },
+      {
+        id: 'categories',
+        title: 'Categories',
+        links: [
+          { id: 'cat-3d', label: '3D Games', href: '/category/3d-games', enabled: true, visibilityRule: 'always' },
+          { id: 'cat-race', label: 'Racing', href: '/category/racing', enabled: true, visibilityRule: 'always' },
+          { id: 'cat-puz', label: 'Puzzle', href: '/category/puzzle', enabled: true, visibilityRule: 'always' },
+          { id: 'cat-arc', label: 'Arcade', href: '/category/arcade', enabled: true, visibilityRule: 'always' },
+          { id: 'cat-adv', label: 'Adventure', href: '/category/adventure', enabled: true, visibilityRule: 'always' },
+        ],
+      },
+      {
+        id: 'account',
+        title: 'Account',
+        links: [
+          { id: 'acc-prof', label: 'Player Profile', href: '/profile', enabled: true, visibilityRule: 'always' },
+          { id: 'acc-login', label: 'Login', href: '/login', enabled: true, visibilityRule: 'always' },
+          { id: 'acc-reg', label: 'Register', href: '/register', enabled: true, visibilityRule: 'always' },
+          { id: 'acc-admin', label: 'Admin Console', href: '/admin', enabled: true, visibilityRule: 'admin' },
+        ],
+      },
+    ],
+    multiplayerPanel: {
+      visible: true,
+      eyebrow: 'BETTER TOGETHER',
+      heading: 'Jump Into a Match',
+      description: 'Start a private room with friends or see how your scores stack up on global rankings.',
+      trophyArtwork: '/footer/footer-trophy.webp',
+      primaryButtonLabel: 'Open Multiplayer Room',
+      primaryButtonHref: '/games/strike-sector-arena',
+      secondaryButtonLabel: 'View Global Leaderboards',
+      secondaryButtonHref: '/leaderboards',
+    },
+    legalLinks: [
+      { id: 'leg-priv', label: 'Privacy Policy', href: '/privacy', enabled: true },
+      { id: 'leg-terms', label: 'Terms of Service', href: '/terms', enabled: true },
+      { id: 'leg-contact', label: 'Contact Us', href: '/contact', enabled: true },
+    ],
+    socialLinks: [],
+    panelDimensions: 'standard',
+    navSpacing: 'balanced',
+    borderIntensity: 'balanced',
+    shadowIntensity: 'balanced',
+    copperAccentIntensity: 'balanced',
+    responsiveMode: 'auto-accordion',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}

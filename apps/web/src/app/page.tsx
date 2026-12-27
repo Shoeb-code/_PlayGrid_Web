@@ -4,6 +4,7 @@ import {
   fetchCategoriesSafe,
   fetchGamesSafe,
   fetchLeaderboardSafe,
+  fetchPublishedCategoriesSafe,
   fetchPublishedHeroSafe,
   fetchPublishedPopularSafe,
 } from '@/lib/api-client';
@@ -17,7 +18,10 @@ export default async function HomePage() {
     fetchLeaderboardSafe('global', undefined, 10),
     fetchPublishedHeroSafe(),
   ]);
-  const popular = await fetchPublishedPopularSafe(gamesRes.items);
+  const [popular, categoriesConfig] = await Promise.all([
+    fetchPublishedPopularSafe(gamesRes.items),
+    fetchPublishedCategoriesSafe(categories, gamesRes.items),
+  ]);
 
   return (
     <HomeClient
@@ -26,6 +30,7 @@ export default async function HomePage() {
       leaderboard={leaderboard}
       hero={hero}
       popular={popular}
+      categoriesConfig={categoriesConfig}
     />
   );
 }

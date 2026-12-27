@@ -400,3 +400,158 @@ export function createDefaultHomepagePopularConfig(
     publishedAt: nowIso,
   };
 }
+
+export type CategoryExplorerLayoutPreset = 'swiss-editorial' | 'bento-asymmetric' | 'gallery-grid';
+export type CategoryExplorerSpacingPreset = 'compact' | 'editorial' | 'spacious';
+export type CategoryExplorerBackgroundPreset = 'obsidian' | 'slate-dark' | 'gradient-subtle';
+export type CategoryExplorerCardSize = 'md' | 'lg' | 'xl';
+export type CategoryExplorerCardSpacing = 'tight' | 'editorial' | 'airy';
+export type CategoryExplorerAnimationIntensity = 'minimal' | 'cinematic' | 'dynamic';
+export type CategoryExplorerCopperIntensity = 'subtle' | 'balanced' | 'bold';
+export type CategoryExplorerShadowIntensity = 'subtle' | 'balanced' | 'dramatic';
+
+export interface CategoryExplorerItem {
+  categorySlug: string;
+  enabled: boolean;
+  featuredSlot: boolean;
+  customName: string;
+  customDescription: string;
+  destination: string;
+  customIllustration: string;
+  imagePositionX: number;
+  imagePositionY: number;
+  imageScale: number;
+  altText: string;
+}
+
+export interface HomepageCategoriesConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  description: string;
+  viewAllLabel: string;
+  viewAllHref: string;
+  sectionSpacing: CategoryExplorerSpacingPreset;
+  layoutPreset: CategoryExplorerLayoutPreset;
+  backgroundStyle: CategoryExplorerBackgroundPreset;
+  cardSize: CategoryExplorerCardSize;
+  cardSpacing: CategoryExplorerCardSpacing;
+  columnsDesktop: 3 | 4;
+  animationIntensity: CategoryExplorerAnimationIntensity;
+  enableHoverAnimation: boolean;
+  enableFallingReveal: boolean;
+  copperAccentIntensity: CategoryExplorerCopperIntensity;
+  wheelRadiusDesktop: number;
+  cardWidthDesktop: number;
+  cardHeightDesktop: number;
+  rotationSpeed: number;
+  autoRotate: boolean;
+  shadowIntensity: CategoryExplorerShadowIntensity;
+  perspectiveDepth: number;
+  items: CategoryExplorerItem[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepageCategoriesRevision {
+  id: string;
+  config: HomepageCategoriesConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepageCategoriesAdminState {
+  draft: HomepageCategoriesConfig;
+  published: HomepageCategoriesConfig | null;
+  revisions: HomepageCategoriesRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+const DEFAULT_CATEGORY_EXPLORER_ORDER = [
+  'arcade',
+  'racing',
+  'puzzle',
+  'adventure',
+  '3d-games',
+  'multiplayer',
+  'action',
+  'sports',
+  'simulation',
+  'shooting',
+  'casual-games',
+];
+
+export function createDefaultHomepageCategoriesConfig(
+  categories: CategorySummary[] = [],
+  games: GameRegistryEntry[] = [],
+  nowIso = new Date().toISOString()
+): HomepageCategoriesConfig {
+  const counts = new Map<string, number>();
+  for (const g of games) {
+    if (g.status !== 'published') continue;
+    for (const c of g.categories) {
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+  }
+
+  const orderedCats = [
+    ...DEFAULT_CATEGORY_EXPLORER_ORDER.map((slug) => categories.find((c) => c.slug === slug)).filter(
+      (c): c is CategorySummary => Boolean(c)
+    ),
+    ...categories.filter((c) => !DEFAULT_CATEGORY_EXPLORER_ORDER.includes(c.slug)),
+  ];
+
+  const nonEmptyCats = orderedCats.filter((c) => {
+    const computed = counts.get(c.slug);
+    const count = computed ?? c.gameCount ?? 0;
+    return games.length === 0 ? count !== 0 : count > 0;
+  });
+
+  const items: CategoryExplorerItem[] = nonEmptyCats.map((cat, idx) => ({
+    categorySlug: cat.slug,
+    enabled: true,
+    featuredSlot: idx === 0 || idx === 1,
+    customName: '',
+    customDescription: '',
+    destination: `/category/${cat.slug}`,
+    customIllustration: '',
+    imagePositionX: 50,
+    imagePositionY: 50,
+    imageScale: 1,
+    altText: `${cat.name} stylized 3D game category illustration`,
+  }));
+
+  return {
+    id: 'categories-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'EXPLORE YOUR PLAYSTYLE',
+    heading: 'Find Your Kind of Fun.',
+    description: 'Pick a world. Find your next favorite game.',
+    viewAllLabel: 'View All Categories',
+    viewAllHref: '/games',
+    sectionSpacing: 'editorial',
+    layoutPreset: 'swiss-editorial',
+    backgroundStyle: 'obsidian',
+    cardSize: 'lg',
+    cardSpacing: 'editorial',
+    columnsDesktop: 3,
+    animationIntensity: 'cinematic',
+    enableHoverAnimation: true,
+    enableFallingReveal: true,
+    copperAccentIntensity: 'balanced',
+    wheelRadiusDesktop: 598,
+    cardWidthDesktop: 316,
+    cardHeightDesktop: 392,
+    rotationSpeed: 9,
+    autoRotate: false,
+    shadowIntensity: 'balanced',
+    perspectiveDepth: 1180,
+    items,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}

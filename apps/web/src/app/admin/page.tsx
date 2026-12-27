@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState } from 'react';
+import { CategoryExplorerCmsEditor } from '@/components/admin/CategoryExplorerCmsEditor';
 import { HeroCmsEditor } from '@/components/admin/HeroCmsEditor';
 import { PopularCmsEditor } from '@/components/admin/PopularCmsEditor';
 import {
@@ -39,7 +40,7 @@ export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
 
   const [adminSection, setAdminSection] = useState<'operations' | 'website'>('operations');
-  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular'>('popular');
+  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular' | 'categories'>('popular');
   const [showGameModal, setShowGameModal] = useState(false);
   const [editingGame, setEditingGame] = useState<GameRegistryEntry | null>(null);
   const [formError, setFormError] = useState('');
@@ -339,13 +340,30 @@ export default function AdminDashboardPage() {
               >
                 Popular Right Now
               </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('categories')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'categories'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Find Your Kind of Fun
+              </button>
             </div>
           </div>
 
           {cmsPageSection === 'hero' ? (
             <HeroCmsEditor token={token!} />
-          ) : (
+          ) : cmsPageSection === 'popular' ? (
             <PopularCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          ) : (
+            <CategoryExplorerCmsEditor
+              token={token!}
+              catalogCategories={categoriesQuery.data?.categories ?? []}
+              catalogGames={gamesQuery.data?.items ?? []}
+            />
           )}
         </div>
       ) : (

@@ -1,10 +1,14 @@
 'use client';
 
-import type { CategorySummary } from '@playgrid/shared-types';
+import type {
+  CategoryExplorerAnimationIntensity,
+  CategoryExplorerItem,
+  CategoryExplorerShadowIntensity,
+  CategorySummary,
+} from '@playgrid/shared-types';
 import { ArrowRight } from 'lucide-react';
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 
 const KNOWN_ARTWORK_SLUGS = new Set([
   'racing',
@@ -20,184 +24,253 @@ const KNOWN_ARTWORK_SLUGS = new Set([
   'casual-games',
 ]);
 
-export function CategoryCard({
-  category,
-  gameCount,
-  featured = false,
-  isActive = true,
+export function getDefaultCategoryIllustration(slug: string): string {
+  return KNOWN_ARTWORK_SLUGS.has(slug)
+    ? `/categories/${slug}.webp`
+    : '/categories/3d-games.webp';
+}
+
+export interface ResolvedCategoryCard {
+  category: CategorySummary;
+  cmsItem?: CategoryExplorerItem;
+  displayName: string;
+  displayDescription: string;
+  destination: string;
+  illustrationSrc: string;
+  imagePositionX: number;
+  imagePositionY: number;
+  imageScale: number;
+  altText: string;
+  gameCount: number;
+}
+
+function CardFaceContent({
+  entry,
+  isActive,
+  isPreview,
+  compact,
   onSelectInactive,
 }: {
-  category: CategorySummary;
-  gameCount?: number;
-  featured?: boolean;
-  isActive?: boolean;
+  entry: ResolvedCategoryCard;
+  isActive: boolean;
+  isPreview: boolean;
+  compact: boolean;
   onSelectInactive?: () => void;
 }) {
-  const prefersReducedMotion = Boolean(useReducedMotion());
-  const [isTouch, setIsTouch] = useState(false);
-
-  useEffect(() => {
-    setIsTouch(window.matchMedia('(pointer: coarse)').matches);
-  }, []);
-
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-
-  const rotateY = useSpring(useTransform(pointerX, [-0.5, 0.5], [-4.5, 4.5]), {
-    stiffness: 240,
-    damping: 22,
-  });
-  const rotateX = useSpring(useTransform(pointerY, [-0.5, 0.5], [4.5, -4.5]), {
-    stiffness: 240,
-    damping: 22,
-  });
-  const artX = useSpring(useTransform(pointerX, [-0.5, 0.5], [7, -7]), {
-    stiffness: 220,
-    damping: 24,
-  });
-  const artY = useSpring(useTransform(pointerY, [-0.5, 0.5], [5, -5]), {
-    stiffness: 220,
-    damping: 24,
-  });
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
-    if (!isActive || prefersReducedMotion || isTouch) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    pointerX.set((e.clientX - rect.left) / rect.width - 0.5);
-    pointerY.set((e.clientY - rect.top) / rect.height - 0.5);
-  };
-
-  const handlePointerLeave = () => {
-    pointerX.set(0);
-    pointerY.set(0);
-  };
-
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isPreview) {
+      e.preventDefault();
+      return;
+    }
     if (!isActive && onSelectInactive && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       onSelectInactive();
     }
   };
 
-  const artworkSrc = KNOWN_ARTWORK_SLUGS.has(category.slug)
-    ? `/categories/${category.slug}.svg`
-    : '/categories/3d-games.svg';
+  return (
+    <Link
+      href={isPreview ? '#' : entry.destination}
+      draggable={false}
+      onDragStart={(e) => e.preventDefault()}
+      onClick={handleClick}
+      aria-label={
+        isActive
+          ? `Explore ${entry.displayName} games (${entry.gameCount} ${entry.gameCount === 1 ? 'game' : 'games'})`
+          : `Rotate wheel to focus ${entry.displayName}`
+      }
+      style={{ WebkitUserDrag: 'none' } as React.CSSProperties}
+      className={`group flex flex-col justify-between w-full h-full rounded-2xl overflow-hidden bg-[#141210] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] transition-colors duration-300 ${
+        isActive
+          ? 'border border-[#A75A32]/85 hover:border-[#A75A32]'
+          : 'border border-[#29221D] hover:border-[#6E3218]/80'
+      }`}
+    >
+      {/* Stylized 3D Illustration Pedestal Stage */}
+      <div className="relative flex-1 min-h-0 overflow-hidden bg-[#100F0D] flex items-center justify-center">
+        {/* Crisp top panel edge highlight */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-[1px] z-10 bg-gradient-to-r from-transparent via-[#A75A32]/80 to-transparent transition-opacity duration-300 ${
+            isActive ? 'opacity-90' : 'opacity-20 group-hover:opacity-45'
+          }`}
+        />
 
-  const count = typeof gameCount === 'number' ? gameCount : category.gameCount;
-  const tiltEnabled = isActive && !prefersReducedMotion && !isTouch;
+        {/* Restrained studio overhead light gradient */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_32%,rgba(245,242,239,0.06)_0%,rgba(20,18,16,0)_70%)] transition-opacity duration-300 ${
+            isActive ? 'opacity-100' : 'opacity-40 group-hover:opacity-65'
+          }`}
+        />
+
+        {/* 3D Stylized Illustration (completely stationary on hover to keep physical stability) */}
+        <div className="relative w-full h-full flex items-center justify-center">
+          <img
+            src={entry.illustrationSrc}
+            alt={entry.altText}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            style={{
+              objectPosition: `${entry.imagePositionX}% ${entry.imagePositionY}%`,
+              transform: entry.imageScale !== 1 ? `scale(${entry.imageScale})` : undefined,
+            }}
+            className="w-full h-full object-cover"
+          />
+        </div>
+
+        {/* Soft studio floor transition */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-[#141210] to-transparent"
+        />
+      </div>
+
+      {/* Clean Minimal Editorial Card Footer */}
+      <div
+        className={`relative shrink-0 bg-[#141210] border-t border-[#29221D]/90 flex flex-col justify-between ${
+          compact ? 'px-3.5 py-2.5 gap-1' : 'px-4 sm:px-5 py-3.5 sm:py-4 gap-1.5'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] text-[#A49B93] tabular-nums">
+            <span
+              aria-hidden="true"
+              className={`w-1.5 h-1.5 rounded-full transition-colors duration-300 ${
+                isActive ? 'bg-[#A75A32]' : 'bg-[#6E3218]/65 group-hover:bg-[#A75A32]/85'
+              }`}
+            />
+            {entry.gameCount} {entry.gameCount === 1 ? 'Game' : 'Games'}
+          </span>
+
+          <ArrowRight
+            aria-hidden="true"
+            className={`w-3.5 h-3.5 transition-colors duration-300 shrink-0 ${
+              isActive
+                ? 'text-[#A75A32]'
+                : 'text-[#A49B93] group-hover:text-[#A75A32]'
+            }`}
+          />
+        </div>
+
+        <h3
+          className={`font-black tracking-[-0.02em] leading-tight truncate transition-colors duration-300 ${
+            compact ? 'text-[15px]' : 'text-lg sm:text-xl'
+          } ${isActive ? 'text-[#F5F2EF]' : 'text-[#F5F2EF]/85 group-hover:text-[#F5F2EF]'}`}
+        >
+          {entry.displayName}
+        </h3>
+      </div>
+    </Link>
+  );
+}
+
+export function WheelCategoryCard({
+  entry,
+  width,
+  height,
+  isActive,
+  shadowIntensity,
+  isPreview,
+  compact,
+  onSelectInactive,
+  cardFrameRef,
+  veilRef,
+}: {
+  entry: ResolvedCategoryCard;
+  width: number;
+  height: number;
+  isActive: boolean;
+  enableHoverAnimation?: boolean;
+  animationIntensity?: CategoryExplorerAnimationIntensity;
+  shadowIntensity: CategoryExplorerShadowIntensity;
+  isPreview: boolean;
+  compact: boolean;
+  onSelectInactive: () => void;
+  cardFrameRef?: (el: HTMLDivElement | null) => void;
+  veilRef?: (el: HTMLDivElement | null) => void;
+}) {
+  // Depth-based ambient & contact shadows (zero jump or movement on hover)
+  const shadowCls = isActive
+    ? shadowIntensity === 'dramatic'
+      ? 'shadow-[0_36px_74px_-16px_rgba(0,0,0,0.98),0_18px_36px_-14px_rgba(0,0,0,0.88),0_0_0_1px_rgba(110,50,24,0.45)]'
+      : shadowIntensity === 'subtle'
+        ? 'shadow-[0_22px_44px_-18px_rgba(0,0,0,0.86),0_6px_18px_-10px_rgba(0,0,0,0.75)]'
+        : 'shadow-[0_30px_62px_-16px_rgba(0,0,0,0.95),0_14px_30px_-14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(110,50,24,0.32)]'
+    : shadowIntensity === 'dramatic'
+      ? 'shadow-[0_18px_36px_-16px_rgba(0,0,0,0.85)]'
+      : 'shadow-[0_12px_24px_-16px_rgba(0,0,0,0.72)]';
 
   return (
     <div
-      style={tiltEnabled ? { perspective: 950 } : undefined}
-      className="h-full select-none"
+      ref={cardFrameRef}
+      style={{
+        width,
+        height,
+        transformStyle: 'preserve-3d',
+      }}
+      className="relative will-change-transform"
     >
-      <motion.div
-        style={
-          tiltEnabled
-            ? { rotateX, rotateY, transformStyle: 'preserve-3d' }
-            : undefined
-        }
-        className="h-full"
+      <div
+        style={{ transformStyle: 'preserve-3d' }}
+        className={`relative w-full h-full rounded-2xl transition-shadow duration-300 ${shadowCls}`}
       >
-        <Link
-          href={`/category/${category.slug}`}
-          draggable={false}
-          onClick={handleClick}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
-          aria-label={
-            isActive
-              ? `Explore ${category.name} games`
-              : `Bring ${category.name} category into focus`
-          }
-          className={`group flex flex-col justify-between h-full rounded-[1.75rem] bg-[#141210] overflow-hidden transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] ${
-            isActive
-              ? 'border-2 border-[#6E3218] shadow-[0_28px_56px_-20px_rgba(110,50,24,0.42),0_12px_24px_-12px_rgba(0,0,0,0.85)] hover:border-[#A75A32]'
-              : 'border border-[#29221D] shadow-[0_14px_30px_-18px_rgba(0,0,0,0.8)] hover:border-[#6E3218]'
-          }`}
+        {/* Front Face */}
+        <div
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(0deg) translateZ(1px)',
+          }}
+          className="absolute inset-0 rounded-2xl"
         >
-          {/* Dimensional 3D Diorama Visual */}
+          <CardFaceContent
+            entry={entry}
+            isActive={isActive}
+            isPreview={isPreview}
+            compact={compact}
+            onSelectInactive={onSelectInactive}
+          />
           <div
-            className={`relative overflow-hidden bg-[#08090B] border-b border-[#29221D] ${
-              featured ? 'aspect-[16/9]' : 'aspect-[16/10]'
-            }`}
-          >
-            <motion.img
-              src={artworkSrc}
-              alt={`${category.name} 3D category showcase`}
-              loading="lazy"
-              draggable={false}
-              style={tiltEnabled ? { x: artX, y: artY } : undefined}
-              className={`w-full h-full object-cover will-change-transform transition-transform duration-500 ${
-                isActive ? 'scale-[1.03] group-hover:scale-[1.08]' : 'scale-[1.01]'
-              }`}
-            />
+            ref={veilRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-2xl bg-[#08090B] transition-opacity duration-200"
+            style={{ opacity: isActive ? 0 : 0.34 }}
+          />
+        </div>
 
-            {/* Monochromatic studio lighting reflection */}
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
-                isActive
-                  ? 'bg-gradient-to-tr from-[#6E3218]/[0.12] via-transparent to-[#F5F2EF]/[0.06] opacity-80 group-hover:opacity-100'
-                  : 'bg-[#08090B]/30 opacity-100'
-              }`}
-            />
+        {/* Rear Face (180deg upright, never mirrored/inverted) */}
+        <div
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg) translateZ(1px)',
+          }}
+          className="absolute inset-0 rounded-2xl"
+        >
+          <CardFaceContent
+            entry={entry}
+            isActive={false}
+            isPreview={isPreview}
+            compact={compact}
+            onSelectInactive={onSelectInactive}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-2xl bg-[#08090B] opacity-45"
+          />
+        </div>
 
-            {/* Real Game Count Pill (only shown when real games exist) */}
-            {typeof count === 'number' && count > 0 && (
-              <div className="absolute top-3 right-3 px-2.5 py-1 rounded-xl bg-[#100F0D]/95 backdrop-blur-sm border border-[#6E3218] shadow-[0_4px_12px_rgba(0,0,0,0.65)] text-[11px] font-extrabold text-[#F5F2EF] tabular-nums">
-                {count} {count === 1 ? 'Game' : 'Games'}
-              </div>
-            )}
-          </div>
-
-          {/* Category Metadata & Action */}
-          <div className="p-4 sm:p-5 flex flex-col justify-between gap-3 flex-1 bg-[#141210]">
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h3
-                  className={`font-black tracking-tight transition-colors ${
-                    isActive
-                      ? 'text-lg sm:text-xl text-[#F5F2EF] group-hover:text-[#A75A32]'
-                      : 'text-base sm:text-lg text-[#F5F2EF]/80'
-                  }`}
-                >
-                  {category.name}
-                </h3>
-                {!isActive && (
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#A49B93]">
-                    Focus
-                  </span>
-                )}
-              </div>
-              <p
-                className={`text-xs sm:text-sm leading-relaxed line-clamp-2 transition-colors ${
-                  isActive ? 'text-[#A49B93]' : 'text-[#A49B93]/70'
-                }`}
-              >
-                {category.description}
-              </p>
-            </div>
-
-            {isActive ? (
-              <div className="pt-1 flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6E3218] group-hover:bg-[#8B4525] border border-[#A75A32]/60 text-[#F5F2EF] text-xs sm:text-sm font-extrabold shadow-[0_3px_0_#321509,0_8px_18px_-6px_rgba(110,50,24,0.5)] transition-all duration-200">
-                  Explore Games
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </span>
-                <span className="text-[11px] font-bold text-[#A75A32] hidden sm:inline">
-                  Browse Category
-                </span>
-              </div>
-            ) : (
-              <div className="pt-1 flex items-center justify-between text-xs font-bold text-[#A49B93]">
-                <span>Click to rotate forward</span>
-                <ArrowRight className="w-3.5 h-3.5 opacity-60" />
-              </div>
-            )}
-          </div>
-        </Link>
-      </motion.div>
+        {/* Physical Contact Shadow beneath Panel */}
+        <div
+          aria-hidden="true"
+          style={{ transform: 'rotateX(90deg) translateZ(-22px)' }}
+          className={`pointer-events-none absolute left-5 right-5 -bottom-6 h-9 rounded-[100%] blur-md transition-opacity duration-300 ${
+            isActive ? 'bg-black/90 opacity-100' : 'bg-black/45 opacity-60'
+          }`}
+        />
+      </div>
     </div>
   );
 }

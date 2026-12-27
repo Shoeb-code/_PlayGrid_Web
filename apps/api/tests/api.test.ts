@@ -387,4 +387,87 @@ describe('PlayGrid Fastify API Integration', () => {
     });
     expect(badViewAll.statusCode).toBe(400);
   });
+
+  it('manages Find Your Kind of Fun (Categories Explorer) CMS draft, ordering, publish workflow, and revisions', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/categories' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialCats = pubRes.json().categoriesConfig;
+    expect(initialCats.eyebrowText).toBe('EXPLORE YOUR PLAYSTYLE');
+    expect(initialCats.heading).toBe('Find Your Kind of Fun.');
+    expect(initialCats.items.length).toBeGreaterThanOrEqual(6);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/categories',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const reversed = [...editable.items].reverse();
+    const updatedPayload = {
+      ...editable,
+      eyebrowText: 'GENRE INDEX',
+      heading: 'Explore Worlds.',
+      wheelRadiusDesktop: 580,
+      rotationSpeed: 14,
+      autoRotate: false,
+      shadowIntensity: 'dramatic',
+      items: reversed.map((item: { customName: string }, idx: number) => ({
+        ...item,
+        customName: idx === 0 ? 'Top Playstyle' : item.customName,
+      })),
+    };
+
+    const saveDraftRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/categories',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveDraftRes.statusCode).toBe(200);
+    expect(saveDraftRes.json().categoriesConfig.heading).toBe('Explore Worlds.');
+
+    // Public view remains unchanged until published
+    expect((await app.inject({ method: 'GET', url: '/api/cms/categories' })).json().categoriesConfig.heading).toBe(
+      'Find Your Kind of Fun.'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/categories/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Categories explorer publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    expect(publishRes.json().revisions.length).toBeGreaterThanOrEqual(1);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/categories' })).json().categoriesConfig.heading).toBe(
+      'Explore Worlds.'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/categories/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Find Your Kind of Fun.');
+
+    // Reject external redirect on category destination
+    const badDest = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/categories',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        ...updatedPayload,
+        items: updatedPayload.items.map((item: Record<string, unknown>, idx: number) =>
+          idx === 0 ? { ...item, destination: 'https://evil.example.com' } : item
+        ),
+      },
+    });
+    expect(badDest.statusCode).toBe(400);
+  });
 });

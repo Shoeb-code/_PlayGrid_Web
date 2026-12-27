@@ -6,6 +6,7 @@ import {
   getSimilarGames,
 } from '@playgrid/game-registry';
 import {
+  createDefaultHomepageCategoriesConfig,
   createDefaultHomepageHeroConfig,
   createDefaultHomepagePopularConfig,
   type AchievementItem,
@@ -14,6 +15,8 @@ import {
   type DeveloperSubmission,
   type GameRegistryEntry,
   type GameSessionRecord,
+  type HomepageCategoriesAdminState,
+  type HomepageCategoriesConfig,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
   type HomepagePopularAdminState,
@@ -228,6 +231,22 @@ export async function fetchPublishedPopularSafe(
   }
 }
 
+export async function fetchPublishedCategoriesSafe(
+  fallbackCategories: CategorySummary[] = PLATFORM_CATEGORIES,
+  fallbackGames: GameRegistryEntry[] = CORE_GAME_REGISTRY
+): Promise<HomepageCategoriesConfig> {
+  try {
+    const res = await apiFetch<{ categoriesConfig: HomepageCategoriesConfig | null }>(
+      '/api/cms/categories',
+      { cache: 'no-store' }
+    );
+    if (res.categoriesConfig) return res.categoriesConfig;
+    return createDefaultHomepageCategoriesConfig(fallbackCategories, fallbackGames);
+  } catch {
+    return createDefaultHomepageCategoriesConfig(fallbackCategories, fallbackGames);
+  }
+}
+
 export type ProfilePayload = {
   user: UserProfile;
   favorites: GameRegistryEntry[];
@@ -240,6 +259,8 @@ export type AdminAnalyticsPayload = { analytics: AdminAnalytics };
 export type AdminSubmissionsPayload = { submissions: DeveloperSubmission[] };
 export type RoomPayload = { room: RoomSummary };
 export type {
+  HomepageCategoriesAdminState,
+  HomepageCategoriesConfig,
   HomepageHeroAdminState,
   HomepageHeroConfig,
   HomepagePopularAdminState,

@@ -279,3 +279,50 @@ export const HomepagePopularUpdateSchema = z.object({
   hoverEffect: z.enum(['subtle-lift', 'copper-glow', 'depth-tilt']),
   items: z.array(PopularRightNowGameItemSchema).max(12),
 });
+
+export const CategoryExplorerItemSchema = z.object({
+  categorySlug: z.string().trim().min(1).max(80),
+  enabled: z.boolean(),
+  featuredSlot: z.boolean().default(false),
+  customName: z.string().trim().max(48),
+  customDescription: z.string().trim().max(180),
+  destination: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'Category destination must be an internal route starting with / or #.'
+  ),
+  customIllustration: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid illustration image path'),
+  imagePositionX: z.number().min(0).max(100),
+  imagePositionY: z.number().min(0).max(100),
+  imageScale: z.number().min(0.75).max(1.35),
+  altText: z.string().trim().max(200),
+});
+
+export const HomepageCategoriesUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(240),
+  viewAllLabel: z.string().trim().min(1).max(48),
+  viewAllHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'View All Categories destination must be an internal route starting with / or #.'
+  ),
+  sectionSpacing: z.enum(['compact', 'editorial', 'spacious']),
+  layoutPreset: z.enum(['swiss-editorial', 'bento-asymmetric', 'gallery-grid']),
+  backgroundStyle: z.enum(['obsidian', 'slate-dark', 'gradient-subtle']),
+  cardSize: z.enum(['md', 'lg', 'xl']),
+  cardSpacing: z.enum(['tight', 'editorial', 'airy']),
+  columnsDesktop: z.union([z.literal(3), z.literal(4)]),
+  animationIntensity: z.enum(['minimal', 'cinematic', 'dynamic']),
+  enableHoverAnimation: z.boolean(),
+  enableFallingReveal: z.boolean(),
+  copperAccentIntensity: z.enum(['subtle', 'balanced', 'bold']),
+  wheelRadiusDesktop: z.number().int().min(340).max(1100).default(598),
+  cardWidthDesktop: z.number().int().min(220).max(400).default(316),
+  cardHeightDesktop: z.number().int().min(280).max(480).default(392),
+  rotationSpeed: z.number().min(2).max(40).default(9),
+  autoRotate: z.boolean().default(true),
+  shadowIntensity: z.enum(['subtle', 'balanced', 'dramatic']).default('balanced'),
+  perspectiveDepth: z.number().int().min(750).max(2400).default(1180),
+  items: z.array(CategoryExplorerItemSchema).max(20),
+});

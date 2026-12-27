@@ -3,6 +3,7 @@
 import type {
   CategorySummary,
   GameRegistryEntry,
+  HomepageCategoriesConfig,
   HomepageHeroConfig,
   HomepagePopularConfig,
   LeaderboardEntry,
@@ -30,12 +31,14 @@ export function HomeClient({
   leaderboard,
   hero,
   popular,
+  categoriesConfig,
 }: {
   games: GameRegistryEntry[];
   categories: CategorySummary[];
   leaderboard: LeaderboardEntry[];
   hero: HomepageHeroConfig;
   popular: HomepagePopularConfig;
+  categoriesConfig: HomepageCategoriesConfig;
 }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const { user, token } = useAuthStore();
@@ -93,7 +96,7 @@ export function HomeClient({
       {/* =====================================================================
           3. EXPLORE CATEGORIES — Find Your Kind of Fun
          ===================================================================== */}
-      <FindYourKindOfFun categories={categories} games={games} />
+      <FindYourKindOfFun categories={categories} games={games} config={categoriesConfig} />
 
       {/* =====================================================================
           4. MULTIPLAYER SECTION — Play With Friends

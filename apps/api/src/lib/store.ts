@@ -8,6 +8,7 @@ import {
   getCanonicalGameKey,
 } from '@playgrid/game-registry';
 import {
+  createDefaultHomepageCategoriesConfig,
   createDefaultHomepageHeroConfig,
   createDefaultHomepagePopularConfig,
   type AchievementItem,
@@ -16,6 +17,9 @@ import {
   type DeveloperSubmission,
   type GameRegistryEntry,
   type GameSessionRecord,
+  type HomepageCategoriesAdminState,
+  type HomepageCategoriesConfig,
+  type HomepageCategoriesRevision,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
   type HomepageHeroRevision,
@@ -67,6 +71,11 @@ export interface StoredStoreData {
     draft: HomepagePopularConfig;
     published: HomepagePopularConfig | null;
     revisions: HomepagePopularRevision[];
+  };
+  homepageCategories?: {
+    draft: HomepageCategoriesConfig;
+    published: HomepageCategoriesConfig | null;
+    revisions: HomepageCategoriesRevision[];
   };
   mediaAssets: UploadedMediaAsset[];
 }
@@ -260,6 +269,11 @@ function createInitialStoreData(): StoredStoreData {
     homepagePopular: {
       draft: createDefaultHomepagePopularConfig(CORE_GAME_REGISTRY, now),
       published: createDefaultHomepagePopularConfig(CORE_GAME_REGISTRY, now),
+      revisions: [],
+    },
+    homepageCategories: {
+      draft: createDefaultHomepageCategoriesConfig(PLATFORM_CATEGORIES, CORE_GAME_REGISTRY, now),
+      published: createDefaultHomepageCategoriesConfig(PLATFORM_CATEGORIES, CORE_GAME_REGISTRY, now),
       revisions: [],
     },
     mediaAssets: [
@@ -1042,6 +1056,149 @@ export class LocalDataStore {
       updatedAt: new Date().toISOString(),
     };
     this.data.homepagePopular!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
+  }
+
+  public syncHomepageCategoriesDefaults(): void {
+    const now = new Date().toISOString();
+    let changed = false;
+    const def = createDefaultHomepageCategoriesConfig(
+      this.listCategories(),
+      this.data.games,
+      now
+    );
+    if (!this.data.homepageCategories) {
+      this.data.homepageCategories = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      changed = true;
+    } else {
+      const patchMissing = (cfg: HomepageCategoriesConfig | null | undefined) => {
+        if (!cfg) return;
+        const fields: Array<keyof HomepageCategoriesConfig> = [
+          'wheelRadiusDesktop',
+          'cardWidthDesktop',
+          'cardHeightDesktop',
+          'rotationSpeed',
+          'autoRotate',
+          'shadowIntensity',
+          'perspectiveDepth',
+        ];
+        for (const f of fields) {
+          if (cfg[f] === undefined) {
+            (cfg as unknown as Record<string, unknown>)[f] = def[f];
+            changed = true;
+          }
+        }
+        if (cfg.autoRotate === true) {
+          cfg.autoRotate = false;
+          changed = true;
+        }
+        // Upgrade unmodified legacy default wheel geometry to wider cards + compact cylindrical radius
+        if (
+          (cfg.wheelRadiusDesktop === 520 || cfg.wheelRadiusDesktop === 760) &&
+          cfg.cardWidthDesktop === 278
+        ) {
+          cfg.wheelRadiusDesktop = def.wheelRadiusDesktop;
+          cfg.cardWidthDesktop = def.cardWidthDesktop;
+          cfg.cardHeightDesktop = def.cardHeightDesktop;
+          cfg.perspectiveDepth = def.perspectiveDepth;
+          cfg.rotationSpeed = def.rotationSpeed;
+          changed = true;
+        }
+        if (cfg.items.length === 0 && def.items.length > 0) {
+          cfg.items = structuredClone(def.items);
+          changed = true;
+        }
+      };
+      patchMissing(this.data.homepageCategories.draft);
+      patchMissing(this.data.homepageCategories.published);
+    }
+    if (changed) {
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepageCategories(): HomepageCategoriesConfig | null {
+    this.syncHomepageCategoriesDefaults();
+    return this.data.homepageCategories?.published
+      ? structuredClone(this.data.homepageCategories.published)
+      : null;
+  }
+
+  public getAdminHomepageCategoriesState(): HomepageCategoriesAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepageCategoriesDefaults();
+    return {
+      draft: structuredClone(this.data.homepageCategories!.draft),
+      published: this.data.homepageCategories?.published
+        ? structuredClone(this.data.homepageCategories.published)
+        : null,
+      revisions: structuredClone(this.data.homepageCategories!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepageCategoriesDraft(
+    patch: Omit<HomepageCategoriesConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepageCategoriesConfig {
+    this.syncHomepageCategoriesDefaults();
+    const cur = this.data.homepageCategories!.draft;
+    const updated: HomepageCategoriesConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageCategories!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepageCategories(
+    savedBy: string,
+    draftOverride?: Omit<HomepageCategoriesConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepageCategoriesAdminState {
+    this.syncHomepageCategoriesDefaults();
+    if (draftOverride) {
+      this.saveHomepageCategoriesDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepageCategories!.published) {
+      this.data.homepageCategories!.revisions.unshift({
+        id: `catrev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepageCategories!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Find Your Kind of Fun configuration',
+      });
+      this.data.homepageCategories!.revisions = this.data.homepageCategories!.revisions.slice(0, 15);
+    }
+    const published: HomepageCategoriesConfig = {
+      ...structuredClone(this.data.homepageCategories!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepageCategories!.draft = structuredClone(published);
+    this.data.homepageCategories!.published = published;
+    this.persist();
+    return this.getAdminHomepageCategoriesState();
+  }
+
+  public restoreHomepageCategoriesRevision(revisionId: string): HomepageCategoriesConfig | null {
+    this.syncHomepageCategoriesDefaults();
+    const rev = this.data.homepageCategories!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepageCategoriesConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepageCategories!.draft = restored;
     this.persist();
     return structuredClone(restored);
   }

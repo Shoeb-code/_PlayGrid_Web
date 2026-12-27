@@ -1,203 +1,103 @@
 'use client';
 
-import type { CategorySummary, GameRegistryEntry } from '@playgrid/shared-types';
-import { ChevronLeft, ChevronRight, Compass } from 'lucide-react';
-import {
-  animate,
-  motion,
-  MotionValue,
-  useMotionValue,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from 'motion/react';
+import type {
+  CategoryExplorerItem,
+  CategorySummary,
+  GameRegistryEntry,
+  HomepageCategoriesConfig,
+} from '@playgrid/shared-types';
+import { createDefaultHomepageCategoriesConfig } from '@playgrid/shared-types';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CategoryCard } from '@/components/CategoryCard';
-import { CategoryController3D } from '@/components/three/CategoryController3D';
+import {
+  getDefaultCategoryIllustration,
+  type ResolvedCategoryCard,
+  WheelCategoryCard,
+} from '@/components/CategoryCard';
 
-const EDITORIAL_ORDER = [
-  'racing',
-  'multiplayer',
-  'adventure',
-  'puzzle',
-  '3d-games',
-  'arcade',
-  'action',
-  'sports',
-  'simulation',
-  'shooting',
-  'casual-games',
-];
+const SWISS_EASE = [0.22, 1, 0.36, 1] as const;
 
 type ViewportTier = 'mobile' | 'tablet' | 'desktop';
 
-interface TierGeometry {
-  cardWidth: number;
-  stageHeight: number;
-  radiusX: number;
-  angleStep: number;
-  depthStep: number;
-  scaleStep: number;
-  maxVisible: number;
-  dragStepPx: number;
+function normalizeAngle180(deg: number): number {
+  let d = ((deg % 360) + 540) % 360 - 180;
+  if (d === -180) d = 180;
+  return d;
 }
 
-const TIER_GEOMETRY: Record<ViewportTier, TierGeometry> = {
-  mobile: {
-    cardWidth: 264,
-    stageHeight: 365,
-    radiusX: 465,
-    angleStep: 23,
-    depthStep: 270,
-    scaleStep: 0.15,
-    maxVisible: 1.65,
-    dragStepPx: 155,
-  },
-  tablet: {
-    cardWidth: 332,
-    stageHeight: 400,
-    radiusX: 605,
-    angleStep: 22,
-    depthStep: 330,
-    scaleStep: 0.14,
-    maxVisible: 2.0,
-    dragStepPx: 190,
-  },
-  desktop: {
-    cardWidth: 392,
-    stageHeight: 440,
-    radiusX: 770,
-    angleStep: 23,
-    depthStep: 400,
-    scaleStep: 0.13,
-    maxVisible: 2.65,
-    dragStepPx: 225,
-  },
-};
-
-function modIndex(value: number, total: number): number {
-  if (total <= 0) return 0;
-  return ((Math.round(value) % total) + total) % total;
+function modIndex(i: number, n: number): number {
+  if (n <= 0) return 0;
+  return ((i % n) + n) % n;
 }
 
-function getWrappedDelta(index: number, current: number, total: number): number {
-  if (total <= 1) return 0;
-  const raw = (((index - current) % total) + total) % total;
-  return raw > total / 2 ? raw - total : raw;
+/** Regular polygonal cylindrical radius formula R = (cardW / 2) / tan(PI / N) + controlled spacing factor */
+function computeBalancedRadius(cardWidth: number, count: number, spacingMultiplier = 1.09): number {
+  if (count <= 2) return Math.round(cardWidth * 1.15);
+  const inscribedRadius = (cardWidth / 2) / Math.tan(Math.PI / count);
+  return Math.round(inscribedRadius * spacingMultiplier);
 }
 
-function CarouselSlot({
-  category,
-  index,
-  total,
-  gameCount,
-  stagePos,
-  geometry,
-  isActive,
-  prefersReducedMotion,
-  onSelectIndex,
-}: {
-  category: CategorySummary;
-  index: number;
-  total: number;
-  gameCount?: number;
-  stagePos: MotionValue<number>;
-  geometry: TierGeometry;
-  isActive: boolean;
-  prefersReducedMotion: boolean;
-  onSelectIndex: (idx: number) => void;
-}) {
-  const x = useTransform(stagePos, (pos) => {
-    const delta = getWrappedDelta(index, pos, total);
-    const rad = (delta * geometry.angleStep * Math.PI) / 180;
-    return Math.sin(rad) * geometry.radiusX;
-  });
+function resolveSectionSpacing(preset: HomepageCategoriesConfig['sectionSpacing']): string {
+  switch (preset) {
+    case 'compact':
+      return 'py-16 sm:py-20';
+    case 'spacious':
+      return 'py-28 sm:py-36 lg:py-40';
+    case 'editorial':
+    default:
+      return 'py-22 sm:py-28 lg:py-32';
+  }
+}
 
-  const z = useTransform(stagePos, (pos) => {
-    const delta = getWrappedDelta(index, pos, total);
-    const abs = Math.abs(delta);
-    const rad = (delta * geometry.angleStep * Math.PI) / 180;
-    const focusLift = Math.max(0, 1 - abs) * 46;
-    return (Math.cos(rad) - 1) * geometry.depthStep + focusLift;
-  });
-
-  const rotateY = useTransform(stagePos, (pos) => {
-    const delta = getWrappedDelta(index, pos, total);
-    return -delta * geometry.angleStep;
-  });
-
-  const scale = useTransform(stagePos, (pos) => {
-    const delta = getWrappedDelta(index, pos, total);
-    return Math.max(0.7, 1 - Math.abs(delta) * geometry.scaleStep);
-  });
-
-  const opacity = useTransform(stagePos, (pos) => {
-    const abs = Math.abs(getWrappedDelta(index, pos, total));
-    if (abs > geometry.maxVisible) return 0;
-    if (abs > geometry.maxVisible - 0.45) {
-      return Math.max(0, (geometry.maxVisible - abs) / 0.45) * 0.65;
-    }
-    return Math.max(0.55, 1 - abs * 0.2);
-  });
-
-  const zIndex = useTransform(stagePos, (pos) => {
-    const abs = Math.abs(getWrappedDelta(index, pos, total));
-    return 40 - Math.round(abs * 10);
-  });
-
-  const pointerEvents = useTransform(stagePos, (pos) => {
-    const abs = Math.abs(getWrappedDelta(index, pos, total));
-    return abs > geometry.maxVisible ? 'none' : 'auto';
-  });
-
-  const handleSelectInactive = useCallback(() => {
-    onSelectIndex(index);
-  }, [index, onSelectIndex]);
-
-  return (
-    <motion.div
-      style={{
-        width: geometry.cardWidth,
-        marginLeft: -geometry.cardWidth / 2,
-        x,
-        z,
-        rotateY: prefersReducedMotion ? 0 : rotateY,
-        scale,
-        opacity,
-        zIndex,
-        pointerEvents,
-        transformStyle: 'preserve-3d',
-      }}
-      className="absolute top-2 left-1/2 origin-center will-change-transform"
-    >
-      <CategoryCard
-        category={category}
-        gameCount={gameCount}
-        featured={isActive}
-        isActive={isActive}
-        onSelectInactive={handleSelectInactive}
-      />
-    </motion.div>
-  );
+function resolveSectionBackground(bg: HomepageCategoriesConfig['backgroundStyle']): string {
+  switch (bg) {
+    case 'slate-dark':
+      return 'bg-[#100F0D]';
+    case 'gradient-subtle':
+      return 'bg-[linear-gradient(180deg,#100F0D_0%,#08090B_52%,#100F0D_100%)]';
+    case 'obsidian':
+    default:
+      return 'bg-[#08090B]';
+  }
 }
 
 export function FindYourKindOfFun({
   categories,
   games,
+  config,
   loading = false,
+  isPreview = false,
+  previewDevice = 'desktop',
 }: {
   categories: CategorySummary[];
   games: GameRegistryEntry[];
+  config?: HomepageCategoriesConfig | null;
   loading?: boolean;
+  isPreview?: boolean;
+  previewDevice?: 'desktop' | 'tablet' | 'mobile';
 }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const rotorRef = useRef<HTMLDivElement>(null);
+  const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const frameRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const veilRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const [tier, setTier] = useState<ViewportTier>('desktop');
 
+  const cfg: HomepageCategoriesConfig = useMemo(
+    () => config ?? createDefaultHomepageCategoriesConfig(categories, games),
+    [config, categories, games]
+  );
+
   useEffect(() => {
+    if (isPreview) {
+      setTier(previewDevice);
+      return;
+    }
     const updateTier = () => {
       const w = window.innerWidth;
       if (w < 640) setTier('mobile');
@@ -207,236 +107,482 @@ export function FindYourKindOfFun({
     updateTier();
     window.addEventListener('resize', updateTier);
     return () => window.removeEventListener('resize', updateTier);
-  }, []);
+  }, [isPreview, previewDevice]);
 
-  const ordered = useMemo(
-    () => [
-      ...EDITORIAL_ORDER.map((slug) => categories.find((c) => c.slug === slug)).filter(
-        (c): c is CategorySummary => Boolean(c)
-      ),
-      ...categories.filter((c) => !EDITORIAL_ORDER.includes(c.slug)),
-    ],
-    [categories]
-  );
+  // Real published game counts dynamically derived from database
+  const gameCountMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const g of games) {
+      if (g.status !== 'published') continue;
+      for (const c of g.categories) {
+        counts.set(c, (counts.get(c) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [games]);
 
-  const total = ordered.length;
+  const resolvedCards = useMemo<ResolvedCategoryCard[]>(() => {
+    const catBySlug = new Map(categories.map((c) => [c.slug, c]));
 
-  const getRealGameCount = useCallback(
-    (cat: CategorySummary): number | undefined => {
-      const matching = games.filter((g) => g.categories.includes(cat.slug)).length;
-      if (matching > 0) return matching;
-      if (typeof cat.gameCount === 'number' && cat.gameCount > 0) return cat.gameCount;
-      return undefined;
-    },
-    [games]
-  );
+    const buildCard = (
+      item: CategoryExplorerItem,
+      cat: CategorySummary,
+      count: number
+    ): ResolvedCategoryCard => {
+      const displayName = item.customName.trim() || cat.name;
+      const displayDescription = item.customDescription.trim() || cat.description;
+      const destination = item.destination.trim() || `/category/${cat.slug}`;
+      const illustrationSrc =
+        item.customIllustration.trim() || getDefaultCategoryIllustration(cat.slug);
+      return {
+        category: cat,
+        cmsItem: item,
+        displayName,
+        displayDescription,
+        destination,
+        illustrationSrc,
+        imagePositionX: item.imagePositionX,
+        imagePositionY: item.imagePositionY,
+        imageScale: item.imageScale,
+        altText:
+          item.altText.trim() ||
+          `${displayName} stylized 3D game category illustration`,
+        gameCount: count,
+      };
+    };
 
-  // Continuous stage rotational position + smooth spring animation control
-  const stagePos = useMotionValue(0);
-  const targetPosRef = useRef(0);
-  const activeAnimRef = useRef<ReturnType<typeof animate> | null>(null);
-  const userHasInteractedRef = useRef(false);
-  const lastScrollAdvanceRef = useRef(0);
+    const result: ResolvedCategoryCard[] = [];
+    const seen = new Set<string>();
+
+    for (const item of cfg.items) {
+      if (!item.enabled) continue;
+      const cat = catBySlug.get(item.categorySlug);
+      if (!cat || seen.has(cat.slug)) continue;
+      const count = gameCountMap.get(cat.slug) ?? cat.gameCount ?? 0;
+      if (count <= 0) continue;
+      seen.add(cat.slug);
+      result.push(buildCard(item, cat, count));
+    }
+
+    if (result.length === 0 && cfg.items.length === 0) {
+      for (const cat of categories) {
+        if (seen.has(cat.slug)) continue;
+        const count = gameCountMap.get(cat.slug) ?? cat.gameCount ?? 0;
+        if (count <= 0) continue;
+        seen.add(cat.slug);
+        result.push({
+          category: cat,
+          displayName: cat.name,
+          displayDescription: cat.description,
+          destination: `/category/${cat.slug}`,
+          illustrationSrc: getDefaultCategoryIllustration(cat.slug),
+          imagePositionX: 50,
+          imagePositionY: 50,
+          imageScale: 1,
+          altText: `${cat.name} stylized 3D game category illustration`,
+          gameCount: count,
+        });
+      }
+    }
+
+    return result;
+  }, [cfg.items, categories, gameCountMap]);
+
+  const total = resolvedCards.length;
+  const angleStep = total > 0 ? 360 / total : 360;
+
+  // Fixed, stable cylindrical geometry (never modified by cursor position)
+  const wheelMetrics = useMemo(() => {
+    const baseW = Math.max(300, Math.min(360, cfg.cardWidthDesktop || 316));
+    const baseH = Math.max(376, Math.min(440, cfg.cardHeightDesktop || 392));
+    const basePerspective = cfg.perspectiveDepth || 1180;
+
+    if (tier === 'mobile') {
+      const cardW = Math.round(baseW * 0.6);
+      const cardH = Math.round(baseH * 0.65);
+      const formulaR = computeBalancedRadius(cardW, total, 1.07);
+      return {
+        cardW,
+        cardH,
+        radius: formulaR,
+        perspective: Math.max(760, Math.round(basePerspective * 0.68)),
+        stageHeight: cardH + 98,
+        baseTiltX: -7.5,
+        basePerspectiveY: 22,
+        dragSensitivity: 0.36,
+        trackpadSensitivity: 0.28,
+      };
+    }
+    if (tier === 'tablet') {
+      const cardW = Math.round(baseW * 0.78);
+      const cardH = Math.round(baseH * 0.8);
+      const formulaR = computeBalancedRadius(cardW, total, 1.09);
+      return {
+        cardW,
+        cardH,
+        radius: formulaR,
+        perspective: Math.max(920, Math.round(basePerspective * 0.82)),
+        stageHeight: cardH + 124,
+        baseTiltX: -8,
+        basePerspectiveY: 20,
+        dragSensitivity: 0.3,
+        trackpadSensitivity: 0.24,
+      };
+    }
+
+    const formulaR = computeBalancedRadius(baseW, total, 1.1);
+    const radius = cfg.wheelRadiusDesktop
+      ? Math.max(formulaR - 20, Math.min(formulaR + 65, cfg.wheelRadiusDesktop))
+      : formulaR;
+
+    return {
+      cardW: baseW,
+      cardH: baseH,
+      radius,
+      perspective: basePerspective,
+      stageHeight: baseH + 148,
+      baseTiltX: -8.5,
+      basePerspectiveY: 19,
+      dragSensitivity: 0.26,
+      trackpadSensitivity: 0.22,
+    };
+  }, [
+    cfg.wheelRadiusDesktop,
+    cfg.cardWidthDesktop,
+    cfg.cardHeightDesktop,
+    cfg.perspectiveDepth,
+    tier,
+    total,
+  ]);
+
+  // One shared horizontal rotation state; rotates ONLY via arrows, mouse drag, horizontal trackpad, touch swipe, or keyboard arrows
+  const currentAngleRef = useRef(0);
+  const momentumVelRef = useRef(0);
+  const targetAngleRef = useRef<number | null>(null);
+  const targetSlotRef = useRef<number | null>(null);
+  const isDraggingRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const activeIdxRef = useRef(0);
+  const trackpadSnapTimerRef = useRef<number | null>(null);
+  const rafActiveRef = useRef(false);
+  const ensureLoopRef = useRef<() => void>(() => {});
 
   const [activeIndex, setActiveIndex] = useState(0);
 
-  useMotionValueEvent(stagePos, 'change', (latest) => {
-    if (total <= 0) return;
-    const nextIdx = modIndex(latest, total);
-    setActiveIndex((prev) => (prev === nextIdx ? prev : nextIdx));
+  const dragStateRef = useRef({
+    pointerId: -1,
+    active: false,
+    engaged: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    startAngle: 0,
+    lastTime: 0,
+    velocityDegPerSec: 0,
   });
 
-  // Vertical scroll-linked subtle orbital rotation (non-blocking — never hijacks vertical scroll)
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
+  // Pure static rotor transform + purely explicit horizontal rotateY(deg)
+  const applyWheelTransform = useCallback(
+    (deg: number) => {
+      if (rotorRef.current) {
+        rotorRef.current.style.transform = `translateZ(${-wheelMetrics.radius}px) rotateX(${wheelMetrics.baseTiltX}deg) rotateY(${(-deg).toFixed(3)}deg)`;
+      }
+      if (total <= 0) return;
 
-  const stagePitch = useTransform(scrollYProgress, [0, 0.5, 1], [3, 0, -3]);
-  const stageDriftYaw = useTransform(scrollYProgress, [0, 0.5, 1], [-4.5, 0, 4.5]);
-
-  useMotionValueEvent(scrollYProgress, 'change', (progress) => {
-    if (prefersReducedMotion || userHasInteractedRef.current || total <= 1) return;
-    // Rotate smoothly across up to 2.2 categories as the user scrolls past the section
-    const normalized = Math.max(0, Math.min(1, (progress - 0.24) / 0.54));
-    const maxAdvance = Math.min(2.2, total - 1);
-    const nextAdvance = normalized * maxAdvance;
-    lastScrollAdvanceRef.current = nextAdvance;
-    activeAnimRef.current?.stop();
-    stagePos.set(nextAdvance);
-    targetPosRef.current = nextAdvance;
-  });
-
-  const freezeScrollAdvance = useCallback(() => {
-    if (!userHasInteractedRef.current) {
-      userHasInteractedRef.current = true;
-      targetPosRef.current = stagePos.get();
-      lastScrollAdvanceRef.current = 0;
-    }
-  }, [stagePos]);
-
-  const animateToPos = useCallback(
-    (nextTarget: number) => {
-      activeAnimRef.current?.stop();
-      targetPosRef.current = nextTarget;
-
-      if (prefersReducedMotion) {
-        stagePos.set(nextTarget);
-        return;
+      const nearestSlot = Math.round(deg / angleStep);
+      const nextActive = modIndex(nearestSlot, total);
+      if (nextActive !== activeIdxRef.current) {
+        activeIdxRef.current = nextActive;
+        setActiveIndex(nextActive);
       }
 
-      activeAnimRef.current = animate(stagePos, nextTarget, {
-        type: 'spring',
-        stiffness: 185,
-        damping: 25,
-        mass: 0.9,
-      });
+      for (let i = 0; i < total; i++) {
+        const slotEl = slotRefs.current[i];
+        const frameEl = frameRefs.current[i];
+        const veilEl = veilRefs.current[i];
+        const baseTheta = i * angleStep;
+        const relDeg = normalizeAngle180(baseTheta - deg);
+        const absDeg = Math.abs(relDeg);
+        const rad = (relDeg * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const frontness = (cos + 1) * 0.5;
+
+        const extraYaw = Math.sin(rad) * 10;
+        const scale = 0.84 + 0.19 * Math.pow(frontness, 1.35);
+        const zBoost = frontness > 0.88 ? (frontness - 0.88) * 160 : 0;
+        const yLift = frontness > 0.88 ? -(frontness - 0.88) * 34 : (1 - frontness) * -8;
+
+        if (slotEl) {
+          slotEl.style.zIndex = String(Math.round(100 + cos * 85));
+        }
+        if (frameEl) {
+          frameEl.style.transform = `rotateY(${extraYaw.toFixed(2)}deg) translateZ(${zBoost.toFixed(1)}px) translateY(${yLift.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+        }
+        if (veilEl) {
+          const dimOpacity = absDeg < 16 ? 0 : Math.min(0.62, (1 - frontness) * 0.66);
+          veilEl.style.opacity = dimOpacity.toFixed(3);
+        }
+      }
     },
-    [prefersReducedMotion, stagePos]
+    [angleStep, total, wheelMetrics.baseTiltX, wheelMetrics.radius]
   );
 
-  const rotateBy = useCallback(
-    (stepDelta: number) => {
-      if (total <= 1) return;
-      freezeScrollAdvance();
-      const base = Math.round(targetPosRef.current);
-      animateToPos(base + stepDelta);
+  useEffect(() => {
+    applyWheelTransform(currentAngleRef.current);
+  }, [applyWheelTransform, total]);
+
+  // Demand-driven rAF loop: runs ONLY while settling momentum or animating an explicit snap, then stops cleanly!
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      let keepRunning = false;
+
+      if (!isDraggingRef.current) {
+        if (Math.abs(momentumVelRef.current) > 14) {
+          currentAngleRef.current += momentumVelRef.current * dt;
+          momentumVelRef.current *= Math.exp(-5.6 * dt);
+          if (Math.abs(momentumVelRef.current) <= 14) {
+            momentumVelRef.current = 0;
+            const nearest = Math.round(currentAngleRef.current / angleStep);
+            targetSlotRef.current = nearest;
+            targetAngleRef.current = nearest * angleStep;
+          }
+          applyWheelTransform(currentAngleRef.current);
+          keepRunning = true;
+        } else if (targetAngleRef.current !== null) {
+          const diff = targetAngleRef.current - currentAngleRef.current;
+          if (Math.abs(diff) < 0.06) {
+            currentAngleRef.current = targetAngleRef.current;
+            targetAngleRef.current = null;
+            targetSlotRef.current = null;
+          } else {
+            const easeSpeed = prefersReducedMotion ? 1 : Math.min(1, dt * 8.8);
+            currentAngleRef.current += diff * easeSpeed;
+            keepRunning = true;
+          }
+          applyWheelTransform(currentAngleRef.current);
+        }
+      }
+
+      if (keepRunning) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafActiveRef.current = false;
+      }
+    };
+
+    ensureLoopRef.current = () => {
+      if (rafActiveRef.current || total <= 0) return;
+      rafActiveRef.current = true;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    };
+
+    // If a target or velocity was already active when effect re-bound, resume settling
+    if (targetAngleRef.current !== null || Math.abs(momentumVelRef.current) > 14) {
+      ensureLoopRef.current();
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      rafActiveRef.current = false;
+    };
+  }, [angleStep, applyWheelTransform, prefersReducedMotion, total]);
+
+  const snapToDelta = useCallback(
+    (deltaSteps: number) => {
+      if (total <= 0) return;
+      momentumVelRef.current = 0;
+      const baseSlot =
+        targetSlotRef.current !== null
+          ? targetSlotRef.current
+          : Math.round(currentAngleRef.current / angleStep);
+      const nextSlot = baseSlot + deltaSteps;
+      targetSlotRef.current = nextSlot;
+      targetAngleRef.current = nextSlot * angleStep;
+      ensureLoopRef.current();
     },
-    [animateToPos, freezeScrollAdvance, total]
+    [angleStep, total]
   );
 
-  const rotateToIndex = useCallback(
-    (idx: number) => {
-      if (total <= 1) return;
-      freezeScrollAdvance();
-      const current = stagePos.get();
-      const delta = getWrappedDelta(idx, current, total);
-      animateToPos(Math.round(current + delta));
+  const rotateToCategoryIndex = useCallback(
+    (targetIdx: number) => {
+      if (total <= 0) return;
+      momentumVelRef.current = 0;
+      const curSlot =
+        targetSlotRef.current !== null
+          ? targetSlotRef.current
+          : Math.round(currentAngleRef.current / angleStep);
+      const curMod = modIndex(curSlot, total);
+      let diff = targetIdx - curMod;
+      if (diff > total / 2) diff -= total;
+      if (diff < -total / 2) diff += total;
+      const nextSlot = curSlot + diff;
+      targetSlotRef.current = nextSlot;
+      targetAngleRef.current = nextSlot * angleStep;
+      ensureLoopRef.current();
     },
-    [animateToPos, freezeScrollAdvance, stagePos, total]
+    [angleStep, total]
   );
 
-  // Horizontal wheel / trackpad gesture support without blocking normal vertical scroll
-  const wheelSnapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Window-bound drag & touch-swipe rotation (zero movement on ordinary cursor motion)
+  const dragSensitivityRef = useRef(wheelMetrics.dragSensitivity);
+  dragSensitivityRef.current = wheelMetrics.dragSensitivity;
+  const trackpadSensitivityRef = useRef(wheelMetrics.trackpadSensitivity);
+  trackpadSensitivityRef.current = wheelMetrics.trackpadSensitivity;
+  const applyRef = useRef(applyWheelTransform);
+  applyRef.current = applyWheelTransform;
 
+  const endWindowDrag = useCallback(
+    (pointerId: number, cancelled: boolean) => {
+      const st = dragStateRef.current;
+      if (!st.active || pointerId !== st.pointerId) return;
+      st.active = false;
+      isDraggingRef.current = false;
+      document.body.style.cursor = '';
+
+      if (st.engaged) {
+        st.engaged = false;
+        const clampedVel = cancelled
+          ? 0
+          : Math.max(-440, Math.min(440, st.velocityDegPerSec));
+        if (Math.abs(clampedVel) > 22) {
+          momentumVelRef.current = clampedVel;
+        } else {
+          momentumVelRef.current = 0;
+          const nearest = Math.round(currentAngleRef.current / angleStep);
+          targetSlotRef.current = nearest;
+          targetAngleRef.current = nearest * angleStep;
+        }
+        ensureLoopRef.current();
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 120);
+      }
+    },
+    [angleStep]
+  );
+
+  useEffect(() => {
+    const onWinPointerMove = (e: PointerEvent) => {
+      const st = dragStateRef.current;
+      if (!st.active || e.pointerId !== st.pointerId) return;
+
+      const dx = e.clientX - st.startX;
+      const dy = e.clientY - st.startY;
+
+      if (!st.engaged) {
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          // Vertical gesture — release drag and allow normal webpage scrolling
+          st.active = false;
+          return;
+        }
+        st.engaged = true;
+        isDraggingRef.current = true;
+        suppressClickRef.current = true;
+        document.body.style.cursor = 'grabbing';
+      }
+
+      const now = performance.now();
+      const dt = Math.max(0.008, (now - st.lastTime) / 1000);
+      const stepDeg = (e.clientX - st.lastX) * -dragSensitivityRef.current;
+      const instantVel = stepDeg / dt;
+      st.velocityDegPerSec = st.velocityDegPerSec * 0.45 + instantVel * 0.55;
+      st.lastX = e.clientX;
+      st.lastTime = now;
+
+      currentAngleRef.current = st.startAngle + dx * -dragSensitivityRef.current;
+      applyRef.current(currentAngleRef.current);
+    };
+
+    const onWinPointerUp = (e: PointerEvent) => endWindowDrag(e.pointerId, false);
+    const onWinPointerCancel = (e: PointerEvent) => endWindowDrag(e.pointerId, true);
+
+    window.addEventListener('pointermove', onWinPointerMove);
+    window.addEventListener('pointerup', onWinPointerUp);
+    window.addEventListener('pointercancel', onWinPointerCancel);
+
+    return () => {
+      window.removeEventListener('pointermove', onWinPointerMove);
+      window.removeEventListener('pointerup', onWinPointerUp);
+      window.removeEventListener('pointercancel', onWinPointerCancel);
+      document.body.style.cursor = '';
+    };
+  }, [endWindowDrag]);
+
+  // Intentional horizontal trackpad scroll rotates wheel; vertical scroll scrolls webpage normally
   useEffect(() => {
     const el = stageRef.current;
     if (!el || total <= 1) return;
 
-    const handleWheel = (e: WheelEvent) => {
-      const isHorizontalIntent =
-        Math.abs(e.deltaX) > Math.abs(e.deltaY) || (e.shiftKey && Math.abs(e.deltaY) > 0);
-      if (!isHorizontalIntent) return;
+    const onWheel = (e: WheelEvent) => {
+      const absX = Math.abs(e.deltaX);
+      const absY = Math.abs(e.deltaY);
+      // Ignore vertical or noisy micro-gestures so normal page scrolling is uninterrupted
+      if (absX < 3 || absX <= absY * 1.15) return;
 
       e.preventDefault();
-      freezeScrollAdvance();
-      activeAnimRef.current?.stop();
+      momentumVelRef.current = 0;
+      targetAngleRef.current = null;
+      targetSlotRef.current = null;
 
-      const rawDelta = e.shiftKey && Math.abs(e.deltaX) < 1 ? e.deltaY : e.deltaX;
-      const next = stagePos.get() + rawDelta / 250;
-      stagePos.set(next);
-      targetPosRef.current = next;
+      currentAngleRef.current += e.deltaX * trackpadSensitivityRef.current;
+      applyRef.current(currentAngleRef.current);
 
-      if (wheelSnapTimerRef.current) clearTimeout(wheelSnapTimerRef.current);
-      wheelSnapTimerRef.current = setTimeout(() => {
-        animateToPos(Math.round(stagePos.get()));
-      }, 130);
+      if (trackpadSnapTimerRef.current !== null) {
+        window.clearTimeout(trackpadSnapTimerRef.current);
+      }
+      trackpadSnapTimerRef.current = window.setTimeout(() => {
+        trackpadSnapTimerRef.current = null;
+        const nearest = Math.round(currentAngleRef.current / angleStep);
+        targetSlotRef.current = nearest;
+        targetAngleRef.current = nearest * angleStep;
+        ensureLoopRef.current();
+      }, 150);
     };
 
-    el.addEventListener('wheel', handleWheel, { passive: false });
+    const onTouchMove = (e: TouchEvent) => {
+      if (isDraggingRef.current && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+
     return () => {
-      el.removeEventListener('wheel', handleWheel);
-      if (wheelSnapTimerRef.current) clearTimeout(wheelSnapTimerRef.current);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchmove', onTouchMove);
+      if (trackpadSnapTimerRef.current !== null) {
+        window.clearTimeout(trackpadSnapTimerRef.current);
+        trackpadSnapTimerRef.current = null;
+      }
     };
-  }, [animateToPos, freezeScrollAdvance, stagePos, total]);
-
-  // Pointer click-and-drag + touch horizontal swipe
-  const dragStateRef = useRef({
-    active: false,
-    engaged: false,
-    pointerId: -1,
-    startX: 0,
-    startY: 0,
-    startPos: 0,
-    lastX: 0,
-    lastTime: 0,
-    velocity: 0,
-  });
-  const suppressClickRef = useRef(false);
-  const geometry = TIER_GEOMETRY[tier];
+  }, [angleStep, total]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (total <= 1 || e.button > 0) return;
-    if ((e.target as HTMLElement | null)?.closest('button')) return;
-    activeAnimRef.current?.stop();
+    if (total <= 1) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    momentumVelRef.current = 0;
+    targetAngleRef.current = null;
+    targetSlotRef.current = null;
+    const now = performance.now();
     dragStateRef.current = {
+      pointerId: e.pointerId,
       active: true,
       engaged: false,
-      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      startPos: stagePos.get(),
       lastX: e.clientX,
-      lastTime: performance.now(),
-      velocity: 0,
+      startAngle: currentAngleRef.current,
+      lastTime: now,
+      velocityDegPerSec: 0,
     };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragStateRef.current;
-    if (!state.active || e.pointerId !== state.pointerId) return;
-
-    const dx = e.clientX - state.startX;
-    const dy = e.clientY - state.startY;
-
-    if (!state.engaged) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx)) {
-        // Vertical scroll intent on touch device — release drag tracking
-        state.active = false;
-        return;
-      }
-      state.engaged = true;
-      suppressClickRef.current = true;
-      freezeScrollAdvance();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignore if capture is unsupported
-      }
-    }
-
-    const now = performance.now();
-    const dt = Math.max(8, now - state.lastTime);
-    state.velocity = (e.clientX - state.lastX) / dt;
-    state.lastX = e.clientX;
-    state.lastTime = now;
-
-    const nextPos = state.startPos - dx / geometry.dragStepPx;
-    stagePos.set(nextPos);
-    targetPosRef.current = nextPos;
-  };
-
-  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragStateRef.current;
-    if (!state.active || e.pointerId !== state.pointerId) return;
-    state.active = false;
-
-    if (state.engaged) {
-      state.engaged = false;
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // Ignore
-      }
-      const momentumSteps = Math.max(-1.2, Math.min(1.2, -state.velocity * 0.45));
-      animateToPos(Math.round(stagePos.get() + momentumSteps));
-      setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 60);
-    }
   };
 
   const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -449,216 +595,260 @@ export function FindYourKindOfFun({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      rotateBy(-1);
+      snapToDelta(-1);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      rotateBy(1);
+      snapToDelta(1);
     }
   };
 
-  const activeCategory = ordered[activeIndex] ?? ordered[0];
+  if (!cfg.isEnabled && !isPreview) {
+    return null;
+  }
+
+  const activeCategory = resolvedCards[activeIndex] ?? resolvedCards[0];
+  const animateEntrance = !prefersReducedMotion && !isPreview && cfg.animationIntensity !== 'minimal';
+  const spacingCls = isPreview ? 'py-8' : resolveSectionSpacing(cfg.sectionSpacing);
+  const bgCls = resolveSectionBackground(cfg.backgroundStyle);
 
   return (
     <section
       ref={sectionRef}
       id="categories"
       aria-labelledby="find-your-kind-of-fun-heading"
-      className="py-16 lg:py-22 bg-[#100F0D] border-b border-[#29221D] overflow-x-clip"
+      className={`${bgCls} border-b border-[#29221D] scroll-mt-20 overflow-x-clip ${spacingCls}`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
-        {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-2.5 max-w-2xl">
-            <div className="inline-flex items-center px-3 py-1 rounded-lg bg-[#141210] border border-[#6E3218] text-[11px] font-extrabold uppercase tracking-widest text-[#A75A32]">
-              EXPLORE YOUR PLAY STYLE
-            </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16">
+        {/* Swiss Editorial Section Header */}
+        <motion.div
+          initial={animateEntrance ? { opacity: 0, y: 20 } : false}
+          whileInView={animateEntrance ? { opacity: 1, y: 0 } : undefined}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.52, ease: SWISS_EASE }}
+          className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#29221D] pb-7 sm:pb-9"
+        >
+          <div className="space-y-3 max-w-2xl">
+            {cfg.eyebrowText.trim() && (
+              <div className="flex items-center gap-3">
+                <span className="w-7 h-[1.5px] bg-[#A75A32]" aria-hidden="true" />
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.26em] text-[#A75A32]">
+                  {cfg.eyebrowText}
+                </span>
+              </div>
+            )}
 
-            <div className="flex items-center gap-3">
-              <h2
-                id="find-your-kind-of-fun-heading"
-                className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#F5F2EF] tracking-tight"
-              >
-                Find Your Kind of Fun
-              </h2>
-              <CategoryController3D />
-            </div>
+            <h2
+              id="find-your-kind-of-fun-heading"
+              className={`font-black text-[#F5F2EF] tracking-[-0.03em] leading-[0.98] ${
+                tier === 'mobile'
+                  ? 'text-3xl sm:text-4xl'
+                  : 'text-4xl sm:text-5xl lg:text-[3.5rem]'
+              }`}
+            >
+              {cfg.heading}
+            </h2>
+          </div>
 
-            <p className="text-sm sm:text-base text-[#A49B93] leading-relaxed">
-              From thrilling adventures to relaxing puzzles, discover the games that match your mood.
+          <Link
+            href={isPreview ? '#' : cfg.viewAllHref}
+            onClick={isPreview ? (e) => e.preventDefault() : undefined}
+            className="group inline-flex items-center gap-2.5 self-start md:self-auto pb-1.5 border-b border-[#6E3218] hover:border-[#A75A32] text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#F5F2EF] hover:text-[#A75A32] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
+          >
+            <span>{cfg.viewAllLabel}</span>
+            <ArrowRight className="w-4 h-4 text-[#A75A32] transition-transform duration-300 group-hover:translate-x-1.5" />
+          </Link>
+        </motion.div>
+
+        {/* Stable Physical 3D Cylindrical Wheel Structure */}
+        {loading ? (
+          <div className="h-[440px] rounded-2xl bg-[#141210] border border-[#29221D] animate-pulse" />
+        ) : resolvedCards.length === 0 ? (
+          <div className="rounded-2xl bg-[#141210] border border-[#29221D] p-12 text-center space-y-2">
+            <p className="text-sm font-bold text-[#F5F2EF]">No active categories configured</p>
+            <p className="text-xs text-[#A49B93]">
+              Enable categories with published games inside Website Management.
             </p>
           </div>
-
-          {!loading && ordered.length > 1 && (
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => rotateBy(-1)}
-                aria-label="Previous category"
-                className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] hover:bg-[#1D1814] text-[#F5F2EF] hover:text-[#A75A32] shadow-sm flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] cursor-pointer"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => rotateBy(1)}
-                aria-label="Next category"
-                className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#6E3218] hover:bg-[#1D1814] text-[#F5F2EF] hover:text-[#A75A32] shadow-sm flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* 3D Curved Rotating Carousel Stage */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="rounded-[1.75rem] bg-[#141210] border border-[#29221D] overflow-hidden animate-pulse"
-              >
-                <div className="aspect-[16/10] bg-[#08090B]" />
-                <div className="p-5 space-y-2.5">
-                  <div className="h-5 w-1/2 rounded-lg bg-[#29221D]" />
-                  <div className="h-4 w-5/6 rounded-lg bg-[#29221D]/70" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : ordered.length > 0 ? (
-          <div className="space-y-6">
-            <div
-              ref={stageRef}
-              role="region"
-              aria-roledescription="carousel"
-              aria-label="3D rotating game category showcase"
-              tabIndex={0}
-              onKeyDown={handleKeyDown}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={finishDrag}
-              onPointerCancel={finishDrag}
-              onClickCapture={handleClickCapture}
-              style={{
-                height: geometry.stageHeight,
-                perspective: tier === 'mobile' ? 1050 : 1450,
-              }}
-              className="relative w-full overflow-visible touch-pan-y select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] rounded-3xl"
-            >
-              {/* Subtle Copper 3D Turntable Pedestal Arc */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-6 sm:inset-x-16 bottom-3 h-24 rounded-[100%] bg-[#6E3218]/20 blur-2xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-4 w-[min(86%,780px)] h-10 rounded-[100%] border border-[#6E3218]/50 bg-gradient-to-b from-[#141210]/85 to-[#08090B]/70 shadow-[inset_0_2px_8px_rgba(110,50,24,0.2)]"
-              />
-
-              {/* Curved 3D Stage */}
-              <motion.div
-                key={tier}
-                style={
-                  prefersReducedMotion
-                    ? { transformStyle: 'preserve-3d' }
-                    : {
-                        transformStyle: 'preserve-3d',
-                        rotateX: stagePitch,
-                        rotateY: stageDriftYaw,
-                      }
-                }
-                className="relative w-full h-full"
-              >
-                {ordered.map((cat, idx) => (
-                  <CarouselSlot
-                    key={cat.id}
-                    category={cat}
-                    index={idx}
-                    total={total}
-                    gameCount={getRealGameCount(cat)}
-                    stagePos={stagePos}
-                    geometry={geometry}
-                    isActive={idx === activeIndex}
-                    prefersReducedMotion={prefersReducedMotion}
-                    onSelectIndex={rotateToIndex}
-                  />
-                ))}
-              </motion.div>
-
-              {/* Floating Side Navigation Controls (Desktop & Tablet) */}
-              {ordered.length > 1 && (
+        ) : (
+          <motion.div
+            initial={animateEntrance ? { opacity: 0, scale: 0.96 } : false}
+            whileInView={animateEntrance ? { opacity: 1, scale: 1 } : undefined}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.58, ease: SWISS_EASE }}
+            className="space-y-10 sm:space-y-12"
+          >
+            {/* Outer Framed Wrapper with Arrow Controls Outside the Wheel */}
+            <div className="relative max-w-6xl mx-auto px-0 sm:px-14 lg:px-16">
+              {total > 1 && (
                 <>
                   <button
                     type="button"
-                    onClick={() => rotateBy(-1)}
-                    aria-label="Rotate to previous category"
-                    className="hidden md:flex items-center justify-center w-11 h-11 rounded-2xl bg-[#141210]/95 backdrop-blur-sm border border-[#6E3218] hover:border-[#A75A32] text-[#F5F2EF] hover:bg-[#6E3218] shadow-[0_10px_24px_-6px_rgba(0,0,0,0.75)] absolute left-2 lg:left-4 top-1/2 -translate-y-1/2 z-50 transition-all cursor-pointer"
+                    onClick={() => snapToDelta(-1)}
+                    aria-label="Rotate wheel to previous category"
+                    className="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-[220] w-11 h-11 lg:w-12 lg:h-12 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#A75A32] text-[#F5F2EF] hover:text-[#A75A32] shadow-[0_14px_30px_rgba(0,0,0,0.85)] items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => rotateBy(1)}
-                    aria-label="Rotate to next category"
-                    className="hidden md:flex items-center justify-center w-11 h-11 rounded-2xl bg-[#141210]/95 backdrop-blur-sm border border-[#6E3218] hover:border-[#A75A32] text-[#F5F2EF] hover:bg-[#6E3218] shadow-[0_10px_24px_-6px_rgba(0,0,0,0.75)] absolute right-2 lg:right-4 top-1/2 -translate-y-1/2 z-50 transition-all cursor-pointer"
+                    onClick={() => snapToDelta(1)}
+                    aria-label="Rotate wheel to next category"
+                    className="hidden sm:flex absolute right-0 top-1/2 -translate-y-1/2 z-[220] w-11 h-11 lg:w-12 lg:h-12 rounded-xl bg-[#141210] border border-[#29221D] hover:border-[#A75A32] text-[#F5F2EF] hover:text-[#A75A32] shadow-[0_14px_30px_rgba(0,0,0,0.85)] items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32]"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
                 </>
               )}
+
+              <div
+                ref={stageRef}
+                role="region"
+                aria-roledescription="carousel"
+                aria-label="360-degree 3D rotating category wheel"
+                tabIndex={0}
+                onKeyDown={handleKeyDown}
+                onDragStart={(e) => e.preventDefault()}
+                onPointerDown={handlePointerDown}
+                onClickCapture={handleClickCapture}
+                style={{
+                  height: wheelMetrics.stageHeight,
+                  perspective: `${wheelMetrics.perspective}px`,
+                  perspectiveOrigin: `50% ${wheelMetrics.basePerspectiveY}%`,
+                }}
+                className="relative w-full flex items-center justify-center overflow-visible touch-pan-y select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] rounded-3xl"
+              >
+                {/* Grounded Studio Floor Ambient Shadow */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-10 sm:inset-x-20 bottom-2 h-20 rounded-[100%] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.9)_0%,rgba(8,9,11,0)_72%)] blur-xl"
+                />
+
+                {/* Connected 3D Cylindrical Drum Rotor (stable transform, only horizontal rotateY changes) */}
+                <div
+                  ref={rotorRef}
+                  style={{
+                    width: wheelMetrics.cardW,
+                    height: wheelMetrics.cardH,
+                    transformStyle: 'preserve-3d',
+                    transformOrigin: '50% 50% 0px',
+                    transform: `translateZ(${-wheelMetrics.radius}px) rotateX(${wheelMetrics.baseTiltX}deg) rotateY(0deg)`,
+                  }}
+                  className="relative will-change-transform"
+                >
+                  {/* Cylindrical Lower Orbital Ring */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: wheelMetrics.radius * 2.04,
+                      height: wheelMetrics.radius * 2.04,
+                      left: '50%',
+                      top: '50%',
+                      marginLeft: -wheelMetrics.radius * 1.02,
+                      marginTop: -wheelMetrics.radius * 1.02,
+                      transform: `translateY(${wheelMetrics.cardH * 0.55}px) rotateX(90deg)`,
+                      transformStyle: 'preserve-3d',
+                    }}
+                    className="pointer-events-none absolute rounded-full border border-[#6E3218]/35 bg-[radial-gradient(circle_at_center,rgba(8,9,11,0.95)_36%,rgba(20,18,16,0.75)_72%,rgba(110,50,24,0.1)_96%,transparent_100%)]"
+                  >
+                    <div className="absolute inset-8 rounded-full border border-[#29221D]/75" />
+                  </div>
+
+                  {/* Cylindrical Crown Ring */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: wheelMetrics.radius * 1.98,
+                      height: wheelMetrics.radius * 1.98,
+                      left: '50%',
+                      top: '50%',
+                      marginLeft: -wheelMetrics.radius * 0.99,
+                      marginTop: -wheelMetrics.radius * 0.99,
+                      transform: `translateY(${-wheelMetrics.cardH * 0.53}px) rotateX(90deg)`,
+                    }}
+                    className="pointer-events-none absolute rounded-full border border-[#29221D]/55"
+                  />
+
+                  {/* 3D Category Panels */}
+                  {resolvedCards.map((entry, idx) => {
+                    const theta = idx * angleStep;
+                    const isActive = idx === activeIndex;
+                    return (
+                      <div
+                        key={entry.category.slug}
+                        ref={(el) => {
+                          slotRefs.current[idx] = el;
+                        }}
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          top: 0,
+                          width: wheelMetrics.cardW,
+                          height: wheelMetrics.cardH,
+                          transformStyle: 'preserve-3d',
+                          transform: `rotateY(${theta}deg) translateZ(${wheelMetrics.radius}px)`,
+                        }}
+                      >
+                        <WheelCategoryCard
+                          entry={entry}
+                          width={wheelMetrics.cardW}
+                          height={wheelMetrics.cardH}
+                          isActive={isActive}
+                          shadowIntensity={cfg.shadowIntensity}
+                          isPreview={isPreview}
+                          compact={tier === 'mobile'}
+                          onSelectInactive={() => rotateToCategoryIndex(idx)}
+                          cardFrameRef={(el) => {
+                            frameRefs.current[idx] = el;
+                          }}
+                          veilRef={(el) => {
+                            veilRefs.current[idx] = el;
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Category Quick-Jump Dial & Interaction Hint */}
-            <div className="flex flex-col items-center gap-3">
-              <div
-                role="tablist"
-                aria-label="Choose a category"
-                className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
-              >
-                {ordered.map((cat, idx) => {
-                  const selected = idx === activeIndex;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => rotateToIndex(idx)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A75A32] ${
-                        selected
-                          ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/60 shadow-[0_3px_0_#321509]'
-                          : 'bg-[#141210] text-[#A49B93] border border-[#29221D] hover:border-[#6E3218] hover:text-[#F5F2EF]'
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Active Category Title & Short Description Below Wheel (No Filter Buttons) */}
+            <div className="flex flex-col items-center gap-4 text-center max-w-xl mx-auto">
+              {total > 1 && (
+                <div className="flex sm:hidden items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => snapToDelta(-1)}
+                    aria-label="Rotate wheel to previous category"
+                    className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] text-[#F5F2EF] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#A49B93] tabular-nums">
+                    {activeIndex + 1} / {total}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => snapToDelta(1)}
+                    aria-label="Rotate wheel to next category"
+                    className="w-10 h-10 rounded-xl bg-[#141210] border border-[#29221D] text-[#F5F2EF] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
 
               {activeCategory && (
-                <p
-                  aria-live="polite"
-                  className="text-xs text-[#A49B93] font-medium text-center"
-                >
-                  Focused:{' '}
-                  <span className="font-bold text-[#A75A32]">{activeCategory.name}</span>
-                  {' · '}
-                  <span className="hidden sm:inline">Drag, scroll sideways, or use arrow keys to rotate</span>
-                  <span className="sm:hidden">Swipe or tap a category to rotate</span>
-                </p>
+                <div className="space-y-2">
+                  <h3 className="text-xl sm:text-2xl font-black tracking-[-0.02em] text-[#F5F2EF]">
+                    {activeCategory.displayName}
+                  </h3>
+                  <p className="text-sm text-[#A49B93] leading-relaxed">
+                    {activeCategory.displayDescription}
+                  </p>
+                </div>
               )}
             </div>
-          </div>
-        ) : (
-          <div className="rounded-[1.75rem] bg-[#141210] border border-[#29221D] p-10 text-center space-y-2">
-            <Compass className="w-8 h-8 text-[#A75A32] mx-auto" />
-            <p className="font-bold text-[#F5F2EF]">Categories are loading</p>
-            <p className="text-sm text-[#A49B93]">
-              Browse all games from our catalog while categories initialize.
-            </p>
-          </div>
+          </motion.div>
         )}
       </div>
     </section>

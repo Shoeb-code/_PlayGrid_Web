@@ -18,6 +18,7 @@ import {
   EndSessionSchema,
   ForgotPasswordSchema,
   GameQuerySchema,
+  HomepageCategoriesUpdateSchema,
   HomepageHeroUpdateSchema,
   HomepagePopularUpdateSchema,
   JoinRoomCodeSchema,
@@ -749,6 +750,53 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     const restored = store.restoreHomepagePopularRevision(revisionId);
     if (!restored) {
       return reply.status(404).send({ error: 'Popular Right Now revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE FIND YOUR KIND OF FUN (CATEGORIES EXPLORER) CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/categories', async () => {
+    return { categoriesConfig: store.getPublishedHomepageCategories() };
+  });
+
+  app.get('/api/admin/cms/categories', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepageCategoriesState();
+  });
+
+  app.put('/api/admin/cms/categories', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepageCategoriesUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid categories configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepageCategoriesDraft(parsed.data);
+    return { categoriesConfig: saved };
+  });
+
+  app.post('/api/admin/cms/categories/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepageCategoriesUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepageCategoriesUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid categories configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepageCategories(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/categories/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepageCategoriesRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Categories revision not found' });
     }
     return { draft: restored };
   });

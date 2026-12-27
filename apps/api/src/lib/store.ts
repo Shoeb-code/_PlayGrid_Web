@@ -9,6 +9,7 @@ import {
 } from '@playgrid/game-registry';
 import {
   createDefaultHomepageHeroConfig,
+  createDefaultHomepagePopularConfig,
   type AchievementItem,
   type AdminAnalytics,
   type CategorySummary,
@@ -18,6 +19,9 @@ import {
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
   type HomepageHeroRevision,
+  type HomepagePopularAdminState,
+  type HomepagePopularConfig,
+  type HomepagePopularRevision,
   type LeaderboardEntry,
   type RoomSummary,
   type UploadedMediaAsset,
@@ -58,6 +62,11 @@ export interface StoredStoreData {
     draft: HomepageHeroConfig;
     published: HomepageHeroConfig | null;
     revisions: HomepageHeroRevision[];
+  };
+  homepagePopular?: {
+    draft: HomepagePopularConfig;
+    published: HomepagePopularConfig | null;
+    revisions: HomepagePopularRevision[];
   };
   mediaAssets: UploadedMediaAsset[];
 }
@@ -127,7 +136,7 @@ function createInitialStoreData(): StoredStoreData {
         gameId: 'game-apex-circuit-3d',
         gameSlug: 'apex-circuit-3d',
         gameTitle: 'Apex Circuit 3D',
-        gameThumbnail: '/thumbnails/apex-circuit-3d.svg',
+        gameThumbnail: '/thumbnails/apex-circuit-3d.webp',
         startedAt: new Date(Date.now() - 3600_000).toISOString(),
         endedAt: new Date(Date.now() - 3100_000).toISOString(),
         durationSeconds: 500,
@@ -139,7 +148,7 @@ function createInitialStoreData(): StoredStoreData {
         gameId: 'game-strike-sector-arena',
         gameSlug: 'strike-sector-arena',
         gameTitle: 'Strike Sector Arena',
-        gameThumbnail: '/thumbnails/strike-sector-arena.svg',
+        gameThumbnail: '/thumbnails/strike-sector-arena.webp',
         startedAt: new Date(Date.now() - 7200_000).toISOString(),
         endedAt: new Date(Date.now() - 6800_000).toISOString(),
         durationSeconds: 400,
@@ -246,6 +255,11 @@ function createInitialStoreData(): StoredStoreData {
     homepageHero: {
       draft: createDefaultHomepageHeroConfig(now),
       published: createDefaultHomepageHeroConfig(now),
+      revisions: [],
+    },
+    homepagePopular: {
+      draft: createDefaultHomepagePopularConfig(CORE_GAME_REGISTRY, now),
+      published: createDefaultHomepagePopularConfig(CORE_GAME_REGISTRY, now),
       revisions: [],
     },
     mediaAssets: [
@@ -922,5 +936,113 @@ export class LocalDataStore {
       return true;
     }
     return false;
+  }
+
+  public syncHomepagePopularDefaults(): void {
+    const now = new Date().toISOString();
+    let changed = false;
+    if (!this.data.homepagePopular) {
+      const def = createDefaultHomepagePopularConfig(this.data.games, now);
+      this.data.homepagePopular = {
+        draft: def,
+        published: structuredClone(def),
+        revisions: [],
+      };
+      changed = true;
+    } else if (
+      this.data.homepagePopular.draft.items.length === 0 &&
+      this.data.games.length > 0
+    ) {
+      const def = createDefaultHomepagePopularConfig(this.data.games, now);
+      this.data.homepagePopular.draft.items = def.items;
+      if (this.data.homepagePopular.published && this.data.homepagePopular.published.items.length === 0) {
+        this.data.homepagePopular.published.items = structuredClone(def.items);
+      }
+      changed = true;
+    }
+    if (changed) {
+      this.persist();
+    }
+  }
+
+  public getPublishedHomepagePopular(): HomepagePopularConfig | null {
+    this.syncHomepagePopularDefaults();
+    return this.data.homepagePopular?.published
+      ? structuredClone(this.data.homepagePopular.published)
+      : null;
+  }
+
+  public getAdminHomepagePopularState(): HomepagePopularAdminState {
+    this.syncHomepageHeroDefaults();
+    this.syncHomepagePopularDefaults();
+    return {
+      draft: structuredClone(this.data.homepagePopular!.draft),
+      published: this.data.homepagePopular?.published
+        ? structuredClone(this.data.homepagePopular.published)
+        : null,
+      revisions: structuredClone(this.data.homepagePopular!.revisions),
+      mediaLibrary: structuredClone(this.data.mediaAssets),
+    };
+  }
+
+  public saveHomepagePopularDraft(
+    patch: Omit<HomepagePopularConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>
+  ): HomepagePopularConfig {
+    this.syncHomepagePopularDefaults();
+    const cur = this.data.homepagePopular!.draft;
+    const updated: HomepagePopularConfig = {
+      ...cur,
+      ...structuredClone(patch),
+      id: cur.id,
+      createdAt: cur.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepagePopular!.draft = updated;
+    this.persist();
+    return structuredClone(updated);
+  }
+
+  public publishHomepagePopular(
+    savedBy: string,
+    draftOverride?: Omit<HomepagePopularConfig, 'id' | 'createdAt' | 'updatedAt' | 'publishedAt'>,
+    note?: string
+  ): HomepagePopularAdminState {
+    this.syncHomepagePopularDefaults();
+    if (draftOverride) {
+      this.saveHomepagePopularDraft(draftOverride);
+    }
+    const now = new Date().toISOString();
+    if (this.data.homepagePopular!.published) {
+      this.data.homepagePopular!.revisions.unshift({
+        id: `poprev-${randomUUID().slice(0, 8)}`,
+        config: structuredClone(this.data.homepagePopular!.published),
+        savedAt: now,
+        savedBy,
+        note: note ?? 'Previous published Popular Right Now configuration',
+      });
+      this.data.homepagePopular!.revisions = this.data.homepagePopular!.revisions.slice(0, 15);
+    }
+    const published: HomepagePopularConfig = {
+      ...structuredClone(this.data.homepagePopular!.draft),
+      updatedAt: now,
+      publishedAt: now,
+    };
+    this.data.homepagePopular!.draft = structuredClone(published);
+    this.data.homepagePopular!.published = published;
+    this.persist();
+    return this.getAdminHomepagePopularState();
+  }
+
+  public restoreHomepagePopularRevision(revisionId: string): HomepagePopularConfig | null {
+    this.syncHomepagePopularDefaults();
+    const rev = this.data.homepagePopular!.revisions.find((r) => r.id === revisionId);
+    if (!rev) return null;
+    const restored: HomepagePopularConfig = {
+      ...structuredClone(rev.config),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.homepagePopular!.draft = restored;
+    this.persist();
+    return structuredClone(restored);
   }
 }

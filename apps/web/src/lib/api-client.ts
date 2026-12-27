@@ -7,6 +7,7 @@ import {
 } from '@playgrid/game-registry';
 import {
   createDefaultHomepageHeroConfig,
+  createDefaultHomepagePopularConfig,
   type AchievementItem,
   type AdminAnalytics,
   type CategorySummary,
@@ -15,6 +16,8 @@ import {
   type GameSessionRecord,
   type HomepageHeroAdminState,
   type HomepageHeroConfig,
+  type HomepagePopularAdminState,
+  type HomepagePopularConfig,
   type LeaderboardEntry,
   type RoomSummary,
   type UploadedMediaAsset,
@@ -211,6 +214,20 @@ export async function fetchPublishedHeroSafe(): Promise<HomepageHeroConfig> {
   }
 }
 
+export async function fetchPublishedPopularSafe(
+  fallbackGames: GameRegistryEntry[] = CORE_GAME_REGISTRY
+): Promise<HomepagePopularConfig> {
+  try {
+    const res = await apiFetch<{ popular: HomepagePopularConfig | null }>('/api/cms/popular', {
+      cache: 'no-store',
+    });
+    if (res.popular) return res.popular;
+    return createDefaultHomepagePopularConfig(fallbackGames);
+  } catch {
+    return createDefaultHomepagePopularConfig(fallbackGames);
+  }
+}
+
 export type ProfilePayload = {
   user: UserProfile;
   favorites: GameRegistryEntry[];
@@ -222,4 +239,10 @@ export type ProfilePayload = {
 export type AdminAnalyticsPayload = { analytics: AdminAnalytics };
 export type AdminSubmissionsPayload = { submissions: DeveloperSubmission[] };
 export type RoomPayload = { room: RoomSummary };
-export type { HomepageHeroAdminState, HomepageHeroConfig, UploadedMediaAsset };
+export type {
+  HomepageHeroAdminState,
+  HomepageHeroConfig,
+  HomepagePopularAdminState,
+  HomepagePopularConfig,
+  UploadedMediaAsset,
+};

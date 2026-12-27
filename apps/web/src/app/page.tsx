@@ -5,6 +5,7 @@ import {
   fetchGamesSafe,
   fetchLeaderboardSafe,
   fetchPublishedHeroSafe,
+  fetchPublishedPopularSafe,
 } from '@/lib/api-client';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,7 @@ export default async function HomePage() {
     fetchLeaderboardSafe('global', undefined, 10),
     fetchPublishedHeroSafe(),
   ]);
+  const popular = await fetchPublishedPopularSafe(gamesRes.items);
 
   return (
     <HomeClient
@@ -23,6 +25,7 @@ export default async function HomePage() {
       categories={categories}
       leaderboard={leaderboard}
       hero={hero}
+      popular={popular}
     />
   );
 }

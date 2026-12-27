@@ -296,3 +296,107 @@ export function createDefaultHomepageHeroConfig(nowIso = new Date().toISOString(
     publishedAt: nowIso,
   };
 }
+
+export type PopularLayoutPreset = 'swiss-editorial' | 'cinematic-split' | 'gallery-asymmetric';
+export type PopularSpacingPreset = 'compact' | 'editorial' | 'spacious';
+export type PopularFeaturedSize = 'lg' | 'xl';
+export type PopularAspectPreset = '16/10' | '16/9' | '4/3';
+export type PopularAnimationIntensity = 'minimal' | 'cinematic' | 'dynamic';
+export type PopularHoverStyle = 'subtle-lift' | 'copper-glow' | 'depth-tilt';
+
+export interface PopularRightNowGameItem {
+  gameId: string;
+  gameSlug: string;
+  enabled: boolean;
+  isFeatured: boolean;
+  badgeLabel: string;
+  customThumbnailDesktop: string;
+  customThumbnailMobile: string;
+  focalX: number;
+  focalY: number;
+  altText: string;
+}
+
+export interface HomepagePopularConfig {
+  id: string;
+  isEnabled: boolean;
+  eyebrowText: string;
+  heading: string;
+  supportingText: string;
+  viewAllLabel: string;
+  viewAllHref: string;
+  layoutPreset: PopularLayoutPreset;
+  spacingPreset: PopularSpacingPreset;
+  featuredSize: PopularFeaturedSize;
+  secondaryAspect: PopularAspectPreset;
+  animationIntensity: PopularAnimationIntensity;
+  enableParallax: boolean;
+  hoverEffect: PopularHoverStyle;
+  items: PopularRightNowGameItem[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export interface HomepagePopularRevision {
+  id: string;
+  config: HomepagePopularConfig;
+  savedAt: string;
+  savedBy: string;
+  note?: string;
+}
+
+export interface HomepagePopularAdminState {
+  draft: HomepagePopularConfig;
+  published: HomepagePopularConfig | null;
+  revisions: HomepagePopularRevision[];
+  mediaLibrary: UploadedMediaAsset[];
+}
+
+export function createDefaultHomepagePopularConfig(
+  games: GameRegistryEntry[] = [],
+  nowIso = new Date().toISOString()
+): HomepagePopularConfig {
+  const candidates = games
+    .filter((g) => g.status === 'published')
+    .sort((a, b) => {
+      const scoreA = (a.trending ? 100000 : 0) + (a.featured ? 50000 : 0) + a.playCount;
+      const scoreB = (b.trending ? 100000 : 0) + (b.featured ? 50000 : 0) + b.playCount;
+      return scoreB - scoreA;
+    })
+    .slice(0, 5);
+
+  const items: PopularRightNowGameItem[] = candidates.map((g, idx) => ({
+    gameId: g.id,
+    gameSlug: g.slug,
+    enabled: true,
+    isFeatured: idx === 0,
+    badgeLabel: idx === 0 ? 'FEATURED' : g.trending ? 'TRENDING' : '',
+    customThumbnailDesktop: '',
+    customThumbnailMobile: '',
+    focalX: 50,
+    focalY: 45,
+    altText: `${g.title} — ${g.primaryCategory.replace('-', ' ')} key art`,
+  }));
+
+  return {
+    id: 'popular-homepage-default',
+    isEnabled: true,
+    eyebrowText: 'DISCOVER YOUR NEXT GAME',
+    heading: 'Popular Right Now.',
+    supportingText: 'Curated worlds with high-craft 3D key art and instant browser play.',
+    viewAllLabel: 'View All Games',
+    viewAllHref: '/games?sort=popular',
+    layoutPreset: 'swiss-editorial',
+    spacingPreset: 'editorial',
+    featuredSize: 'xl',
+    secondaryAspect: '16/10',
+    animationIntensity: 'cinematic',
+    enableParallax: true,
+    hoverEffect: 'depth-tilt',
+    items,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    publishedAt: nowIso,
+  };
+}

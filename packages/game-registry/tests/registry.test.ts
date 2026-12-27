@@ -72,18 +72,20 @@ describe('Game Registry', () => {
     expect(similarToApex.some((g) => getCanonicalGameKey(g) === getCanonicalGameKey(apex!))).toBe(false);
   });
 
-  it('maps every game thumbnail to its own existing public SVG asset', () => {
+  it('maps every game thumbnail to its own existing public 3D WebP key art asset', () => {
     const publicDir = path.resolve(__dirname, '../../../apps/web/public');
     for (const game of CORE_GAME_REGISTRY) {
-      expect(game.thumbnail).toBe(`/thumbnails/${game.slug}.svg`);
+      expect(game.thumbnail).toBe(`/thumbnails/${game.slug}.webp`);
       if (game.bannerImage) {
         const bannerPath = path.join(publicDir, game.bannerImage.replace(/^\//, ''));
         expect(fs.existsSync(bannerPath)).toBe(true);
       }
       const thumbPath = path.join(publicDir, game.thumbnail.replace(/^\//, ''));
       expect(fs.existsSync(thumbPath), `Missing thumbnail file for ${game.slug}`).toBe(true);
-      const svg = fs.readFileSync(thumbPath, 'utf8');
-      expect(svg).toContain('<svg');
+      const buf = fs.readFileSync(thumbPath);
+      expect(buf.subarray(0, 4).toString('ascii')).toBe('RIFF');
+      expect(buf.subarray(8, 12).toString('ascii')).toBe('WEBP');
+      expect(buf.byteLength).toBeGreaterThan(10_000);
     }
   });
 });

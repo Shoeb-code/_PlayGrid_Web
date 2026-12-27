@@ -117,6 +117,7 @@ export function GameThumbnailImage({
   loading = 'lazy',
   compact = false,
   motionStyle,
+  style,
 }: {
   src?: string | null;
   slug?: string;
@@ -128,9 +129,10 @@ export function GameThumbnailImage({
   loading?: 'eager' | 'lazy';
   compact?: boolean;
   motionStyle?: MotionStyle;
+  style?: React.CSSProperties;
 }) {
   const cleanSrc = src?.trim() || '';
-  const slugFallbackSrc = slug ? `/thumbnails/${slug}.svg` : '';
+  const slugFallbackSrc = slug ? `/thumbnails/${slug}.webp` : '';
 
   const [phase, setPhase] = useState<'primary' | 'slug_retry' | 'fallback'>(() =>
     cleanSrc ? 'primary' : slugFallbackSrc ? 'slug_retry' : 'fallback'
@@ -157,7 +159,7 @@ export function GameThumbnailImage({
           src={activeUrl}
           alt={alt ?? title}
           loading={loading}
-          style={motionStyle}
+          style={{ ...(style ?? {}), ...motionStyle }}
           onError={handleError}
           className={className}
         />
@@ -168,6 +170,7 @@ export function GameThumbnailImage({
         src={activeUrl}
         alt={alt ?? title}
         loading={loading}
+        style={style}
         onError={handleError}
         className={className}
       />

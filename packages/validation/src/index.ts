@@ -246,3 +246,36 @@ export const HomepageHeroUpdateSchema = z.object({
   primaryButton: HeroButtonSchema,
   secondaryButton: HeroButtonSchema,
 });
+
+export const PopularRightNowGameItemSchema = z.object({
+  gameId: z.string().trim().min(1).max(120),
+  gameSlug: z.string().trim().min(1).max(120),
+  enabled: z.boolean(),
+  isFeatured: z.boolean(),
+  badgeLabel: z.string().trim().max(32),
+  customThumbnailDesktop: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid desktop thumbnail path'),
+  customThumbnailMobile: z.string().trim().max(500).refine(isValidHeroImagePath, 'Invalid mobile thumbnail path'),
+  focalX: z.number().min(0).max(100),
+  focalY: z.number().min(0).max(100),
+  altText: z.string().trim().max(200),
+});
+
+export const HomepagePopularUpdateSchema = z.object({
+  isEnabled: z.boolean(),
+  eyebrowText: z.string().trim().max(80),
+  heading: z.string().trim().min(1).max(80),
+  supportingText: z.string().trim().max(240),
+  viewAllLabel: z.string().trim().min(1).max(48),
+  viewAllHref: z.string().trim().min(1).max(400).refine(
+    (val) => isValidHeroDestination(val, 'internal'),
+    'View All destination must be an internal route starting with / or #.'
+  ),
+  layoutPreset: z.enum(['swiss-editorial', 'cinematic-split', 'gallery-asymmetric']),
+  spacingPreset: z.enum(['compact', 'editorial', 'spacious']),
+  featuredSize: z.enum(['lg', 'xl']),
+  secondaryAspect: z.enum(['16/10', '16/9', '4/3']),
+  animationIntensity: z.enum(['minimal', 'cinematic', 'dynamic']),
+  enableParallax: z.boolean(),
+  hoverEffect: z.enum(['subtle-lift', 'copper-glow', 'depth-tilt']),
+  items: z.array(PopularRightNowGameItemSchema).max(12),
+});

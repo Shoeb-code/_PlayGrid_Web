@@ -19,6 +19,7 @@ import {
   ForgotPasswordSchema,
   GameQuerySchema,
   HomepageHeroUpdateSchema,
+  HomepagePopularUpdateSchema,
   JoinRoomCodeSchema,
   LeaderboardQuerySchema,
   LoginSchema,
@@ -701,6 +702,53 @@ export async function buildApiServer(customEnv?: Partial<ApiEnv>) {
     const restored = store.restoreHomepageHeroRevision(revisionId);
     if (!restored) {
       return reply.status(404).send({ error: 'Hero revision not found' });
+    }
+    return { draft: restored };
+  });
+
+  // ===========================================================================
+  // HOMEPAGE POPULAR RIGHT NOW CMS ROUTES
+  // ===========================================================================
+  app.get('/api/cms/popular', async () => {
+    return { popular: store.getPublishedHomepagePopular() };
+  });
+
+  app.get('/api/admin/cms/popular', { preHandler: auth.requireAdmin }, async () => {
+    return store.getAdminHomepagePopularState();
+  });
+
+  app.put('/api/admin/cms/popular', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const parsed = HomepagePopularUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Invalid popular configuration', details: parsed.error.flatten() });
+    }
+    const saved = store.saveHomepagePopularDraft(parsed.data);
+    return { popular: saved };
+  });
+
+  app.post('/api/admin/cms/popular/publish', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const rawBody = (req.body as { config?: unknown; note?: string } | undefined) ?? {};
+    let override: ReturnType<typeof HomepagePopularUpdateSchema.parse> | undefined;
+    if (rawBody.config !== undefined) {
+      const parsed = HomepagePopularUpdateSchema.safeParse(rawBody.config);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'Invalid popular configuration', details: parsed.error.flatten() });
+      }
+      override = parsed.data;
+    }
+    const state = store.publishHomepagePopular(
+      req.authUser?.username ?? 'admin',
+      override,
+      typeof rawBody.note === 'string' ? rawBody.note.slice(0, 140) : undefined
+    );
+    return state;
+  });
+
+  app.post('/api/admin/cms/popular/restore/:revisionId', { preHandler: auth.requireAdmin }, async (req, reply) => {
+    const { revisionId } = req.params as { revisionId: string };
+    const restored = store.restoreHomepagePopularRevision(revisionId);
+    if (!restored) {
+      return reply.status(404).send({ error: 'Popular Right Now revision not found' });
     }
     return { draft: restored };
   });

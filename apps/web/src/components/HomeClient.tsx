@@ -4,6 +4,7 @@ import type {
   CategorySummary,
   GameRegistryEntry,
   HomepageHeroConfig,
+  HomepagePopularConfig,
   LeaderboardEntry,
 } from '@playgrid/shared-types';
 import { Button, SurfaceCard } from '@playgrid/ui';
@@ -28,11 +29,13 @@ export function HomeClient({
   categories,
   leaderboard,
   hero,
+  popular,
 }: {
   games: GameRegistryEntry[];
   categories: CategorySummary[];
   leaderboard: LeaderboardEntry[];
   hero: HomepageHeroConfig;
+  popular: HomepagePopularConfig;
 }) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const { user, token } = useAuthStore();
@@ -81,10 +84,10 @@ export function HomeClient({
       <HeroSection hero={hero} />
 
       {/* =====================================================================
-          2. TRENDING GAMES — Popular Right Now
+          2. TRENDING GAMES — Popular Right Now (Swiss Editorial Showcase)
          ===================================================================== */}
       <div id="explore-games">
-        <PopularRightNow games={popularRightNow} />
+        <PopularRightNow games={popularRightNow} allGames={games} config={popular} />
       </div>
 
       {/* =====================================================================

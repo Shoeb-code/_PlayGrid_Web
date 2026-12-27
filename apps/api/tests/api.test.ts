@@ -313,4 +313,78 @@ describe('PlayGrid Fastify API Integration', () => {
     });
     expect(delAsset.statusCode).toBe(200);
   });
+
+  it('manages Popular Right Now CMS draft, featured selection, publish workflow, and revisions', async () => {
+    const pubRes = await app.inject({ method: 'GET', url: '/api/cms/popular' });
+    expect(pubRes.statusCode).toBe(200);
+    const initialPopular = pubRes.json().popular;
+    expect(initialPopular.heading).toBe('Popular Right Now.');
+    expect(initialPopular.eyebrowText).toBe('DISCOVER YOUR NEXT GAME');
+    expect(initialPopular.items.length).toBeGreaterThan(0);
+
+    const adminState = await app.inject({
+      method: 'GET',
+      url: '/api/admin/cms/popular',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminState.statusCode).toBe(200);
+    const draft = adminState.json().draft;
+    const { id: _i, createdAt: _c, updatedAt: _u, publishedAt: _p, ...editable } = draft;
+
+    const updatedPayload = {
+      ...editable,
+      eyebrowText: 'EDITORIAL SPOTLIGHT',
+      heading: 'Trending Arena.',
+      layoutPreset: 'cinematic-split',
+      items: editable.items.map((item: { gameSlug: string; isFeatured: boolean }, idx: number) => ({
+        ...item,
+        isFeatured: idx === editable.items.length - 1,
+      })),
+    };
+
+    const saveDraftRes = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/popular',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: updatedPayload,
+    });
+    expect(saveDraftRes.statusCode).toBe(200);
+    expect(saveDraftRes.json().popular.heading).toBe('Trending Arena.');
+
+    // Public view remains unchanged until published
+    expect((await app.inject({ method: 'GET', url: '/api/cms/popular' })).json().popular.heading).toBe(
+      'Popular Right Now.'
+    );
+
+    const publishRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/cms/popular/publish',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { note: 'Swiss editorial publish test' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    expect(publishRes.json().revisions.length).toBeGreaterThanOrEqual(1);
+    const revId = publishRes.json().revisions[0].id;
+
+    expect((await app.inject({ method: 'GET', url: '/api/cms/popular' })).json().popular.heading).toBe(
+      'Trending Arena.'
+    );
+
+    const restoreRes = await app.inject({
+      method: 'POST',
+      url: `/api/admin/cms/popular/restore/${revId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(restoreRes.statusCode).toBe(200);
+    expect(restoreRes.json().draft.heading).toBe('Popular Right Now.');
+
+    // Reject invalid View All destination URL
+    const badViewAll = await app.inject({
+      method: 'PUT',
+      url: '/api/admin/cms/popular',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { ...updatedPayload, viewAllHref: 'https://evil.example.com' },
+    });
+    expect(badViewAll.statusCode).toBe(400);
+  });
 });

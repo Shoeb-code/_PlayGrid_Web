@@ -369,3 +369,31 @@ model MediaAsset {
 
   @@index([createdAt(sort: Desc)])
 }
+
+model HomepagePopular {
+  id          String                    @id @default(cuid())
+  slug        String                    @unique @default("default")
+  isEnabled   Boolean                   @default(true)
+  config      Json
+  isPublished Boolean                   @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  revisions   HomepagePopularRevision[]
+
+  @@index([slug, isPublished])
+}
+
+model HomepagePopularRevision {
+  id        String          @id @default(cuid())
+  popularId String
+  config    Json
+  savedBy   String
+  note      String?
+  savedAt   DateTime        @default(now())
+
+  popular   HomepagePopular @relation(fields: [popularId], references: [id], onDelete: Cascade)
+
+  @@index([popularId, savedAt(sort: Desc)])
+}

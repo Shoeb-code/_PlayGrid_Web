@@ -26,6 +26,7 @@ import {
 import Link from 'next/link';
 import React, { useState } from 'react';
 import { HeroCmsEditor } from '@/components/admin/HeroCmsEditor';
+import { PopularCmsEditor } from '@/components/admin/PopularCmsEditor';
 import {
   apiFetch,
   type AdminAnalyticsPayload,
@@ -37,7 +38,8 @@ export default function AdminDashboardPage() {
   const { user, token, initialized } = useAuthStore();
   const queryClient = useQueryClient();
 
-  const [adminSection, setAdminSection] = useState<'operations' | 'cms-hero'>('operations');
+  const [adminSection, setAdminSection] = useState<'operations' | 'website'>('operations');
+  const [cmsPageSection, setCmsPageSection] = useState<'hero' | 'popular'>('popular');
   const [showGameModal, setShowGameModal] = useState(false);
   const [editingGame, setEditingGame] = useState<GameRegistryEntry | null>(null);
   const [formError, setFormError] = useState('');
@@ -51,7 +53,7 @@ export default function AdminDashboardPage() {
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [instructions, setInstructions] = useState('');
-  const [thumbnail, setThumbnail] = useState('/thumbnails/hexgrid-vault.svg');
+  const [thumbnail, setThumbnail] = useState('/thumbnails/hexgrid-vault.webp');
   const [engine, setEngine] = useState<GameEngine>('html5');
   const [gameType, setGameType] = useState<GameDimension>('2d');
   const [playerMode, setPlayerMode] = useState<PlayerMode>('singleplayer');
@@ -93,7 +95,7 @@ export default function AdminDashboardPage() {
     setShortDescription('');
     setDescription('');
     setInstructions('Use mouse or keyboard controls to play.');
-    setThumbnail('/thumbnails/hexgrid-vault.svg');
+    setThumbnail('/thumbnails/hexgrid-vault.webp');
     setEngine('html5');
     setGameType('2d');
     setPlayerMode('singleplayer');
@@ -269,7 +271,7 @@ export default function AdminDashboardPage() {
         <div>
           <Badge variant="accent">Server-Side Protected Admin Console</Badge>
           <h1 className="text-3xl font-black text-[#F5F2EF] mt-2">
-            {adminSection === 'cms-hero' ? 'Website Management' : 'Platform Operations'}
+            {adminSection === 'website' ? 'Website Management' : 'Platform Operations'}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -288,15 +290,15 @@ export default function AdminDashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => setAdminSection('cms-hero')}
+              onClick={() => setAdminSection('website')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                adminSection === 'cms-hero'
+                adminSection === 'website'
                   ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50 shadow-[0_2px_0_#321509]'
                   : 'text-[#A49B93] hover:text-[#F5F2EF]'
               }`}
             >
               <LayoutTemplate className="w-4 h-4" />
-              Homepage Hero CMS
+              Website Management
             </button>
           </div>
           {adminSection === 'operations' && (
@@ -308,8 +310,44 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {adminSection === 'cms-hero' ? (
-        <HeroCmsEditor token={token!} />
+      {adminSection === 'website' ? (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#141210] border border-[#29221D]">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#A49B93]">
+              Website Management → Homepage Sections
+            </div>
+            <div className="inline-flex rounded-xl bg-[#08090B] p-1 border border-[#29221D]">
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('hero')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'hero'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Hero Section
+              </button>
+              <button
+                type="button"
+                onClick={() => setCmsPageSection('popular')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  cmsPageSection === 'popular'
+                    ? 'bg-[#6E3218] text-[#F5F2EF] border border-[#A75A32]/50'
+                    : 'text-[#A49B93] hover:text-[#F5F2EF]'
+                }`}
+              >
+                Popular Right Now
+              </button>
+            </div>
+          </div>
+
+          {cmsPageSection === 'hero' ? (
+            <HeroCmsEditor token={token!} />
+          ) : (
+            <PopularCmsEditor token={token!} catalogGames={gamesQuery.data?.items ?? []} />
+          )}
+        </div>
       ) : (
         <>
 

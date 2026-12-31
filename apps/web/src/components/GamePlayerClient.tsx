@@ -21,6 +21,7 @@ import { GameModals, type ShellModalKind } from './game-ui/GameModals';
 import { getGameVisualTheme } from './game-ui/gameThemes';
 import { TowerMasterOverlay } from './tower/TowerMasterOverlay';
 import type { TowerMaster3DGame, TowerPlacementResult, TowerSnapshot } from '@playgrid/game-tower-master';
+import type { WaterSort3DGame } from '@playgrid/game-water-sort';
 
 const CUSTOM_UI_SLUGS = new Set([
   'apex-circuit-3d',
@@ -91,12 +92,16 @@ export function GamePlayerClient({
   onExit,
   initialTowerLevel = 1,
   autoStartTower = false,
+  initialWaterSortLevel = 1,
+  autoStartWaterSort = false,
 }: {
   game: GameRegistryEntry;
   theme?: 'default' | 'dark-racing';
   onExit?: () => void;
   initialTowerLevel?: number;
   autoStartTower?: boolean;
+  initialWaterSortLevel?: number;
+  autoStartWaterSort?: boolean;
 }) {
   const isDarkRacing = theme === 'dark-racing';
   const isCustomUiGame = CUSTOM_UI_SLUGS.has(game.slug);
@@ -288,6 +293,10 @@ export function GamePlayerClient({
         }
       }
       instance.start();
+      if (game.slug === 'water-sort-3d' && autoStartWaterSort) {
+        const ws = instance as WaterSort3DGame;
+        ws.startLevel(initialWaterSortLevel, true);
+      }
       setLoading(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to initialize game runtime');

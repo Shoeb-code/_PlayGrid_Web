@@ -41,6 +41,7 @@ export * from './engine/WaterSortPuzzle.js';
 export * from './audio/WaterSortAudio.js';
 export * from './managers/WaterSortStorage.js';
 export * from './scene/WaterSortScene.js';
+export * from './scene/WaterSortShowcase.js';
 
 const EXTRA_TUBE_COST = 25;
 
@@ -324,8 +325,9 @@ export class WaterSort3DGame implements GameInstance {
     this.ui?.renderStartMenu(this.progress, this.settings);
   }
 
-  public startLevel(levelNumber: number): void {
-    const safeLv = Math.max(1, Math.min(TOTAL_LEVELS, Math.min(levelNumber, this.progress.unlockedLevel)));
+  public startLevel(levelNumber: number, allowAnyLevel = false): void {
+    const cap = allowAnyLevel ? TOTAL_LEVELS : this.progress.unlockedLevel;
+    const safeLv = Math.max(1, Math.min(TOTAL_LEVELS, Math.min(levelNumber, cap)));
     this.levelConfig = generateLevel(safeLv);
     this.tubes = cloneTubes(this.levelConfig.initialTubes);
     this.history = [];

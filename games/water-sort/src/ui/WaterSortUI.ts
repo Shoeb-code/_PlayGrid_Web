@@ -30,7 +30,7 @@ export interface WaterSortUICallbacks {
 
 const WATER_SORT_INSTRUCTIONS: GameInstructionSpec = {
   gameTitle: 'Water Sort Puzzle 3D',
-  subtitle: 'Luxury Glass Liquid Sorting',
+  subtitle: 'Borosilicate Liquid Laboratory',
   objective: 'Sort coloured liquids across the glass bottles until each non-empty bottle holds 4 matching units.',
   controls: [
     { action: 'Select / Pour Bottle', keys: ['Click', 'Tap'] },
@@ -42,7 +42,7 @@ const WATER_SORT_INSTRUCTIONS: GameInstructionSpec = {
   howToPlay: [
     'Tap a bottle to lift it, then tap a destination bottle to pour.',
     'Liquids pour only into an empty bottle or onto the same colour with free capacity.',
-    'Use Undo, Hint, or Extra Bottle whenever you want to rethink a sequence.',
+    'Use Undo, Hint, or +1 Bottle whenever you want to rethink a sequence.',
   ],
   scoringRules: [
     'Earn 1 to 3 Stars by solving near the Par move count.',
@@ -52,6 +52,14 @@ const WATER_SORT_INSTRUCTIONS: GameInstructionSpec = {
     '120 solver-verified puzzles across Easy, Medium, Hard, and Expert tiers.',
     'Matching contiguous top layers pour together in one fluid stream.',
   ],
+};
+
+// Cohesive PlayGrid Copper & Obsidian tokens + muted tier differentiation
+const DIFF_META: Record<WaterDifficulty, { label: string; color: string }> = {
+  easy: { label: 'Easy', color: '#D99A6A' },
+  medium: { label: 'Medium', color: '#C4774A' },
+  hard: { label: 'Hard', color: '#A75A32' },
+  expert: { label: 'Expert', color: '#E8B88C' },
 };
 
 function iconDifficulty(diff: WaterDifficulty): string {
@@ -64,7 +72,7 @@ function iconDifficulty(diff: WaterDifficulty): string {
         const h = 3.5 + i * 2.8;
         const y = 14.5 - h;
         return `<rect x="${1 + i * 4.2}" y="${y}" width="2.8" height="${h}" rx="1.2" fill="${
-          active ? color : 'rgba(148,163,184,0.22)'
+          active ? color : 'rgba(164,155,147,0.2)'
         }" />`;
       })
       .join('')}
@@ -73,59 +81,59 @@ function iconDifficulty(diff: WaterDifficulty): string {
 
 function iconTubeProgress(): string {
   return `<svg viewBox="0 0 16 20" width="13" height="16" aria-hidden="true" style="flex-shrink:0;">
-    <rect x="4" y="2" width="8" height="16" rx="4" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
-    <rect x="5.4" y="9" width="5.2" height="7.5" rx="2.6" fill="#38BDF8"/>
-    <path d="M2.8 3.2 H13.2" stroke="#CBD5E1" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="4" y="2" width="8" height="16" rx="4" fill="none" stroke="#A49B93" stroke-width="1.5"/>
+    <rect x="5.4" y="9" width="5.2" height="7.5" rx="2.6" fill="#C4774A"/>
+    <path d="M2.8 3.2 H13.2" stroke="#D99A6A" stroke-width="1.5" stroke-linecap="round"/>
   </svg>`;
 }
 
 function iconCrystal(): string {
   return `<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true" style="flex-shrink:0;">
-    <polygon points="9,1.5 15.5,7.2 9,16.5 2.5,7.2" fill="#38BDF8" fill-opacity="0.85" stroke="#BAE6FD" stroke-width="1.1"/>
+    <polygon points="9,1.5 15.5,7.2 9,16.5 2.5,7.2" fill="#C4774A" fill-opacity="0.88" stroke="#F3D0B1" stroke-width="1.1"/>
   </svg>`;
 }
 
 function iconUndo(): string {
   return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-    <path d="M8.5 7.5 L4 11.5 L8.5 15.5" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M4.8 11.5 H14.5 C17.8 11.5 20 13.7 20 16.5 C20 18 19.2 19 18 19.5" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round"/>
+    <path d="M8.5 7.5 L4 11.5 L8.5 15.5" fill="none" stroke="#F5F2EF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4.8 11.5 H14.5 C17.8 11.5 20 13.7 20 16.5 C20 18 19.2 19 18 19.5" fill="none" stroke="#F5F2EF" stroke-width="2" stroke-linecap="round"/>
   </svg>`;
 }
 
 function iconRestart(): string {
   return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-    <path d="M19.2 12 A7.2 7.2 0 1 1 17 6.8" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round"/>
-    <polygon points="19.5,3.8 19.8,8.6 15,8.1" fill="#E2E8F0"/>
+    <path d="M19.2 12 A7.2 7.2 0 1 1 17 6.8" fill="none" stroke="#F5F2EF" stroke-width="2" stroke-linecap="round"/>
+    <polygon points="19.5,3.8 19.8,8.6 15,8.1" fill="#F5F2EF"/>
   </svg>`;
 }
 
 function iconHint(): string {
   return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-    <path d="M12 3.8 C8.7 3.8 6.4 6.2 6.4 9.2 C6.4 11.3 7.5 12.9 8.8 14.1 C9.4 14.7 9.7 15.4 9.8 16.3 H14.2 C14.3 15.4 14.6 14.7 15.2 14.1 C16.5 12.9 17.6 11.3 17.6 9.2 C17.6 6.2 15.3 3.8 12 3.8 Z" fill="none" stroke="#FBBF24" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M9.8 19 H14.2" stroke="#CBD5E1" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M12 3.8 C8.7 3.8 6.4 6.2 6.4 9.2 C6.4 11.3 7.5 12.9 8.8 14.1 C9.4 14.7 9.7 15.4 9.8 16.3 H14.2 C14.3 15.4 14.6 14.7 15.2 14.1 C16.5 12.9 17.6 11.3 17.6 9.2 C17.6 6.2 15.3 3.8 12 3.8 Z" fill="none" stroke="#F3C18D" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M9.8 19 H14.2" stroke="#D99A6A" stroke-width="1.9" stroke-linecap="round"/>
   </svg>`;
 }
 
 function iconExtraTube(): string {
   return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-    <rect x="5.5" y="4.2" width="8.5" height="15.2" rx="4.2" fill="none" stroke="#38BDF8" stroke-width="1.9"/>
-    <path d="M4 5.2 H15.5" stroke="#BAE6FD" stroke-width="1.7" stroke-linecap="round"/>
-    <path d="M18.2 13 V18.6 M15.4 15.8 H21" stroke="#E2E8F0" stroke-width="1.9" stroke-linecap="round"/>
+    <rect x="5.5" y="4.2" width="8.5" height="15.2" rx="4.2" fill="none" stroke="#C4774A" stroke-width="1.9"/>
+    <path d="M4 5.2 H15.5" stroke="#F3D0B1" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M18.2 13 V18.6 M15.4 15.8 H21" stroke="#F5F2EF" stroke-width="1.9" stroke-linecap="round"/>
   </svg>`;
 }
 
 function iconPlay(): string {
-  return `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-    <polygon points="5.5,3.5 16.5,10 5.5,16.5" fill="#0F172A"/>
+  return `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+    <polygon points="5.5,3.5 16.5,10 5.5,16.5" fill="#FFF7F0"/>
   </svg>`;
 }
 
 function iconGrid(): string {
   return `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-    <rect x="2.5" y="2.5" width="6" height="6" rx="1.5" fill="#94A3B8"/>
-    <rect x="11.5" y="2.5" width="6" height="6" rx="1.5" fill="#94A3B8"/>
-    <rect x="2.5" y="11.5" width="6" height="6" rx="1.5" fill="#94A3B8"/>
-    <rect x="11.5" y="11.5" width="6" height="6" rx="1.5" fill="#38BDF8"/>
+    <rect x="2.5" y="2.5" width="6" height="6" rx="1.5" fill="#A49B93"/>
+    <rect x="11.5" y="2.5" width="6" height="6" rx="1.5" fill="#A49B93"/>
+    <rect x="2.5" y="11.5" width="6" height="6" rx="1.5" fill="#A49B93"/>
+    <rect x="11.5" y="11.5" width="6" height="6" rx="1.5" fill="#C4774A"/>
   </svg>`;
 }
 
@@ -136,28 +144,54 @@ const STYLES = `
   }
   .ws-pop { animation: wsPop 160ms cubic-bezier(0.22, 1, 0.36, 1); }
   .ws-tool-btn {
-    transition: transform 130ms ease, background 130ms ease, opacity 130ms ease;
+    transition: transform 140ms ease, background 140ms ease, border-color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
     cursor: pointer;
   }
   .ws-tool-btn:hover:not(:disabled) {
     transform: translateY(-2px);
-    background: rgba(30, 41, 59, 0.85) !important;
+    border-color: rgba(196, 119, 74, 0.45) !important;
+    background: linear-gradient(180deg, rgba(46, 30, 22, 0.94) 0%, rgba(24, 18, 15, 0.96) 100%) !important;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 214, 182, 0.14) !important;
   }
-  .ws-tool-btn:active:not(:disabled) { transform: scale(0.96); }
+  .ws-tool-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
   .ws-tool-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .ws-primary-copper {
+    background: linear-gradient(180deg, #A75A32 0%, #6E3218 100%);
+    color: #FFF7F0;
+    border: 1px solid rgba(217, 154, 106, 0.38);
+    box-shadow: 0 10px 26px rgba(110, 50, 24, 0.42), inset 0 1px 0 rgba(255, 232, 212, 0.25);
+  }
+  .ws-primary-copper:hover:not(:disabled) {
+    background: linear-gradient(180deg, #B8693E 0%, #7C391C 100%) !important;
+  }
+  .ws-ui-root .pg-modal {
+    background: #11100F !important;
+    border-color: rgba(167, 90, 50, 0.34) !important;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65) !important;
+  }
+  .ws-ui-root .pg-btn-secondary {
+    background: linear-gradient(180deg, #211B18 0%, #151210 100%) !important;
+    border-color: rgba(167, 90, 50, 0.32) !important;
+    color: #F5F2EF !important;
+  }
+  .ws-ui-root .pg-btn-secondary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #2D231E 0%, #1B1613 100%) !important;
+    border-color: rgba(196, 119, 74, 0.5) !important;
+  }
+  .ws-ui-root .pg-btn-ghost {
+    border-color: rgba(164, 155, 147, 0.24) !important;
+    color: #D6CFC9 !important;
+  }
+  .ws-ui-root .pg-stat-box {
+    background: #171411 !important;
+    border-color: rgba(167, 90, 50, 0.22) !important;
+  }
   @media (max-width: 640px) {
     .ws-pad { padding: 10px 10px !important; }
     .ws-tool-btn { padding: 8px 10px !important; min-width: 58px !important; }
     .ws-lv-grid { grid-template-columns: repeat(4, 1fr) !important; }
   }
 `;
-
-const DIFF_META: Record<WaterDifficulty, { label: string; color: string }> = {
-  easy: { label: 'Easy', color: '#34D399' },
-  medium: { label: 'Medium', color: '#38BDF8' },
-  hard: { label: 'Hard', color: '#F59E0B' },
-  expert: { label: 'Expert', color: '#F472B6' },
-};
 
 export class WaterSortUI {
   private root: HTMLDivElement;
@@ -189,13 +223,14 @@ export class WaterSortUI {
     container.appendChild(this.styleEl);
 
     this.root = document.createElement('div');
+    this.root.className = 'ws-ui-root';
     this.root.style.position = 'absolute';
     this.root.style.inset = '0';
     this.root.style.zIndex = '20';
     this.root.style.overflow = 'hidden';
     this.root.style.pointerEvents = 'none';
     this.root.style.fontFamily = 'Inter, system-ui, -apple-system, sans-serif';
-    this.root.style.color = '#F8FAFC';
+    this.root.style.color = '#F5F2EF';
     this.root.style.userSelect = 'none';
     container.appendChild(this.root);
   }
@@ -220,7 +255,11 @@ export class WaterSortUI {
     this.toastEl.textContent = msg;
     this.toastEl.style.display = 'inline-block';
     this.toastEl.style.color =
-      tone === 'warn' ? '#FDA4AF' : tone === 'good' ? '#6EE7B7' : '#BAE6FD';
+      tone === 'warn' ? '#F3B49E' : tone === 'good' ? '#F3D0B1' : '#E8D5C4';
+    this.toastEl.style.borderColor =
+      tone === 'warn'
+        ? 'rgba(196, 119, 74, 0.55)'
+        : 'rgba(167, 90, 50, 0.4)';
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       if (this.toastEl) this.toastEl.style.display = 'none';
@@ -242,8 +281,8 @@ export class WaterSortUI {
     if (this.showInstructions) {
       this.root.style.pointerEvents = 'auto';
       this.root.innerHTML = renderInstructionsModalHtml(WATER_SORT_INSTRUCTIONS, {
-        accentHex: '#38BDF8',
-        secondaryHex: '#64748B',
+        accentHex: '#A75A32',
+        secondaryHex: '#6E3218',
         radiusPx: 20,
       });
       this.root.querySelector('[data-inst-close]')?.addEventListener('click', () => {
@@ -263,16 +302,15 @@ export class WaterSortUI {
     const nextLv = Math.min(TOTAL_LEVELS, Math.max(1, progress.unlockedLevel));
     const totalStars = Object.values(progress.levels).reduce((acc, r) => acc + (r?.stars ?? 0), 0);
 
-    // Clean, minimal studio overlay without competing borders or duplicate header controls
     this.root.innerHTML = `
       <div class="ws-pad" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:16px 20px;">
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <div style="display:inline-flex;align-items:center;gap:14px;padding:6px 14px;border-radius:999px;background:rgba(10,15,28,0.55);backdrop-filter:blur(8px);">
-            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#FDE68A;">
+          <div style="display:inline-flex;align-items:center;gap:14px;padding:7px 14px;border-radius:999px;background:rgba(17,16,15,0.78);backdrop-filter:blur(10px);border:1px solid rgba(167,90,50,0.28);box-shadow:0 8px 20px rgba(0,0,0,0.35);">
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#F3C18D;">
               ${renderStarSvg(true, 13)} ${totalStars}
             </span>
-            <span style="width:1px;height:12px;background:rgba(148,163,184,0.22);"></span>
-            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#BAE6FD;">
+            <span style="width:1px;height:12px;background:rgba(164,155,147,0.22);"></span>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#F3D0B1;">
               ${iconCrystal()} ${progress.crystals}
             </span>
           </div>
@@ -281,10 +319,10 @@ export class WaterSortUI {
 
         <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
           <div style="pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;">
-            <button type="button" data-act="play" class="ws-tool-btn" style="display:inline-flex;align-items:center;gap:8px;padding:12px 30px;border-radius:14px;border:none;background:#E2E8F0;color:#0F172A;font-size:15px;font-weight:900;letter-spacing:0.02em;box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+            <button type="button" data-act="play" class="ws-tool-btn ws-primary-copper" style="display:inline-flex;align-items:center;gap:9px;padding:12px 30px;border-radius:14px;font-size:15px;font-weight:900;letter-spacing:0.02em;">
               ${iconPlay()} Play Level ${nextLv}
             </button>
-            <button type="button" data-act="levels" class="ws-tool-btn" style="display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:14px;border:1px solid rgba(148,163,184,0.22);background:rgba(10,15,28,0.72);backdrop-filter:blur(10px);color:#E2E8F0;font-size:14px;font-weight:800;">
+            <button type="button" data-act="levels" class="ws-tool-btn" style="display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:14px;border:1px solid rgba(164,155,147,0.22);background:linear-gradient(180deg, rgba(24,20,17,0.88) 0%, rgba(15,13,12,0.92) 100%);backdrop-filter:blur(10px);color:#F5F2EF;font-size:14px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,0.4);">
               ${iconGrid()} Levels
             </button>
           </div>
@@ -314,9 +352,9 @@ export class WaterSortUI {
 
     this.root.innerHTML = `
       <div class="pg-backdrop" role="dialog" aria-modal="true" aria-label="Select Level">
-        <div class="pg-modal" style="max-width:560px;--pg-accent:#38BDF8;--pg-accent-dark:#0284C7;border-color:rgba(148,163,184,0.24);display:flex;flex-direction:column;gap:14px;">
+        <div class="pg-modal" style="max-width:560px;background:#11100F;--pg-accent:#A75A32;--pg-accent-dark:#6E3218;border-color:rgba(167,90,50,0.34);display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-            <span style="font-size:18px;font-weight:900;color:#FFF;">Select Level</span>
+            <span style="font-size:18px;font-weight:900;color:#F5F2EF;">Select Level</span>
             <button type="button" data-close="1" class="pg-btn pg-btn-secondary" style="padding:6px 14px;font-size:12px;">Back</button>
           </div>
 
@@ -325,10 +363,10 @@ export class WaterSortUI {
               .map(
                 (f) =>
                   `<button type="button" data-filter="${f}" class="ws-tool-btn" style="padding:5px 12px;border-radius:999px;border:1px solid ${
-                    this.levelFilter === f ? 'rgba(56,189,248,0.55)' : 'rgba(148,163,184,0.2)'
+                    this.levelFilter === f ? 'rgba(196,119,74,0.65)' : 'rgba(164,155,147,0.2)'
                   };background:${
-                    this.levelFilter === f ? 'rgba(56,189,248,0.16)' : 'rgba(15,23,42,0.75)'
-                  };color:${this.levelFilter === f ? '#FFF' : '#94A3B8'};font-size:11px;font-weight:800;text-transform:uppercase;">${f}</button>`
+                    this.levelFilter === f ? 'rgba(110,50,24,0.36)' : 'rgba(23,20,17,0.85)'
+                  };color:${this.levelFilter === f ? '#FFF7F0' : '#A49B93'};font-size:11px;font-weight:800;text-transform:uppercase;">${f}</button>`
               )
               .join('')}
           </div>
@@ -343,15 +381,15 @@ export class WaterSortUI {
                 const accent = DIFF_META[diff].color;
                 return `
                   <button ${unlocked ? '' : 'disabled'} data-lv="${lv}" class="ws-tool-btn" style="padding:9px 6px;border-radius:12px;border:1px solid ${
-                    unlocked ? `${accent}44` : 'rgba(100,116,139,0.18)'
-                  };background:${unlocked ? 'rgba(15,23,42,0.88)' : 'rgba(9,13,24,0.5)'};color:${
-                    unlocked ? '#FFF' : '#64748B'
+                    unlocked ? `${accent}55` : 'rgba(164,155,147,0.14)'
+                  };background:${unlocked ? 'rgba(23,20,17,0.92)' : 'rgba(12,11,10,0.6)'};color:${
+                    unlocked ? '#F5F2EF' : '#6A625B'
                   };display:flex;flex-direction:column;align-items:center;gap:4px;">
                     <span style="font-size:15px;font-weight:900;">${lv}</span>
                     <span style="display:inline-flex;gap:2px;align-items:center;">${
                       unlocked
                         ? [1, 2, 3].map((n) => renderStarSvg(stars >= n, 11)).join('')
-                        : `<span style="font-size:9px;font-weight:700;color:#64748B;">LOCKED</span>`
+                        : `<span style="font-size:9px;font-weight:700;color:#6A625B;">LOCKED</span>`
                     }</span>
                   </button>
                 `;
@@ -361,7 +399,7 @@ export class WaterSortUI {
 
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <button type="button" data-page="-1" ${safePage === 0 ? 'disabled' : ''} class="pg-btn pg-btn-secondary" style="padding:6px 14px;font-size:12px;">Prev</button>
-            <span style="font-size:12px;font-weight:800;color:#94A3B8;">${safePage + 1} / ${totalPages}</span>
+            <span style="font-size:12px;font-weight:800;color:#A49B93;">${safePage + 1} / ${totalPages}</span>
             <button type="button" data-page="1" ${safePage >= totalPages - 1 ? 'disabled' : ''} class="pg-btn pg-btn-secondary" style="padding:6px 14px;font-size:12px;">Next</button>
           </div>
         </div>
@@ -397,24 +435,24 @@ export class WaterSortUI {
   private renderSettingsModal(settings: WaterSortSettings, onClose: () => void): void {
     this.root.innerHTML = `
       <div class="pg-backdrop" role="dialog" aria-modal="true" aria-label="Settings">
-        <div class="pg-modal" style="max-width:380px;--pg-accent:#38BDF8;--pg-accent-dark:#0284C7;border-color:rgba(148,163,184,0.24);display:flex;flex-direction:column;gap:14px;">
+        <div class="pg-modal" style="max-width:380px;background:#11100F;--pg-accent:#A75A32;--pg-accent-dark:#6E3218;border-color:rgba(167,90,50,0.34);display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-size:18px;font-weight:900;">Settings</span>
+            <span style="font-size:18px;font-weight:900;color:#F5F2EF;">Settings</span>
             <button type="button" data-close="1" class="pg-btn pg-btn-secondary" style="padding:6px 12px;font-size:12px;">Done</button>
           </div>
 
-          <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;">
+          <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#F5F2EF;">
             <span>Sound Effects</span>
-            <input type="checkbox" data-sfx="1" ${settings.sfxEnabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:#38BDF8;" />
+            <input type="checkbox" data-sfx="1" ${settings.sfxEnabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:#A75A32;" />
           </label>
 
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#CBD5E1;">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#D6CFC9;">
             <span>Volume (<span data-vol-txt="1">${Math.round(settings.sfxVolume * 100)}</span>%)</span>
-            <input type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume}" data-vol="1" style="accent-color:#38BDF8;" />
+            <input type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume}" data-vol="1" style="accent-color:#A75A32;" />
           </label>
 
           <div style="display:flex;flex-direction:column;gap:6px;">
-            <span style="font-size:12px;font-weight:700;color:#CBD5E1;">Visual Quality</span>
+            <span style="font-size:12px;font-weight:700;color:#D6CFC9;">Visual Quality</span>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
               ${(['low', 'medium', 'high'] as const)
                 .map(
@@ -449,8 +487,7 @@ export class WaterSortUI {
   }
 
   /**
-   * Uncluttered single-strip Gameplay HUD + unified 4-action bottom dock.
-   * No duplicate Pause / Sound / Settings controls inside the canvas viewport since GameHeader provides them.
+   * Uncluttered PlayGrid Obsidian & Copper Gameplay HUD + sculptural 4-action bottom dock.
    */
   public mountGameplayHud(snap: WaterSortHudState, _muted: boolean): void {
     this.clearRefs();
@@ -459,55 +496,55 @@ export class WaterSortUI {
 
     this.root.innerHTML = `
       <div class="ws-pad" style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px 16px;">
-        <!-- Subtle single-pill Gameplay Status Strip -->
+        <!-- Subtle single-pill Copper & Obsidian Status Strip -->
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;">
-          <div style="display:inline-flex;align-items:center;gap:14px;padding:6px 16px;border-radius:999px;background:rgba(9,14,26,0.58);backdrop-filter:blur(10px);border:1px solid rgba(148,163,184,0.14);">
-            <span title="${dm.label}" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#F8FAFC;">
+          <div style="display:inline-flex;align-items:center;gap:14px;padding:7px 17px;border-radius:999px;background:rgba(17,16,15,0.78);backdrop-filter:blur(10px);border:1px solid rgba(167,90,50,0.3);box-shadow:0 8px 22px rgba(0,0,0,0.38);">
+            <span title="${dm.label}" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#F5F2EF;">
               ${iconDifficulty(snap.difficulty)}
               <span>Level ${snap.level}</span>
             </span>
-            <span style="width:1px;height:12px;background:rgba(148,163,184,0.2);"></span>
-            <span style="font-size:12px;font-weight:700;color:#94A3B8;">
-              Moves <strong data-ws="moves" style="color:#F8FAFC;font-weight:900;">${snap.moves}</strong>
+            <span style="width:1px;height:12px;background:rgba(164,155,147,0.2);"></span>
+            <span style="font-size:12px;font-weight:700;color:#A49B93;">
+              Moves <strong data-ws="moves" style="color:#F5F2EF;font-weight:900;">${snap.moves}</strong>
             </span>
-            <span style="width:1px;height:12px;background:rgba(148,163,184,0.2);"></span>
-            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#94A3B8;">
+            <span style="width:1px;height:12px;background:rgba(164,155,147,0.2);"></span>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#A49B93;">
               ${iconTubeProgress()}
-              <strong data-ws="prog" style="color:#E2E8F0;font-weight:900;">${snap.completedTubes}/${snap.totalColorTubes}</strong>
+              <strong data-ws="prog" style="color:#F5F2EF;font-weight:900;">${snap.completedTubes}/${snap.totalColorTubes}</strong>
             </span>
-            <span style="width:1px;height:12px;background:rgba(148,163,184,0.2);"></span>
-            <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#BAE6FD;">
+            <span style="width:1px;height:12px;background:rgba(164,155,147,0.2);"></span>
+            <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#F3D0B1;">
               ${iconCrystal()}
               <span data-ws="crystals">${snap.crystals}</span>
             </span>
           </div>
 
-          <div data-ws="toast" class="ws-pop" style="display:none;padding:5px 14px;border-radius:999px;background:rgba(9,14,26,0.85);font-size:12px;font-weight:700;"></div>
+          <div data-ws="toast" class="ws-pop" style="display:none;padding:5px 14px;border-radius:999px;background:rgba(17,16,15,0.92);border:1px solid rgba(167,90,50,0.4);font-size:12px;font-weight:700;"></div>
         </div>
 
-        <!-- Unified Minimal Bottom Bar: Undo · Restart · Hint · +1 Bottle -->
+        <!-- Unified Sculpted Copper & Obsidian Bottom Dock: Undo · Restart · Hint · +1 Bottle -->
         <div style="display:flex;justify-content:center;pointer-events:auto;">
-          <div style="display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:16px;background:rgba(9,14,26,0.68);backdrop-filter:blur(12px);border:1px solid rgba(148,163,184,0.16);box-shadow:0 12px 30px rgba(0,0,0,0.4);">
-            <button type="button" data-ws-undo="1" class="ws-tool-btn" style="position:relative;min-width:68px;padding:8px 12px;border-radius:11px;border:none;background:rgba(15,23,42,0.72);color:#E2E8F0;display:flex;flex-direction:column;align-items:center;gap:2px;">
+          <div style="display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:16px;background:linear-gradient(180deg, rgba(22,19,17,0.88) 0%, rgba(12,11,10,0.92) 100%);backdrop-filter:blur(12px);border:1px solid rgba(167,90,50,0.28);box-shadow:0 14px 32px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,222,194,0.08);">
+            <button type="button" data-ws-undo="1" class="ws-tool-btn" style="position:relative;min-width:70px;padding:8px 12px;border-radius:11px;border:1px solid rgba(164,155,147,0.16);background:linear-gradient(180deg, rgba(32,27,24,0.9) 0%, rgba(20,17,15,0.95) 100%);color:#F5F2EF;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.06);">
               ${iconUndo()}
-              <span style="font-size:10px;font-weight:700;letter-spacing:0.02em;">Undo</span>
-              <span data-ws="undo-cnt" style="position:absolute;top:4px;right:6px;font-size:9px;font-weight:800;color:#38BDF8;">${snap.undoCount}</span>
+              <span style="font-size:10px;font-weight:700;letter-spacing:0.03em;">Undo</span>
+              <span data-ws="undo-cnt" style="position:absolute;top:4px;right:6px;font-size:9px;font-weight:900;color:#D99A6A;">${snap.undoCount}</span>
             </button>
 
-            <button type="button" data-ws-restart="1" class="ws-tool-btn" style="min-width:68px;padding:8px 12px;border-radius:11px;border:none;background:rgba(15,23,42,0.72);color:#E2E8F0;display:flex;flex-direction:column;align-items:center;gap:2px;">
+            <button type="button" data-ws-restart="1" class="ws-tool-btn" style="min-width:70px;padding:8px 12px;border-radius:11px;border:1px solid rgba(164,155,147,0.16);background:linear-gradient(180deg, rgba(32,27,24,0.9) 0%, rgba(20,17,15,0.95) 100%);color:#F5F2EF;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.06);">
               ${iconRestart()}
-              <span style="font-size:10px;font-weight:700;letter-spacing:0.02em;">Restart</span>
+              <span style="font-size:10px;font-weight:700;letter-spacing:0.03em;">Restart</span>
             </button>
 
-            <button type="button" data-ws-hint="1" class="ws-tool-btn" style="min-width:68px;padding:8px 12px;border-radius:11px;border:none;background:rgba(15,23,42,0.72);color:#FDE68A;display:flex;flex-direction:column;align-items:center;gap:2px;">
+            <button type="button" data-ws-hint="1" class="ws-tool-btn" style="min-width:70px;padding:8px 12px;border-radius:11px;border:1px solid rgba(196,119,74,0.28);background:linear-gradient(180deg, rgba(48,30,20,0.9) 0%, rgba(26,18,14,0.95) 100%);color:#F3D0B1;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:inset 0 1px 0 rgba(255,214,182,0.1);">
               ${iconHint()}
-              <span style="font-size:10px;font-weight:700;letter-spacing:0.02em;">Hint</span>
+              <span style="font-size:10px;font-weight:700;letter-spacing:0.03em;">Hint</span>
             </button>
 
-            <button type="button" data-ws-extra="1" class="ws-tool-btn" style="position:relative;min-width:74px;padding:8px 12px;border-radius:11px;border:none;background:rgba(15,23,42,0.72);color:#BAE6FD;display:flex;flex-direction:column;align-items:center;gap:2px;">
+            <button type="button" data-ws-extra="1" class="ws-tool-btn" style="position:relative;min-width:76px;padding:8px 12px;border-radius:11px;border:1px solid rgba(196,119,74,0.34);background:linear-gradient(180deg, rgba(66,34,19,0.88) 0%, rgba(33,19,13,0.94) 100%);color:#F5E2D3;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:inset 0 1px 0 rgba(255,214,182,0.12);">
               ${iconExtraTube()}
-              <span style="font-size:10px;font-weight:700;letter-spacing:0.02em;">+1 Bottle</span>
-              <span data-ws="extra-cost" style="position:absolute;top:4px;right:5px;font-size:9px;font-weight:800;color:#7DD3FC;">${snap.extraTubeCost}</span>
+              <span style="font-size:10px;font-weight:700;letter-spacing:0.03em;">+1 Bottle</span>
+              <span data-ws="extra-cost" style="position:absolute;top:4px;right:5px;font-size:9px;font-weight:900;color:#F3C18D;">${snap.extraTubeCost}</span>
             </button>
           </div>
         </div>
@@ -573,8 +610,8 @@ export class WaterSortUI {
 
     if (this.showInstructions) {
       this.root.innerHTML = renderInstructionsModalHtml(WATER_SORT_INSTRUCTIONS, {
-        accentHex: '#38BDF8',
-        secondaryHex: '#64748B',
+        accentHex: '#A75A32',
+        secondaryHex: '#6E3218',
         radiusPx: 20,
       });
       this.root.querySelector('[data-inst-close]')?.addEventListener('click', () => {
@@ -589,7 +626,7 @@ export class WaterSortUI {
         title: 'Restart Level?',
         message: 'Current moves in this puzzle will reset cleanly.',
         confirmLabel: 'Restart',
-        accentHex: '#38BDF8',
+        accentHex: '#A75A32',
       });
       this.root.querySelector('[data-confirm-cancel]')?.addEventListener('click', () => {
         this.confirmRestart = false;
@@ -604,9 +641,9 @@ export class WaterSortUI {
 
     this.root.innerHTML = `
       <div class="pg-backdrop" role="dialog" aria-modal="true" aria-label="Game Paused">
-        <div class="pg-modal" style="max-width:340px;text-align:center;--pg-accent:#38BDF8;--pg-accent-dark:#0284C7;border-color:rgba(148,163,184,0.24);display:flex;flex-direction:column;gap:10px;">
-          <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;color:#94A3B8;text-transform:uppercase;">Level ${level}</div>
-          <h2 style="margin:0;font-size:22px;font-weight:900;">Paused</h2>
+        <div class="pg-modal" style="max-width:340px;text-align:center;background:#11100F;--pg-accent:#A75A32;--pg-accent-dark:#6E3218;border-color:rgba(167,90,50,0.34);display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;color:#C4774A;text-transform:uppercase;">Level ${level}</div>
+          <h2 style="margin:0;font-size:22px;font-weight:900;color:#F5F2EF;">Paused</h2>
           <button type="button" data-p="resume" class="pg-btn pg-btn-primary">Resume</button>
           <button type="button" data-p="restart" class="pg-btn pg-btn-secondary">Restart Level</button>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -649,35 +686,35 @@ export class WaterSortUI {
       .join('');
 
     this.root.innerHTML = `
-      <div class="pg-backdrop" style="background:rgba(4,8,18,0.48);backdrop-filter:blur(4px);" role="dialog" aria-modal="true" aria-label="Level Cleared">
-        <div class="pg-modal" style="max-width:390px;text-align:center;--pg-accent:#38BDF8;--pg-accent-dark:#0284C7;border-color:rgba(148,163,184,0.28);display:flex;flex-direction:column;gap:14px;">
+      <div class="pg-backdrop" style="background:rgba(8,9,11,0.58);backdrop-filter:blur(5px);" role="dialog" aria-modal="true" aria-label="Level Cleared">
+        <div class="pg-modal" style="max-width:390px;text-align:center;background:#11100F;--pg-accent:#A75A32;--pg-accent-dark:#6E3218;border-color:rgba(196,119,74,0.4);display:flex;flex-direction:column;gap:14px;">
           <div>
-            <div class="pg-trophy-float">${renderTrophySvg('#38BDF8', 48)}</div>
-            <div style="font-size:11px;font-weight:800;letter-spacing:0.14em;color:#34D399;text-transform:uppercase;">Level ${summary.level} Complete</div>
-            <h2 style="margin:3px 0;font-size:23px;font-weight:900;color:#FFF;">Sorted</h2>
+            <div class="pg-trophy-float">${renderTrophySvg('#C4774A', 48)}</div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.14em;color:#D99A6A;text-transform:uppercase;">Level ${summary.level} Complete</div>
+            <h2 style="margin:3px 0;font-size:23px;font-weight:900;color:#F5F2EF;">Sorted</h2>
           </div>
 
           <div style="display:flex;justify-content:center;gap:10px;">${starsHtml}</div>
 
           <div class="pg-stat-grid" style="grid-template-columns:repeat(3,1fr);">
-            <div class="pg-stat-box">
+            <div class="pg-stat-box" style="background:#171411;border-color:rgba(167,90,50,0.22);">
               <div class="pg-stat-label">Moves</div>
-              <div class="pg-stat-val" style="color:#FFF;">${summary.moves}</div>
+              <div class="pg-stat-val" style="color:#F5F2EF;">${summary.moves}</div>
             </div>
-            <div class="pg-stat-box">
+            <div class="pg-stat-box" style="background:#171411;border-color:rgba(167,90,50,0.22);">
               <div class="pg-stat-label">Par</div>
-              <div class="pg-stat-val" style="color:#94A3B8;">${summary.parMoves}</div>
+              <div class="pg-stat-val" style="color:#A49B93;">${summary.parMoves}</div>
             </div>
-            <div class="pg-stat-box">
+            <div class="pg-stat-box" style="background:#171411;border-color:rgba(167,90,50,0.22);">
               <div class="pg-stat-label">Crystals</div>
-              <div class="pg-stat-val" style="color:#BAE6FD;">+${summary.crystalsEarned}</div>
+              <div class="pg-stat-val" style="color:#F3D0B1;">+${summary.crystalsEarned}</div>
             </div>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${
               hasNext
-                ? `<button type="button" data-v="next" class="pg-btn pg-btn-primary" style="flex:1;min-width:130px;--pg-accent:#10B981;--pg-accent-dark:#059669;">Next Level</button>`
+                ? `<button type="button" data-v="next" class="pg-btn pg-btn-primary" style="flex:1;min-width:130px;--pg-accent:#A75A32;--pg-accent-dark:#6E3218;">Next Level</button>`
                 : ''
             }
             <button type="button" data-v="replay" class="pg-btn ${hasNext ? 'pg-btn-secondary' : 'pg-btn-primary'}" style="flex:1;">Replay</button>

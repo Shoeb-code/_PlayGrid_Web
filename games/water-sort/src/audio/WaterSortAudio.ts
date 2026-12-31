@@ -94,18 +94,20 @@ export class WaterSortAudio {
   }
 
   public playPour(amount: number, destEndHeight: number): void {
-    // Bottle swoosh into position + pitched liquid stream droplets + soft settle ripple
-    this.playTone(340, 0.14, 'sine', 0.05, 0, 520);
-    const droplets = Math.max(3, amount + 2);
-    const baseFreq = 310 + destEndHeight * 44;
+    // Bottle lift & tilt swoosh into position
+    this.playTone(320, 0.16, 'sine', 0.055, 0, 490);
+    // Harmonic rising liquid droplets synced with pour arc (duration ~0.96s - 1.12s)
+    const droplets = Math.max(4, amount + 3);
+    const baseFreq = 295 + destEndHeight * 42;
+    const step = 0.092;
     for (let i = 0; i < droplets; i++) {
-      const delay = 0.17 + i * 0.085;
-      const f = baseFreq + i * 54;
-      this.playTone(f, 0.12, 'sine', 0.12, delay, f * 1.35);
+      const delay = 0.22 + i * step;
+      const f = baseFreq + i * 48;
+      this.playTone(f, 0.13, 'sine', 0.115, delay, f * 1.28);
     }
-    // Gentle final liquid settle resonance
-    const settleDelay = 0.22 + droplets * 0.085;
-    this.playTone(baseFreq + droplets * 48, 0.14, 'triangle', 0.08, settleDelay, baseFreq + droplets * 38);
+    // Crisp borosilicate settle chime as stream closes
+    const settleDelay = 0.26 + droplets * step;
+    this.playTone(baseFreq + droplets * 44, 0.16, 'triangle', 0.085, settleDelay, baseFreq + droplets * 34);
   }
 
   public playTubeComplete(): void {

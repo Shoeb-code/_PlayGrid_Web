@@ -2,6 +2,7 @@ import {
   Color3,
   Color4,
   Constants,
+  DefaultRenderingPipeline,
   DirectionalLight,
   DynamicTexture,
   HemisphericLight,
@@ -12,23 +13,26 @@ import {
   PBRMaterial,
   PointLight,
   RawCubeTexture,
+  RawTexture,
   Scene,
   ShadowGenerator,
   StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
+import { generatePbrTextureSet } from '@playgrid/game-sdk';
 import { TUBE_CAPACITY } from '../engine/WaterSortPuzzle.js';
 import { LIQUID_COLORS, type LiquidColorId, type TubeState } from '../types.js';
 
 const OUTER_R = 0.56;
 const INNER_R = 0.485;
-const LIQUID_R = 0.454;
-const UNIT_H = 0.54;
-const LIQUID_BASE_Y = 0.29;
-const POUR_PIVOT_Y = 2.86;
-const TUBE_RIM_Y = 3.56;
-const STREAM_SEGMENTS = 18;
+const LIQUID_R = 0.458;
+const UNIT_H = 0.55;
+const LIQUID_BASE_Y = 0.27;
+const POUR_PIVOT_Y = 2.88;
+const TUBE_RIM_Y = 3.58;
+const STREAM_SEGMENTS = 20;
 
 interface TubeVisualRig {
   index: number;
@@ -93,11 +97,10 @@ function easeInOutQuad(t: number): number {
 }
 
 /**
- * Generates a high-contrast Dark Crystal Laboratory cubemap:
- * dark charcoal/navy ceiling and floor (zero blown-out tabletop glare) with crisp
- * narrow studio vertical softboxes so crystal glassware rims gleam cleanly.
+ * Generates a balanced dark architectural laboratory HDR-style cubemap with crisp
+ * vertical studio softboxes for curved glass reflections and zero harsh floor glare.
  */
-function createDarkCrystalStudioCube(scene: Scene): RawCubeTexture | null {
+export function createCrystalLabCubeTexture(scene: Scene): RawCubeTexture | null {
   try {
     const size = 32;
     const faces: Uint8Array[] = [];
@@ -122,29 +125,29 @@ function createDarkCrystalStudioCube(scene: Scene): RawCubeTexture | null {
           dy /= len;
           dz /= len;
 
-          // Deep midnight-navy studio base
-          let r = 8 + Math.max(0, dy) * 14;
-          let g = 13 + Math.max(0, dy) * 20;
-          let b = 26 + Math.max(0, dy) * 34;
+          // Warm charcoal-slate studio ambient
+          let r = 18 + Math.max(0, dy) * 24;
+          let g = 20 + Math.max(0, dy) * 26;
+          let b = 28 + Math.max(0, dy) * 34;
 
-          // Sharp lateral softbox strips catch curved crystal shoulders & necks cleanly
+          // Crisp twin lateral softbox strips highlight borosilicate curvature
           const leftSoftbox =
-            Math.exp(-Math.pow(dx + 0.86, 2) / 0.012) *
-            Math.exp(-Math.pow(dy - 0.14, 2) / 0.28) *
-            235;
+            Math.exp(-Math.pow(dx + 0.85, 2) / 0.016) *
+            Math.exp(-Math.pow(dy - 0.16, 2) / 0.3) *
+            245;
           const rightSoftbox =
-            Math.exp(-Math.pow(dx - 0.86, 2) / 0.012) *
-            Math.exp(-Math.pow(dy - 0.14, 2) / 0.28) *
-            205;
-          // Angled rear-top rim strip catches liquid meniscus & rolled glass mouth lips without hitting floor
-          const rearKeyStrip =
-            dz > 0.35 && dy > 0.45
-              ? Math.exp(-Math.pow(dy - 0.68, 2) / 0.018) * 175
+            Math.exp(-Math.pow(dx - 0.85, 2) / 0.016) *
+            Math.exp(-Math.pow(dy - 0.16, 2) / 0.3) *
+            230;
+          // Warm copper-white upper rim accent catches rolled glass lip
+          const rimStrip =
+            dz > 0.3 && dy > 0.42
+              ? Math.exp(-Math.pow(dy - 0.66, 2) / 0.02) * 165
               : 0;
 
-          r = Math.min(255, r + leftSoftbox * 0.9 + rightSoftbox * 0.94 + rearKeyStrip * 0.96);
-          g = Math.min(255, g + leftSoftbox * 0.96 + rightSoftbox * 0.98 + rearKeyStrip * 0.98);
-          b = Math.min(255, b + leftSoftbox + rightSoftbox + rearKeyStrip);
+          r = Math.min(255, r + leftSoftbox * 0.96 + rightSoftbox * 0.92 + rimStrip);
+          g = Math.min(255, g + leftSoftbox * 0.94 + rightSoftbox * 0.96 + rimStrip * 0.86);
+          b = Math.min(255, b + leftSoftbox * 0.92 + rightSoftbox + rimStrip * 0.72);
 
           const idx = (y * size + x) * 4;
           buf[idx] = Math.round(r);
@@ -156,15 +159,16 @@ function createDarkCrystalStudioCube(scene: Scene): RawCubeTexture | null {
       faces.push(buf);
     }
 
+    const isWebGpu = Boolean((scene.getEngine() as { isWebGPU?: boolean }).isWebGPU);
     return new RawCubeTexture(
       scene,
       faces,
       size,
       Constants.TEXTUREFORMAT_RGBA,
-      Constants.TEXTURETYPE_UNSIGNED_INT,
+      Constants.TEXTURETYPE_UNSIGNED_BYTE,
+      !isWebGpu,
       false,
-      false,
-      Constants.TEXTURE_TRILINEAR_SAMPLINGMODE
+      isWebGpu ? Constants.TEXTURE_BILINEAR_SAMPLINGMODE : Constants.TEXTURE_TRILINEAR_SAMPLINGMODE
     );
   } catch {
     return null;
@@ -175,9 +179,11 @@ export class WaterSortScene {
   private hemiLight: HemisphericLight;
   private keyLight: DirectionalLight;
   private rimLight: DirectionalLight;
-  private blueAtmoLight: PointLight;
-  private shadowGen: ShadowGenerator;
+  private copperAtmoLight: PointLight;
+  private shadowGen: ShadowGenerator | null = null;
+  private postPipeline: DefaultRenderingPipeline | null = null;
   private envCube: RawCubeTexture | null = null;
+  private isWebGPU = false;
 
   private studioRoot: TransformNode;
   private rackRoot: TransformNode;
@@ -214,7 +220,7 @@ export class WaterSortScene {
   private sparkCursor = 0;
   private disposableMeshes: Mesh[] = [];
   private disposableMats: Array<PBRMaterial | StandardMaterial> = [];
-  private disposableTex: DynamicTexture[] = [];
+  private disposableTex: Texture[] = [];
   private disposed = false;
 
   constructor(private scene: Scene, shadowsEnabled = true) {
@@ -222,80 +228,112 @@ export class WaterSortScene {
     this.rackRoot = new TransformNode('ws-rack-root', scene);
     this.fxRoot = new TransformNode('ws-fx-root', scene);
 
-    this.scene.clearColor = new Color4(0.025, 0.038, 0.075, 1);
+    this.isWebGPU = Boolean((scene.getEngine() as { isWebGPU?: boolean }).isWebGPU);
+    const hasGpu =
+      Boolean((scene.getEngine() as unknown as { _gl?: unknown })._gl) || this.isWebGPU;
+
+    this.scene.clearColor = new Color4(0.035, 0.036, 0.044, 1);
     this.scene.fogMode = Scene.FOGMODE_EXP2;
-    this.scene.fogColor = new Color3(0.025, 0.038, 0.075);
-    this.scene.fogDensity = 0.015;
+    this.scene.fogColor = new Color3(0.035, 0.036, 0.044);
+    this.scene.fogDensity = 0.012;
 
     if (scene.imageProcessingConfiguration) {
       scene.imageProcessingConfiguration.toneMappingEnabled = true;
       scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-      scene.imageProcessingConfiguration.exposure = 1.04;
-      scene.imageProcessingConfiguration.contrast = 1.16;
+      scene.imageProcessingConfiguration.exposure = 1.06;
+      scene.imageProcessingConfiguration.contrast = 1.1;
     }
 
-    this.envCube = createDarkCrystalStudioCube(scene);
-    if (this.envCube) {
-      scene.environmentTexture = this.envCube;
-      scene.environmentIntensity = 1.05;
+    if (hasGpu) {
+      this.envCube = createCrystalLabCubeTexture(scene);
+      if (this.envCube) {
+        scene.environmentTexture = this.envCube;
+        scene.environmentIntensity = 1.1;
+      }
     }
 
-    // Controlled dark-laboratory lighting (rich saturated shadows, zero blown-out white floor glare)
-    this.hemiLight = new HemisphericLight('ws-hemi', new Vector3(0, 1, -0.15), scene);
-    this.hemiLight.intensity = 0.34;
-    this.hemiLight.diffuse = new Color3(0.76, 0.86, 1.0);
-    this.hemiLight.groundColor = new Color3(0.03, 0.04, 0.08);
+    // Balanced gallery lighting (clean glass rim reflections without washed-out floor specular)
+    this.hemiLight = new HemisphericLight('ws-hemi', new Vector3(0, 1, -0.1), scene);
+    this.hemiLight.intensity = 0.52;
+    this.hemiLight.diffuse = new Color3(0.88, 0.91, 0.98);
+    this.hemiLight.groundColor = new Color3(0.14, 0.09, 0.07);
 
-    this.keyLight = new DirectionalLight('ws-key', new Vector3(-0.42, -0.78, 0.45), scene);
-    this.keyLight.position = new Vector3(11, 18, -11);
-    this.keyLight.diffuse = new Color3(0.98, 0.98, 1.0);
-    this.keyLight.intensity = 1.25;
+    this.keyLight = new DirectionalLight('ws-key', new Vector3(-0.38, -0.78, 0.48), scene);
+    this.keyLight.position = new Vector3(10, 17, -10);
+    this.keyLight.diffuse = new Color3(1.0, 0.97, 0.92);
+    this.keyLight.intensity = 1.32;
 
-    this.rimLight = new DirectionalLight('ws-rim', new Vector3(0.35, -0.32, -0.88), scene);
-    this.rimLight.position = new Vector3(-8, 10, 15);
-    this.rimLight.diffuse = new Color3(0.58, 0.82, 1.0);
-    this.rimLight.intensity = 0.95;
+    this.rimLight = new DirectionalLight('ws-rim', new Vector3(0.35, -0.28, -0.9), scene);
+    this.rimLight.position = new Vector3(-8, 9, 14);
+    this.rimLight.diffuse = new Color3(0.68, 0.84, 1.0);
+    this.rimLight.specular = new Color3(0.28, 0.34, 0.42);
+    this.rimLight.intensity = 0.85;
 
-    // Subtle cool atmospheric backlight focused on distant laboratory crystals
-    this.blueAtmoLight = new PointLight('ws-atmo-blue', new Vector3(0, 4.2, 11.5), scene);
-    this.blueAtmoLight.diffuse = new Color3(0.24, 0.56, 0.95);
-    this.blueAtmoLight.intensity = 1.4;
-    this.blueAtmoLight.range = 24;
+    // Warm copper architectural backlight focused subtly on lab tray perimeter
+    this.copperAtmoLight = new PointLight('ws-atmo-copper', new Vector3(0, 3.8, 10.5), scene);
+    this.copperAtmoLight.diffuse = new Color3(0.85, 0.48, 0.28);
+    this.copperAtmoLight.intensity = 1.35;
+    this.copperAtmoLight.range = 24;
 
-    this.shadowGen = new ShadowGenerator(shadowsEnabled ? 1024 : 512, this.keyLight);
-    this.shadowGen.useBlurExponentialShadowMap = shadowsEnabled;
-    this.shadowGen.blurKernel = 14;
+    if (hasGpu) {
+      this.shadowGen = new ShadowGenerator(shadowsEnabled ? 1024 : 512, this.keyLight);
+      this.shadowGen.useBlurExponentialShadowMap = shadowsEnabled;
+      this.shadowGen.blurKernel = 12;
+      this.shadowGen.forceBackFacesOnly = true;
+    }
 
-    // Crystal-clear outer glass shell with high IOR & sharp Fresnel softbox speculars
+    // Subtle brushed glass imperfection normal texture
+    let glassMicroNormal: RawTexture | null = null;
+    if (hasGpu) {
+      const pbrGlass = generatePbrTextureSet('platform-brushed-alloy', 64);
+      glassMicroNormal = RawTexture.CreateRGBATexture(
+        pbrGlass.normalRgba,
+        pbrGlass.resolution,
+        pbrGlass.resolution,
+        scene,
+        true,
+        false,
+        Texture.TRILINEAR_SAMPLINGMODE
+      );
+      glassMicroNormal.wrapU = Texture.WRAP_ADDRESSMODE;
+      glassMicroNormal.wrapV = Texture.WRAP_ADDRESSMODE;
+      glassMicroNormal.gammaSpace = false;
+      glassMicroNormal.level = 0.14;
+      this.disposableTex.push(glassMicroNormal);
+    }
+
+    // Real optical borosilicate glass outer shell (crystal-clear center, crisp edge & lip specular)
     this.glassOuterMat = new PBRMaterial('ws-glass-outer', scene);
-    this.glassOuterMat.albedoColor = new Color3(0.86, 0.94, 1.0);
-    this.glassOuterMat.metallic = 0.05;
-    this.glassOuterMat.roughness = 0.025;
-    this.glassOuterMat.alpha = 0.16;
+    this.glassOuterMat.albedoColor = new Color3(0.46, 0.56, 0.68);
+    this.glassOuterMat.metallic = 0.14;
+    this.glassOuterMat.roughness = 0.018;
+    this.glassOuterMat.alpha = 0.095;
     this.glassOuterMat.indexOfRefraction = 1.54;
     this.glassOuterMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
     this.glassOuterMat.separateCullingPass = true;
     this.glassOuterMat.backFaceCulling = true;
     this.glassOuterMat.clearCoat.isEnabled = true;
     this.glassOuterMat.clearCoat.intensity = 1.0;
-    this.glassOuterMat.clearCoat.roughness = 0.02;
+    this.glassOuterMat.clearCoat.roughness = 0.015;
+    if (glassMicroNormal) this.glassOuterMat.bumpTexture = glassMicroNormal;
     this.glassOuterMat.emissiveColor = Color3.Black();
     this.disposableMats.push(this.glassOuterMat);
 
+    // Subtle inner thickness glass wall
     this.glassInnerMat = new PBRMaterial('ws-glass-inner', scene);
-    this.glassInnerMat.albedoColor = new Color3(0.76, 0.88, 1.0);
-    this.glassInnerMat.metallic = 0.02;
-    this.glassInnerMat.roughness = 0.05;
-    this.glassInnerMat.alpha = 0.08;
+    this.glassInnerMat.albedoColor = new Color3(0.3, 0.4, 0.52);
+    this.glassInnerMat.metallic = 0.04;
+    this.glassInnerMat.roughness = 0.04;
+    this.glassInnerMat.alpha = 0.03;
     this.glassInnerMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
     this.glassInnerMat.backFaceCulling = false;
     this.glassInnerMat.emissiveColor = Color3.Black();
     this.disposableMats.push(this.glassInnerMat);
 
-    // Optical-glass rolled lip & solid rounded bottom base
+    // Polished crystal lip & rounded heavy glass base
     this.glassCrystalRimMat = new PBRMaterial('ws-glass-rim', scene);
-    this.glassCrystalRimMat.albedoColor = new Color3(0.88, 0.95, 1.0);
-    this.glassCrystalRimMat.metallic = 0.08;
+    this.glassCrystalRimMat.albedoColor = new Color3(0.74, 0.84, 0.94);
+    this.glassCrystalRimMat.metallic = 0.16;
     this.glassCrystalRimMat.roughness = 0.02;
     this.glassCrystalRimMat.alpha = 0.34;
     this.glassCrystalRimMat.indexOfRefraction = 1.56;
@@ -307,36 +345,38 @@ export class WaterSortScene {
     this.disposableMats.push(this.glassCrystalRimMat);
 
     this.standBaseMat = new PBRMaterial('ws-stand-mat', scene);
-    this.standBaseMat.albedoColor = new Color3(0.03, 0.04, 0.07).toLinearSpace();
-    this.standBaseMat.metallic = 0.6;
-    this.standBaseMat.roughness = 0.38;
+    this.standBaseMat.albedoColor = Color3.FromHexString('#141210').toLinearSpace();
+    this.standBaseMat.metallic = 0.18;
+    this.standBaseMat.roughness = 0.78;
     this.disposableMats.push(this.standBaseMat);
 
-    // Pre-build 12 deep, jewel-saturated liquid materials converted properly to linear PBR space!
+    // 12 Jewel-Saturated Translucent PBR Liquid Materials (rich serum saturation inside clear glass)
     for (const c of LIQUID_COLORS) {
       const linearCol = Color3.FromHexString(c.hex).toLinearSpace();
       this.liquidHexLinear.set(c.id, linearCol);
 
       const m = new PBRMaterial(`ws-liq-${c.id}`, scene);
-      m.albedoColor = linearCol;
-      // Rich subtle deep self-radiance preserves jewel saturation inside dark shadows without washing out
-      m.emissiveColor = linearCol.scale(0.14);
-      m.metallic = 0.02;
-      m.roughness = 0.09;
+      m.albedoColor = linearCol.scale(1.06);
+      m.emissiveColor = linearCol.scale(0.32);
+      m.metallic = 0.04;
+      m.roughness = 0.085;
+      m.alpha = 0.975;
+      m.transparencyMode = Material.MATERIAL_ALPHABLEND;
       m.clearCoat.isEnabled = true;
-      m.clearCoat.intensity = 0.95;
-      m.clearCoat.roughness = 0.04;
+      m.clearCoat.intensity = 0.96;
+      m.clearCoat.roughness = 0.03;
       this.liquidMats.set(c.id, m);
       this.disposableMats.push(m);
     }
 
-    // Reusable procedural curved liquid stream
     this.pourStreamMat = new PBRMaterial('ws-stream-mat', scene);
     this.pourStreamMat.metallic = 0.02;
-    this.pourStreamMat.roughness = 0.06;
+    this.pourStreamMat.roughness = 0.05;
+    this.pourStreamMat.alpha = 0.94;
+    this.pourStreamMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
     this.pourStreamMat.clearCoat.isEnabled = true;
     this.pourStreamMat.clearCoat.intensity = 1.0;
-    this.pourStreamMat.clearCoat.roughness = 0.03;
+    this.pourStreamMat.clearCoat.roughness = 0.025;
     this.disposableMats.push(this.pourStreamMat);
 
     const initPath = this.computeStreamCurve(new Vector3(0, 3, 0), new Vector3(1, 1, 0), 0);
@@ -363,7 +403,7 @@ export class WaterSortScene {
 
     this.splashRingMesh = MeshBuilder.CreateTorus(
       'ws-splash-ring',
-      { diameter: 0.48, thickness: 0.036, tessellation: 24 },
+      { diameter: 0.5, thickness: 0.036, tessellation: 24 },
       scene
     );
     this.splashRingMesh.material = this.splashRingMat;
@@ -372,15 +412,38 @@ export class WaterSortScene {
     this.splashRingMesh.parent = this.fxRoot;
     this.disposableMeshes.push(this.splashRingMesh);
 
-    this.buildDarkCrystalLaboratory();
+    this.buildObsidianCopperLab();
     this.initSparks();
     this.initAmbientMotes();
+    this.applyPostProcessing('high');
+  }
+
+  private applyPostProcessing(quality: 'low' | 'medium' | 'high'): void {
+    this.postPipeline?.dispose();
+    this.postPipeline = null;
+    const hasGl = Boolean((this.scene.getEngine() as unknown as { _gl?: unknown })._gl);
+    if (!hasGl || this.isWebGPU || quality === 'low' || !this.scene.activeCamera) {
+      return;
+    }
+    try {
+      const pipe = new DefaultRenderingPipeline('wsPostPipeline', false, this.scene, [this.scene.activeCamera]);
+      pipe.fxaaEnabled = true;
+      pipe.samples = quality === 'high' ? 4 : 1;
+      pipe.bloomEnabled = true;
+      pipe.bloomThreshold = 1.18;
+      pipe.bloomWeight = 0.07;
+      pipe.bloomKernel = 24;
+      pipe.bloomScale = 0.5;
+      this.postPipeline = pipe;
+    } catch {
+      this.postPipeline = null;
+    }
   }
 
   private computeStreamCurve(start: Vector3, end: Vector3, progress: number): Vector3[] {
     const pts: Vector3[] = [];
     const midX = start.x + (end.x - start.x) * 0.44;
-    const ctrlY = Math.max(start.y, end.y) + 0.12 - progress * 0.06;
+    const ctrlY = Math.max(start.y, end.y) + 0.14 - progress * 0.06;
     const ctrl = new Vector3(midX, ctrlY, (start.z + end.z) * 0.5);
     for (let i = 0; i <= STREAM_SEGMENTS; i++) {
       const t = i / STREAM_SEGMENTS;
@@ -396,20 +459,15 @@ export class WaterSortScene {
     return pts;
   }
 
-  /**
-   * Builds the Dark Crystal Laboratory environment: deep midnight navy gradient sky dome,
-   * dark reflective obsidian floor (zero white floor glare), distant faceted dark-crystal clusters,
-   * fluted architectural laboratory alcove ribs, and understated ambient motes.
-   */
-  private buildDarkCrystalLaboratory(): void {
-    // Smooth midnight navy atmospheric gradient dome
+  private buildObsidianCopperLab(): void {
+    // Deep warm-obsidian laboratory sky dome
     const bgTex = new DynamicTexture('ws-studio-bg-tex', { width: 64, height: 256 }, this.scene, false);
     const ctx = bgTex.getContext() as unknown as CanvasRenderingContext2D;
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#040710');
-    grad.addColorStop(0.48, '#091124');
-    grad.addColorStop(0.82, '#060B17');
-    grad.addColorStop(1, '#04060E');
+    grad.addColorStop(0, '#07080C');
+    grad.addColorStop(0.5, '#121319');
+    grad.addColorStop(0.84, '#181412');
+    grad.addColorStop(1, '#08090B');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 256);
     bgTex.update();
@@ -419,6 +477,7 @@ export class WaterSortScene {
     bgMat.diffuseTexture = bgTex;
     bgMat.emissiveTexture = bgTex;
     bgMat.disableLighting = true;
+    bgMat.fogEnabled = false;
     bgMat.backFaceCulling = false;
     this.disposableMats.push(bgMat);
 
@@ -428,11 +487,11 @@ export class WaterSortScene {
     dome.parent = this.studioRoot;
     this.disposableMeshes.push(dome);
 
-    // Controlled reflective dark charcoal-obsidian floor (low linear albedo prevents white glare)
+    // Matte dark graphite floor (high roughness eliminates harsh white floor hotspots)
     const floorMat = new PBRMaterial('ws-obsidian-floor-mat', this.scene);
-    floorMat.albedoColor = Color3.FromHexString('#0E1320').toLinearSpace();
-    floorMat.metallic = 0.28;
-    floorMat.roughness = 0.36;
+    floorMat.albedoColor = Color3.FromHexString('#111217').toLinearSpace();
+    floorMat.metallic = 0.14;
+    floorMat.roughness = 0.72;
     this.disposableMats.push(floorMat);
 
     const floor = MeshBuilder.CreateDisc('ws-horizon-floor', { radius: 72, tessellation: 56 }, this.scene);
@@ -444,16 +503,16 @@ export class WaterSortScene {
     floor.parent = this.studioRoot;
     this.disposableMeshes.push(floor);
 
-    // Sculpted dark charcoal laboratory bottle stage with brushed gunmetal chamfered trim
+    // Matte slate laboratory deck with brushed copper perimeter bezel (no harsh glare)
     const trayMat = new PBRMaterial('ws-tray-mat', this.scene);
-    trayMat.albedoColor = Color3.FromHexString('#141A29').toLinearSpace();
-    trayMat.metallic = 0.35;
-    trayMat.roughness = 0.44;
+    trayMat.albedoColor = Color3.FromHexString('#121110').toLinearSpace();
+    trayMat.metallic = 0.08;
+    trayMat.roughness = 0.88;
     this.disposableMats.push(trayMat);
 
     const tray = MeshBuilder.CreateCylinder(
       'ws-lab-tray',
-      { height: 0.26, diameterTop: 21.8, diameterBottom: 23.0, tessellation: 56 },
+      { height: 0.26, diameterTop: 21.8, diameterBottom: 23.0, tessellation: 60 },
       this.scene
     );
     tray.position.set(0, -0.17, 0.2);
@@ -463,44 +522,44 @@ export class WaterSortScene {
     tray.parent = this.studioRoot;
     this.disposableMeshes.push(tray);
 
-    const gunmetalTrimMat = new PBRMaterial('ws-tray-trim-mat', this.scene);
-    gunmetalTrimMat.albedoColor = Color3.FromHexString('#334155').toLinearSpace();
-    gunmetalTrimMat.metallic = 0.85;
-    gunmetalTrimMat.roughness = 0.3;
-    this.disposableMats.push(gunmetalTrimMat);
+    const copperTrimMat = new PBRMaterial('ws-tray-trim-mat', this.scene);
+    copperTrimMat.albedoColor = Color3.FromHexString('#A75A32').toLinearSpace();
+    copperTrimMat.metallic = 0.85;
+    copperTrimMat.roughness = 0.28;
+    this.disposableMats.push(copperTrimMat);
 
     const trayTrim = MeshBuilder.CreateTorus(
       'ws-tray-trim',
-      { diameter: 21.9, thickness: 0.045, tessellation: 64 },
+      { diameter: 21.88, thickness: 0.055, tessellation: 64 },
       this.scene
     );
-    trayTrim.position.set(0, -0.045, 0.2);
-    trayTrim.scaling.y = 0.5;
-    trayTrim.material = gunmetalTrimMat;
+    trayTrim.position.set(0, -0.042, 0.2);
+    trayTrim.scaling.y = 0.52;
+    trayTrim.material = copperTrimMat;
     trayTrim.isPickable = false;
     trayTrim.parent = this.studioRoot;
     this.disposableMeshes.push(trayTrim);
 
-    // Distant curved architectural laboratory alcove wall & subtle vertical ribs behind stage
+    // Subtle dark architectural laboratory bay ribs in distant background (never occluding tubes)
     const archMat = new PBRMaterial('ws-lab-arch-mat', this.scene);
-    archMat.albedoColor = Color3.FromHexString('#101728').toLinearSpace();
-    archMat.metallic = 0.52;
-    archMat.roughness = 0.48;
+    archMat.albedoColor = Color3.FromHexString('#14151B').toLinearSpace();
+    archMat.metallic = 0.48;
+    archMat.roughness = 0.52;
     this.disposableMats.push(archMat);
 
     const ribCount = 9;
     for (let i = 0; i < ribCount; i++) {
-      const ang = -0.82 + (i / (ribCount - 1)) * 1.64;
-      const dist = 19.5;
+      const ang = -0.88 + (i / (ribCount - 1)) * 1.76;
+      const dist = 21.5;
       const rx = Math.sin(ang) * dist;
-      const rz = Math.cos(ang) * dist + 1.2;
+      const rz = Math.cos(ang) * dist + 2.0;
 
       const rib = MeshBuilder.CreateBox(
         `ws-lab-rib-${i}`,
-        { width: 1.15, height: 15, depth: 0.7 },
+        { width: 1.25, height: 16, depth: 0.75 },
         this.scene
       );
-      rib.position.set(rx, 6.6, rz);
+      rib.position.set(rx, 6.8, rz);
       rib.rotation.y = ang;
       rib.material = archMat;
       rib.isPickable = false;
@@ -508,59 +567,24 @@ export class WaterSortScene {
       this.disposableMeshes.push(rib);
     }
 
-    // Faceted dark sapphire & turquoise crystal formations framing distant laboratory flanks
-    const crystalSapphireMat = new PBRMaterial('ws-bg-crystal-sapphire', this.scene);
-    crystalSapphireMat.albedoColor = Color3.FromHexString('#0B3B7A').toLinearSpace();
-    crystalSapphireMat.emissiveColor = Color3.FromHexString('#07234D').toLinearSpace();
-    crystalSapphireMat.metallic = 0.15;
-    crystalSapphireMat.roughness = 0.14;
-    crystalSapphireMat.alpha = 0.88;
-    crystalSapphireMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    crystalSapphireMat.clearCoat.isEnabled = true;
-    crystalSapphireMat.clearCoat.intensity = 0.9;
-    this.disposableMats.push(crystalSapphireMat);
-
-    const crystalTealMat = new PBRMaterial('ws-bg-crystal-teal', this.scene);
-    crystalTealMat.albedoColor = Color3.FromHexString('#0A5266').toLinearSpace();
-    crystalTealMat.emissiveColor = Color3.FromHexString('#052734').toLinearSpace();
-    crystalTealMat.metallic = 0.15;
-    crystalTealMat.roughness = 0.14;
-    crystalTealMat.alpha = 0.86;
-    crystalTealMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    crystalTealMat.clearCoat.isEnabled = true;
-    crystalTealMat.clearCoat.intensity = 0.9;
-    this.disposableMats.push(crystalTealMat);
-
-    const crystalSpecs = [
-      { x: -10.8, z: 9.2, h: 3.4, r: 0.72, rx: 0.12, rz: 0.22, mat: crystalSapphireMat },
-      { x: -9.7, z: 10.1, h: 2.2, r: 0.52, rx: -0.08, rz: 0.34, mat: crystalTealMat },
-      { x: -11.5, z: 10.3, h: 1.8, r: 0.45, rx: 0.16, rz: -0.18, mat: crystalSapphireMat },
-      { x: 10.6, z: 9.4, h: 3.2, r: 0.68, rx: 0.1, rz: -0.24, mat: crystalTealMat },
-      { x: 9.6, z: 10.3, h: 2.1, r: 0.5, rx: -0.12, rz: -0.32, mat: crystalSapphireMat },
-      { x: 11.4, z: 10.5, h: 1.7, r: 0.44, rx: 0.14, rz: 0.16, mat: crystalTealMat },
-      { x: -6.4, z: 13.8, h: 4.1, r: 0.78, rx: 0.08, rz: 0.14, mat: crystalSapphireMat },
-      { x: 6.5, z: 13.6, h: 3.9, r: 0.75, rx: -0.06, rz: -0.16, mat: crystalTealMat },
-    ];
-
-    crystalSpecs.forEach((sp, idx) => {
-      const shard = MeshBuilder.CreateCylinder(
-        `ws-bg-crystal-${idx}`,
-        { height: sp.h, diameterTop: 0.02, diameterBottom: sp.r * 2, tessellation: 6 },
-        this.scene
-      );
-      shard.position.set(sp.x, sp.h * 0.42 - 0.34, sp.z);
-      shard.rotation.set(sp.rx, idx * 0.65, sp.rz);
-      shard.material = sp.mat;
-      shard.isPickable = false;
-      shard.parent = this.studioRoot;
-      this.disposableMeshes.push(shard);
-    });
+    // Subtle rear copper architectural band along upper lab alcove
+    const rearArc = MeshBuilder.CreateTorus(
+      'ws-lab-rear-arc',
+      { diameter: 38, thickness: 0.14, tessellation: 48 },
+      this.scene
+    );
+    rearArc.position.set(0, 6.2, 5.5);
+    rearArc.rotation.x = Math.PI / 2;
+    rearArc.material = copperTrimMat;
+    rearArc.isPickable = false;
+    rearArc.parent = this.studioRoot;
+    this.disposableMeshes.push(rearArc);
   }
 
   private initSparks(): void {
     const sparkMat = new StandardMaterial('ws-spark-mat', this.scene);
-    sparkMat.diffuseColor = new Color3(0.98, 0.88, 0.45);
-    sparkMat.emissiveColor = new Color3(0.85, 0.72, 0.26);
+    sparkMat.diffuseColor = new Color3(0.95, 0.76, 0.44);
+    sparkMat.emissiveColor = new Color3(0.75, 0.48, 0.22);
     this.disposableMats.push(sparkMat);
 
     for (let i = 0; i < 32; i++) {
@@ -576,16 +600,16 @@ export class WaterSortScene {
 
   private initAmbientMotes(): void {
     const moteMat = new StandardMaterial('ws-mote-mat', this.scene);
-    moteMat.diffuseColor = new Color3(0.45, 0.76, 1.0);
-    moteMat.emissiveColor = new Color3(0.32, 0.62, 0.92);
-    moteMat.alpha = 0.42;
+    moteMat.diffuseColor = new Color3(0.85, 0.6, 0.4);
+    moteMat.emissiveColor = new Color3(0.55, 0.34, 0.18);
+    moteMat.alpha = 0.34;
     this.disposableMats.push(moteMat);
 
-    for (let i = 0; i < 16; i++) {
-      const m = MeshBuilder.CreateSphere(`ws-mote-${i}`, { diameter: 0.055, segments: 6 }, this.scene);
-      const bx = ((i % 8) - 3.5) * 2.9;
-      const by = 1.1 + (i % 5) * 1.25;
-      const bz = 7.2 + (i % 4) * 2.2;
+    for (let i = 0; i < 14; i++) {
+      const m = MeshBuilder.CreateSphere(`ws-mote-${i}`, { diameter: 0.05, segments: 6 }, this.scene);
+      const bx = ((i % 7) - 3) * 3.1;
+      const by = 1.2 + (i % 5) * 1.1;
+      const bz = 8.2 + (i % 4) * 2.1;
       m.position.set(bx, by, bz);
       m.material = moteMat;
       m.isPickable = false;
@@ -597,7 +621,7 @@ export class WaterSortScene {
         baseY: by,
         baseZ: bz,
         phase: i * 1.1,
-        speed: 0.38 + (i % 3) * 0.12,
+        speed: 0.36 + (i % 3) * 0.1,
       });
     }
   }
@@ -605,7 +629,10 @@ export class WaterSortScene {
   public setGraphicsQuality(quality: 'low' | 'medium' | 'high', shadowsEnabled: boolean): void {
     const useShadows = shadowsEnabled && quality !== 'low';
     this.keyLight.shadowEnabled = useShadows;
-    this.shadowGen.useBlurExponentialShadowMap = quality === 'high' && useShadows;
+    if (this.shadowGen) {
+      this.shadowGen.useBlurExponentialShadowMap = quality === 'high' && useShadows;
+    }
+    this.applyPostProcessing(quality);
   }
 
   private clearTubes(): void {
@@ -613,7 +640,7 @@ export class WaterSortScene {
     this.pourStreamMesh.isVisible = false;
     this.splashRingMesh.isVisible = false;
     for (const rig of this.tubes) {
-      this.shadowGen.removeShadowCaster(rig.root.getChildMeshes()[0] ?? rig.hitMesh);
+      this.shadowGen?.removeShadowCaster(rig.root.getChildMeshes()[0] ?? rig.hitMesh);
       rig.coasterRing.dispose();
       rig.coasterMat.dispose();
       rig.riserMesh?.dispose();
@@ -712,14 +739,14 @@ export class WaterSortScene {
     root.position.copyFrom(homePos);
 
     const coasterMat = new PBRMaterial(`ws-coaster-mat-${index}`, this.scene);
-    coasterMat.albedoColor = Color3.FromHexString('#1E293B').toLinearSpace();
-    coasterMat.metallic = 0.78;
+    coasterMat.albedoColor = Color3.FromHexString('#6E3218').toLinearSpace();
+    coasterMat.metallic = 0.82;
     coasterMat.roughness = 0.28;
-    coasterMat.emissiveColor = Color3.Black();
+    coasterMat.emissiveColor = new Color3(0.08, 0.032, 0.012);
 
     const coasterRing = MeshBuilder.CreateTorus(
       `ws-coaster-ring-${index}`,
-      { diameter: 1.24, thickness: 0.06, tessellation: 32 },
+      { diameter: 1.24, thickness: 0.065, tessellation: 32 },
       this.scene
     );
     coasterRing.parent = this.rackRoot;
@@ -750,46 +777,45 @@ export class WaterSortScene {
     meshAnchor.parent = tiltPivot;
     meshAnchor.position.set(0, -POUR_PIVOT_Y, 0);
 
-    // Sculpted borosilicate flask with thick rounded base, gentle curved shoulders, bottleneck, and rolled rim
+    // Sculpted borosilicate test-tube / flask lathe silhouette with rounded base & rolled lip
     const outerProfile = [
-      new Vector3(0.001, 0.03, 0),
-      new Vector3(0.24, 0.015, 0),
-      new Vector3(0.43, 0.05, 0),
-      new Vector3(0.535, 0.15, 0),
-      new Vector3(OUTER_R, 0.31, 0),
-      new Vector3(OUTER_R, 2.46, 0),
-      new Vector3(0.54, 2.63, 0),
-      new Vector3(0.48, 2.79, 0),
-      new Vector3(0.415, 2.93, 0),
-      new Vector3(0.39, 3.04, 0),
-      new Vector3(0.39, 3.42, 0),
-      new Vector3(0.44, 3.49, 0),
-      new Vector3(0.45, 3.55, 0),
-      new Vector3(0.41, 3.59, 0),
-      new Vector3(0.35, 3.56, 0),
+      new Vector3(0.001, 0.02, 0),
+      new Vector3(0.26, 0.015, 0),
+      new Vector3(0.44, 0.055, 0),
+      new Vector3(0.54, 0.16, 0),
+      new Vector3(OUTER_R, 0.32, 0),
+      new Vector3(OUTER_R, 2.52, 0),
+      new Vector3(0.54, 2.68, 0),
+      new Vector3(0.47, 2.84, 0),
+      new Vector3(0.41, 2.98, 0),
+      new Vector3(0.39, 3.08, 0),
+      new Vector3(0.39, 3.44, 0),
+      new Vector3(0.445, 3.51, 0),
+      new Vector3(0.455, 3.57, 0),
+      new Vector3(0.41, 3.61, 0),
+      new Vector3(0.35, 3.58, 0),
     ];
     const outerGlass = MeshBuilder.CreateLathe(
       `ws-glass-outer-${index}`,
-      { shape: outerProfile, tessellation: 40, sideOrientation: Mesh.FRONTSIDE },
+      { shape: outerProfile, tessellation: 42, sideOrientation: Mesh.FRONTSIDE },
       this.scene
     );
     outerGlass.parent = meshAnchor;
     outerGlass.material = this.glassOuterMat;
     outerGlass.alphaIndex = 2;
     outerGlass.isPickable = false;
-    this.shadowGen.addShadowCaster(outerGlass);
+    this.shadowGen?.addShadowCaster(outerGlass);
 
-    // Inner glass wall showing authentic glass thickness along bottom and curved shoulder
     const innerProfile = [
-      new Vector3(0.001, 0.25, 0),
-      new Vector3(0.32, 0.26, 0),
-      new Vector3(0.455, 0.31, 0),
-      new Vector3(INNER_R, 0.4, 0),
-      new Vector3(INNER_R, 2.44, 0),
-      new Vector3(0.45, 2.66, 0),
-      new Vector3(0.37, 2.86, 0),
-      new Vector3(0.33, 3.04, 0),
-      new Vector3(0.33, 3.46, 0),
+      new Vector3(0.001, 0.24, 0),
+      new Vector3(0.33, 0.25, 0),
+      new Vector3(0.455, 0.3, 0),
+      new Vector3(INNER_R, 0.39, 0),
+      new Vector3(INNER_R, 2.5, 0),
+      new Vector3(0.45, 2.7, 0),
+      new Vector3(0.37, 2.9, 0),
+      new Vector3(0.33, 3.08, 0),
+      new Vector3(0.33, 3.48, 0),
     ];
     const innerGlass = MeshBuilder.CreateLathe(
       `ws-glass-inner-${index}`,
@@ -803,7 +829,7 @@ export class WaterSortScene {
 
     const glassRim = MeshBuilder.CreateTorus(
       `ws-glass-rim-${index}`,
-      { diameter: 0.82, thickness: 0.08, tessellation: 36 },
+      { diameter: 0.82, thickness: 0.075, tessellation: 36 },
       this.scene
     );
     glassRim.parent = meshAnchor;
@@ -812,39 +838,25 @@ export class WaterSortScene {
     glassRim.alphaIndex = 3;
     glassRim.isPickable = false;
 
-    const glassBase = MeshBuilder.CreateCylinder(
-      `ws-glass-base-${index}`,
-      { height: 0.16, diameterTop: INNER_R * 1.9, diameterBottom: OUTER_R * 1.5, tessellation: 32 },
-      this.scene
-    );
-    glassBase.parent = meshAnchor;
-    glassBase.position.y = 0.14;
-    glassBase.material = this.glassCrystalRimMat;
-    glassBase.alphaIndex = 3;
-    glassBase.isPickable = false;
-
-    // 4 Pre-allocated contoured 3D liquid segments fitting tightly inside lower chamber
+    // 4 Flush cylindrical liquid slots (only slot 0 rounds cleanly into glass bottom; upper boundaries stay flat -> zero plastic puck grooves!)
     const layers: Mesh[] = [];
     for (let slot = 0; slot < TUBE_CAPACITY; slot++) {
       const half = UNIT_H * 0.5;
       const isBottomSlot = slot === 0;
       const segProfile = isBottomSlot
         ? [
-            new Vector3(0.001, -half - 0.02, 0),
-            new Vector3(0.34, -half, 0),
-            new Vector3(LIQUID_R - 0.015, -half + 0.06, 0),
+            new Vector3(0.001, -half - 0.015, 0),
+            new Vector3(0.34, -half + 0.01, 0),
+            new Vector3(LIQUID_R - 0.018, -half + 0.065, 0),
             new Vector3(LIQUID_R, -half + 0.13, 0),
-            new Vector3(LIQUID_R, half - 0.025, 0),
-            new Vector3(LIQUID_R - 0.015, half + 0.003, 0),
-            new Vector3(0.001, half + 0.004, 0),
+            new Vector3(LIQUID_R, half + 0.002, 0),
+            new Vector3(0.001, half + 0.002, 0),
           ]
         : [
-            new Vector3(0.001, -half - 0.004, 0),
-            new Vector3(LIQUID_R - 0.015, -half - 0.002, 0),
-            new Vector3(LIQUID_R, -half + 0.025, 0),
-            new Vector3(LIQUID_R, half - 0.025, 0),
-            new Vector3(LIQUID_R - 0.015, half + 0.003, 0),
-            new Vector3(0.001, half + 0.004, 0),
+            new Vector3(0.001, -half - 0.002, 0),
+            new Vector3(LIQUID_R, -half - 0.002, 0),
+            new Vector3(LIQUID_R, half + 0.002, 0),
+            new Vector3(0.001, half + 0.002, 0),
           ];
 
       const layer = MeshBuilder.CreateLathe(
@@ -861,11 +873,11 @@ export class WaterSortScene {
 
     const meniscus = MeshBuilder.CreateSphere(
       `ws-liq-meniscus-${index}`,
-      { diameter: (LIQUID_R - 0.01) * 2, segments: 24, slice: 0.5 },
+      { diameter: (LIQUID_R - 0.006) * 2, segments: 24, slice: 0.5 },
       this.scene
     );
     meniscus.parent = meshAnchor;
-    meniscus.scaling.y = 0.16;
+    meniscus.scaling.y = 0.14;
     meniscus.isVisible = false;
     meniscus.isPickable = false;
 
@@ -927,6 +939,10 @@ export class WaterSortScene {
     }
   }
 
+  /**
+   * Renders contiguous same-color runs as seamless merged liquid columns (avoiding per-unit puck seams)
+   * while cleanly supporting partial fractional filling/draining and tilt-compensated meniscus angle.
+   */
   private applyTubeLiquids(
     rig: TubeVisualRig,
     colors: readonly LiquidColorId[],
@@ -935,27 +951,43 @@ export class WaterSortScene {
   ): void {
     const count = colors.length;
     for (let s = 0; s < TUBE_CAPACITY; s++) {
-      const mesh = rig.layers[s];
-      if (s < count) {
-        mesh.material = this.liquidMats.get(colors[s])!;
-        mesh.isVisible = true;
-        const frac = overrideTopFill && overrideTopFill.slot === s ? Math.max(0.02, overrideTopFill.frac) : 1;
-        mesh.scaling.y = frac;
-        mesh.position.y = LIQUID_BASE_Y + s * UNIT_H + UNIT_H * frac * 0.5;
-      } else {
-        mesh.isVisible = false;
-        mesh.scaling.y = 1;
-      }
+      rig.layers[s].isVisible = false;
+      rig.layers[s].scaling.y = 1;
     }
 
     if (count > 0) {
+      let s = 0;
+      while (s < count) {
+        const col = colors[s];
+        let end = s + 1;
+        while (end < count && colors[end] === col) end += 1;
+
+        const baseSlot = s;
+        const topSlotOfRun = end - 1;
+        const topFrac =
+          overrideTopFill && overrideTopFill.slot === topSlotOfRun
+            ? Math.max(0.02, overrideTopFill.frac)
+            : 1.0;
+
+        const totalUnitsInRun = end - baseSlot - 1 + topFrac;
+        const mesh = rig.layers[baseSlot];
+        mesh.material = this.liquidMats.get(col)!;
+        mesh.isVisible = true;
+        mesh.scaling.y = totalUnitsInRun;
+        mesh.position.y = LIQUID_BASE_Y + baseSlot * UNIT_H + UNIT_H * totalUnitsInRun * 0.5;
+        s = end;
+      }
+
       const topSlot = count - 1;
-      const topFrac = overrideTopFill && overrideTopFill.slot === topSlot ? Math.max(0.02, overrideTopFill.frac) : 1;
+      const topFrac =
+        overrideTopFill && overrideTopFill.slot === topSlot
+          ? Math.max(0.02, overrideTopFill.frac)
+          : 1;
       rig.meniscus.material = this.liquidMats.get(colors[topSlot])!;
       rig.meniscus.position.y = LIQUID_BASE_Y + topSlot * UNIT_H + UNIT_H * topFrac;
-      rig.meniscus.position.x = -Math.sin(gravityTiltRad) * 0.03;
-      rig.meniscus.rotation.z = -gravityTiltRad * 0.6;
-      rig.meniscus.scaling.x = 1 + Math.abs(Math.sin(gravityTiltRad)) * 0.04;
+      rig.meniscus.position.x = 0;
+      rig.meniscus.rotation.z = -gravityTiltRad * 0.22;
+      rig.meniscus.scaling.x = 0.96;
       rig.meniscus.isVisible = true;
     } else {
       rig.meniscus.isVisible = false;
@@ -1047,7 +1079,7 @@ export class WaterSortScene {
     }
   }
 
-  public update(dt: number, elapsedSec: number, aspectRatio: number, isStartShowcase: boolean): void {
+  public update(dt: number, elapsedSec: number, _aspectRatio: number, isStartShowcase: boolean): void {
     if (this.disposed) return;
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
@@ -1093,9 +1125,9 @@ export class WaterSortScene {
       const srcRig = this.tubes[p.fromIdx];
       const destRig = this.tubes[p.toIdx];
 
-      const tiltMax = -p.side * 1.15;
-      const pourSpotX = destRig.homePos.x + p.side * 0.78;
-      const pourSpotY = destRig.homePos.y + 1.54;
+      const tiltMax = p.side * 1.12;
+      const pourSpotX = destRig.homePos.x + p.side * 0.96;
+      const pourSpotY = destRig.homePos.y + 1.12;
       const pourSpotZ = destRig.homePos.z;
 
       if (frac < 0.24) {
@@ -1141,7 +1173,7 @@ export class WaterSortScene {
 
         srcRig.tiltPivot.computeWorldMatrix(true);
         const lipWorld = Vector3.TransformCoordinates(
-          new Vector3(-p.side * 0.36, TUBE_RIM_Y - POUR_PIVOT_Y, 0),
+          new Vector3(-p.side * 0.34, TUBE_RIM_Y - POUR_PIVOT_Y, 0),
           srcRig.tiltPivot.getWorldMatrix()
         );
         const destSurfaceY = destRig.homePos.y + LIQUID_BASE_Y + destFloat * UNIT_H;
@@ -1149,10 +1181,10 @@ export class WaterSortScene {
 
         const linearCol = this.liquidHexLinear.get(p.color) ?? new Color3(0.1, 0.5, 0.8);
         this.pourStreamMat.albedoColor = linearCol;
-        this.pourStreamMat.emissiveColor = linearCol.scale(0.16);
+        this.pourStreamMat.emissiveColor = linearCol.scale(0.18);
 
         const streamEnvelope = Math.sin(Math.min(1, pourFrac) * Math.PI);
-        const thickness = 0.026 + streamEnvelope * 0.042;
+        const thickness = 0.028 + streamEnvelope * 0.044;
         const curvePath = this.computeStreamCurve(lipWorld, streamTarget, pourFrac);
         MeshBuilder.CreateTube(
           'ws-pour-stream',
@@ -1170,7 +1202,7 @@ export class WaterSortScene {
         this.splashRingMat.diffuseColor = linearCol;
         this.splashRingMat.emissiveColor = linearCol.scale(0.45);
         this.splashRingMesh.position.set(destRig.homePos.x, destSurfaceY + 0.015, destRig.homePos.z);
-        const rippleScale = 0.4 + ((pourFrac * 3.0) % 1) * 0.52;
+        const rippleScale = 0.4 + ((pourFrac * 3.2) % 1) * 0.56;
         this.splashRingMesh.scaling.set(rippleScale, 0.3, rippleScale);
         this.splashRingMesh.isVisible = true;
       } else {
@@ -1191,7 +1223,7 @@ export class WaterSortScene {
         srcRig.root.position.copyFrom(srcRig.homePos);
         srcRig.tiltPivot.rotation.z = 0;
         srcRig.currentLift = 0;
-        destRig.settleTimer = 0.45;
+        destRig.settleTimer = 0.55;
         this.applyTubeLiquids(srcRig, p.srcNewTubes);
         this.applyTubeLiquids(destRig, p.destNewTubes);
         this.pourStreamMesh.isVisible = false;
@@ -1219,7 +1251,7 @@ export class WaterSortScene {
             ? Math.max(0, Math.sin(elapsedSec * 6.4 - rig.celebratePhase)) * 0.2
             : 0;
         const targetLift = isSel
-          ? 0.56
+          ? 0.58
           : isHov
             ? 0.12
             : isStartShowcase
@@ -1236,10 +1268,10 @@ export class WaterSortScene {
         rig.tiltPivot.rotation.z += (0 - rig.tiltPivot.rotation.z) * Math.min(1, safeDt * 13);
 
         if (rig.meniscus.isVisible) {
-          const settleAmp = rig.settleTimer > 0 ? (rig.settleTimer / 0.45) * 0.07 : 0;
-          const wave = Math.sin(elapsedSec * (rig.settleTimer > 0 ? 12 : 2.1) + rig.index) * (0.012 + settleAmp);
-          rig.meniscus.scaling.y = 0.16 + wave;
-          rig.meniscus.rotation.z = wave * 0.38;
+          const settleAmp = rig.settleTimer > 0 ? (rig.settleTimer / 0.55) * 0.08 : 0;
+          const wave = Math.sin(elapsedSec * (rig.settleTimer > 0 ? 12.5 : 2.1) + rig.index) * (0.012 + settleAmp);
+          rig.meniscus.scaling.y = 0.14 + wave;
+          rig.meniscus.rotation.z = wave * 0.4;
         }
       }
 
@@ -1253,23 +1285,23 @@ export class WaterSortScene {
         if (isHintFrom) {
           const p = 0.65 + Math.sin(elapsedSec * 6) * 0.25;
           rig.coasterMat.albedoColor = Color3.FromHexString('#D97706').toLinearSpace();
-          rig.coasterMat.emissiveColor = new Color3(0.42 * p, 0.28 * p, 0.05 * p);
+          rig.coasterMat.emissiveColor = new Color3(0.45 * p, 0.26 * p, 0.06 * p);
         } else if (isHintTo) {
           const p = 0.65 + Math.sin(elapsedSec * 6 + 1.4) * 0.25;
           rig.coasterMat.albedoColor = Color3.FromHexString('#008B62').toLinearSpace();
           rig.coasterMat.emissiveColor = new Color3(0.05 * p, 0.42 * p, 0.28 * p);
         } else if (isSel) {
-          rig.coasterMat.albedoColor = Color3.FromHexString('#38BDF8').toLinearSpace();
-          rig.coasterMat.emissiveColor = new Color3(0.1, 0.28, 0.46);
+          rig.coasterMat.albedoColor = Color3.FromHexString('#C4774A').toLinearSpace();
+          rig.coasterMat.emissiveColor = new Color3(0.38, 0.18, 0.08);
         } else if (isComplete) {
           rig.coasterMat.albedoColor = Color3.FromHexString('#D4AF37').toLinearSpace();
-          rig.coasterMat.emissiveColor = new Color3(0.18, 0.14, 0.04);
+          rig.coasterMat.emissiveColor = new Color3(0.2, 0.15, 0.04);
         } else if (isHov) {
-          rig.coasterMat.albedoColor = Color3.FromHexString('#38BDF8').toLinearSpace();
-          rig.coasterMat.emissiveColor = new Color3(0.04, 0.12, 0.22);
+          rig.coasterMat.albedoColor = Color3.FromHexString('#A75A32').toLinearSpace();
+          rig.coasterMat.emissiveColor = new Color3(0.2, 0.1, 0.05);
         } else {
-          rig.coasterMat.albedoColor = Color3.FromHexString('#1E293B').toLinearSpace();
-          rig.coasterMat.emissiveColor = Color3.Black();
+          rig.coasterMat.albedoColor = Color3.FromHexString('#6E3218').toLinearSpace();
+          rig.coasterMat.emissiveColor = new Color3(0.08, 0.032, 0.012);
         }
       }
     }
@@ -1278,7 +1310,7 @@ export class WaterSortScene {
     if (cam) {
       const blend = easeOutCubic(Math.min(1, safeDt * 6.5));
       if (isStartShowcase) {
-        const orbitX = Math.sin(elapsedSec * 0.24) * 0.9;
+        const orbitX = Math.sin(elapsedSec * 0.22) * 0.75;
         Vector3.LerpToRef(
           this.camPos,
           new Vector3(orbitX, this.targetCamPos.y, this.targetCamPos.z),
@@ -1300,7 +1332,11 @@ export class WaterSortScene {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.postPipeline?.dispose();
+    this.postPipeline = null;
     this.clearTubes();
+    this.shadowGen?.dispose();
+    this.shadowGen = null;
     this.disposableMeshes.forEach((m) => m.dispose());
     this.disposableMats.forEach((m) => m.dispose());
     this.disposableTex.forEach((t) => t.dispose());

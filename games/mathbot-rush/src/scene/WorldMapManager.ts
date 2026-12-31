@@ -106,9 +106,9 @@ export class WorldMapManager {
   }
 
   private buildMenuPedestal(): void {
-    const steelMat = this.makePbr('mb-ped-steel', new Color3(0.14, 0.18, 0.28), 0.84, 0.28);
-    const darkMat = this.makePbr('mb-ped-dark', new Color3(0.06, 0.08, 0.14), 0.8, 0.42);
-    const glowMat = this.makeEmissive('mb-ped-glow', Color3.FromHexString('#22D3EE'), 0.75);
+    const steelMat = this.makePbr('mb-ped-steel', new Color3(0.12, 0.1, 0.09), 0.84, 0.28);
+    const darkMat = this.makePbr('mb-ped-dark', new Color3(0.055, 0.05, 0.045), 0.8, 0.42);
+    const glowMat = this.makeEmissive('mb-ped-glow', Color3.FromHexString('#A75A32'), 0.72);
 
     const base = this.track(MeshBuilder.CreateCylinder('mb-menu-base', { height: 0.45, diameterTop: 3.4, diameterBottom: 4.1, tessellation: 8 }, this.scene));
     base.parent = this.showcaseGroup;
@@ -144,7 +144,7 @@ export class WorldMapManager {
     ];
 
     // Connect islands with curved energy conduits
-    const bridgeMat = this.makeEmissive('mb-isl-bridge', new Color3(0.18, 0.65, 0.95), 0.42);
+    const bridgeMat = this.makeEmissive('mb-isl-bridge', Color3.FromHexString('#A75A32'), 0.42);
     for (let i = 0; i < arcOffsets.length - 1; i++) {
       const a = new Vector3(...arcOffsets[i]);
       const b = new Vector3(...arcOffsets[i + 1]);
@@ -334,10 +334,10 @@ export class WorldMapManager {
       [10.5, 2.2, 21.0],
     ];
 
-    this.pathBridgeMat = this.makeEmissive('mb-path-bridge-mat', new Color3(0.15, 0.72, 0.95), 0.55);
-    this.pathAccentMat = this.makeEmissive('mb-path-acc-mat', new Color3(0.15, 0.72, 0.95), 0.85);
-    const goldMat = this.makeEmissive('mb-path-gold-mat', new Color3(0.98, 0.75, 0.14), 0.9);
-    const monumentMat = this.makePbr('mb-path-monument-mat', new Color3(0.18, 0.22, 0.32), 0.82, 0.28);
+    this.pathBridgeMat = this.makeEmissive('mb-path-bridge-mat', Color3.FromHexString('#A75A32'), 0.55);
+    this.pathAccentMat = this.makeEmissive('mb-path-acc-mat', Color3.FromHexString('#A75A32'), 0.85);
+    const goldMat = this.makeEmissive('mb-path-gold-mat', Color3.FromHexString('#A75A32'), 0.9);
+    const monumentMat = this.makePbr('mb-path-monument-mat', new Color3(0.12, 0.1, 0.09), 0.82, 0.28);
     const darkLockMat = this.makePbr('mb-path-lock', new Color3(0.16, 0.18, 0.24), 0.82, 0.38);
     const shackleMat = this.makePbr('mb-path-shackle', new Color3(0.6, 0.66, 0.75), 0.9, 0.22);
 
@@ -506,15 +506,15 @@ export class WorldMapManager {
         const ctx = m.labelTex.getContext() as unknown as CanvasRenderingContext2D;
         if (forceRedraw || true) {
           ctx.clearRect(0, 0, 256, 256);
-          ctx.fillStyle = unlocked ? 'rgba(8, 16, 36, 0.92)' : 'rgba(12, 16, 24, 0.85)';
+          ctx.fillStyle = unlocked ? 'rgba(20, 18, 16, 0.94)' : 'rgba(16, 15, 13, 0.88)';
           ctx.beginPath();
           ctx.arc(128, 128, 92, 0, Math.PI * 2);
           ctx.fill();
           ctx.lineWidth = selected ? 10 : 6;
-          ctx.strokeStyle = completed ? '#FBBF24' : unlocked ? worldTheme.accentHex : '#475569';
+          ctx.strokeStyle = completed ? '#A75A32' : unlocked ? worldTheme.accentHex : '#29221D';
           ctx.stroke();
 
-          ctx.fillStyle = unlocked ? '#FFFFFF' : '#64748B';
+          ctx.fillStyle = unlocked ? '#F5F2EF' : '#A49B93';
           ctx.font = '900 84px Inter, system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';

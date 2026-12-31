@@ -1,9 +1,13 @@
 import {
+  BaseTexture,
   Color3,
   Color4,
+  DefaultRenderingPipeline,
   DirectionalLight,
   DynamicTexture,
+  HDRCubeTexture,
   HemisphericLight,
+  ImageProcessingConfiguration,
   Mesh,
   MeshBuilder,
   PBRMaterial,
@@ -11,6 +15,7 @@ import {
   Scene,
   ShadowGenerator,
   StandardMaterial,
+  Texture,
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
@@ -87,7 +92,7 @@ export class CourseManager {
   private portalRings: Mesh[] = [];
   private portalOuterRings: Mesh[] = [];
   private portalOrbs: Mesh[] = [];
-  private activeAccentHex = '#22D3EE';
+  private activeAccentHex = '#A75A32';
 
   private bossCoreRoot: TransformNode | null = null;
   private bossRings: Mesh[] = [];
@@ -106,6 +111,9 @@ export class CourseManager {
   private disposableMeshes: Mesh[] = [];
   private disposableMats: Array<StandardMaterial | PBRMaterial> = [];
   private disposableTex: DynamicTexture[] = [];
+  private disposableTextures: BaseTexture[] = [];
+  private postPipeline: DefaultRenderingPipeline | null = null;
+  private buildingFacadeMat: PBRMaterial | null = null;
   private particlePool: BurstParticle[] = [];
 
   constructor(private scene: Scene, shadowsEnabled = true) {
@@ -114,13 +122,14 @@ export class CourseManager {
     this.courseRoot.parent = this.worldRoot;
 
     this.hemiLight = new HemisphericLight('mb-hemi', new Vector3(0.15, 1, 0.25), scene);
-    this.hemiLight.intensity = 0.86;
-    this.hemiLight.groundColor = new Color3(0.08, 0.1, 0.16);
+    this.hemiLight.intensity = 0.52;
+    this.hemiLight.diffuse = new Color3(0.95, 0.88, 0.82);
+    this.hemiLight.groundColor = new Color3(0.08, 0.05, 0.04);
 
     this.sunLight = new DirectionalLight('mb-sun', new Vector3(-0.35, -0.82, 0.45), scene);
     this.sunLight.position = new Vector3(18, 42, -16);
     this.sunLight.diffuse = new Color3(1.0, 0.96, 0.91);
-    this.sunLight.intensity = 1.85;
+    this.sunLight.intensity = 1.25;
 
     this.accentPointLight = new PointLight('mb-holo-glow', new Vector3(0, 6, 10), scene);
     this.accentPointLight.intensity = 1.05;
@@ -264,6 +273,13 @@ export class CourseManager {
     this.disposableMats = [];
     this.disposableTex.forEach((t) => t.dispose());
     this.disposableTex = [];
+    this.disposableTextures.forEach((t) => t.dispose());
+    this.disposableTextures = [];
+    if (this.postPipeline) {
+      this.postPipeline.dispose();
+      this.postPipeline = null;
+    }
+    this.buildingFacadeMat = null;
 
     for (const p of this.particlePool) {
       p.life = 0;
@@ -281,11 +297,24 @@ export class CourseManager {
     ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle aggregate grit variation for realistic asphalt/composite depth
-    for (let gIdx = 0; gIdx < 420; gIdx++) {
+    // Longitudinal subtle tire-wear bands along the 3 running lanes
+    for (const lx of [102, 256, 410]) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.fillRect(lx - 34, 0, 68, 512);
+    }
+
+    // Crisp dashed lane markings & subtle copper edge pinstripes
+    ctx.fillStyle = 'rgba(174, 184, 194, 0.24)';
+    for (let dy = 16; dy < 512; dy += 64) {
+      ctx.fillRect(174, dy, 6, 36);
+      ctx.fillRect(332, dy, 6, 36);
+    }
+
+    // Subtle aggregate grit variation for realistic asphalt depth
+    for (let gIdx = 0; gIdx < 520; gIdx++) {
       const gx = (gIdx * 73) % 512;
       const gy = (gIdx * 139) % 512;
-      ctx.fillStyle = gIdx % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
+      ctx.fillStyle = gIdx % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.09)';
       ctx.fillRect(gx, gy, 3, 4);
     }
 
@@ -336,13 +365,13 @@ export class CourseManager {
     const tex = new DynamicTexture('mb-skydome-tex', { width: 64, height: 256 }, this.scene, false);
     const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    const toRgb = (c: [number, number, number]) =>
-      `rgb(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)})`;
-    grad.addColorStop(0, toRgb(world.skyTop));
-    grad.addColorStop(0.55, toRgb(world.skyHorizon));
-    grad.addColorStop(1, toRgb(world.fogColor));
+    grad.addColorStop(0, '#09111E');
+    grad.addColorStop(0.45, '#132035');
+    grad.addColorStop(0.75, '#2A2022');
+    grad.addColorStop(1, '#0D131D');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 256);
+    void world;
     tex.update();
     this.disposableTex.push(tex);
 
@@ -364,25 +393,71 @@ export class CourseManager {
     this.clearCourse();
     this.activeAccentHex = world.accentHex;
 
-    this.scene.clearColor = new Color4(world.skyTop[0], world.skyTop[1], world.skyTop[2], 1);
+    const hasGl = !this.scene.getEngine().name.toLowerCase().includes('null');
+    if (hasGl && typeof window !== 'undefined') {
+      const hdrTex = new HDRCubeTexture('/mathbot-rush/hdr/environment.hdr', this.scene, 128, false, true, false, true);
+      this.scene.environmentTexture = hdrTex;
+      this.scene.environmentIntensity = 0.95;
+      this.disposableTextures.push(hdrTex);
+
+      this.scene.imageProcessingConfiguration.toneMappingEnabled = true;
+      this.scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+      this.scene.imageProcessingConfiguration.exposure = 1.02;
+      this.scene.imageProcessingConfiguration.contrast = 1.12;
+
+      const pipeline = new DefaultRenderingPipeline('mb-pbr-pipeline', true, this.scene, this.scene.cameras);
+      pipeline.fxaaEnabled = true;
+      pipeline.bloomEnabled = true;
+      pipeline.bloomThreshold = 1.18;
+      pipeline.bloomWeight = 0.08;
+      pipeline.bloomKernel = 48;
+      this.postPipeline = pipeline;
+    }
+
+    this.scene.clearColor = new Color4(0.055, 0.08, 0.13, 1);
     this.scene.fogMode = Scene.FOGMODE_EXP2;
-    this.scene.fogColor = new Color3(...world.fogColor);
-    this.scene.fogDensity = 0.0046;
+    this.scene.fogColor = new Color3(0.09, 0.13, 0.19);
+    this.scene.fogDensity = 0.0048;
 
     const accent = Color3.FromHexString(world.accentHex);
     const secondary = Color3.FromHexString(world.secondaryHex);
     this.accentPointLight.diffuse = accent;
     this.createSkyDome(world);
 
-    const trackTex = this.createTrackSurfaceTexture(world.accentHex, world.trackColor);
     const deckMat = new PBRMaterial('mb-deck-mat', this.scene);
-    deckMat.albedoTexture = trackTex;
-    deckMat.albedoColor = new Color3(0.95, 0.96, 1.0);
-    deckMat.metallic = 0.34;
-    deckMat.roughness = 0.38;
-    deckMat.clearCoat.isEnabled = true;
-    deckMat.clearCoat.intensity = 0.28;
-    deckMat.clearCoat.roughness = 0.26;
+    if (hasGl && typeof window !== 'undefined') {
+      const diffTex = new Texture('/mathbot-rush/textures/asphalt/diff.jpg', this.scene);
+      diffTex.uScale = 1.5;
+      diffTex.vScale = 6;
+      const norTex = new Texture('/mathbot-rush/textures/asphalt/nor.jpg', this.scene);
+      norTex.uScale = 1.5;
+      norTex.vScale = 6;
+      const roughTex = new Texture('/mathbot-rush/textures/asphalt/rough.jpg', this.scene);
+      roughTex.uScale = 1.5;
+      roughTex.vScale = 6;
+      this.disposableTextures.push(diffTex, norTex, roughTex);
+
+      deckMat.albedoTexture = diffTex;
+      deckMat.bumpTexture = norTex;
+      deckMat.bumpTexture.level = 0.65;
+      deckMat.metallicTexture = roughTex;
+      deckMat.useRoughnessFromMetallicTextureGreen = true;
+      deckMat.albedoColor = new Color3(0.14, 0.16, 0.20);
+      deckMat.metallic = 0.15;
+      deckMat.roughness = 0.36;
+      deckMat.clearCoat.isEnabled = true;
+      deckMat.clearCoat.intensity = 0.32;
+      deckMat.clearCoat.roughness = 0.16;
+    } else {
+      const trackTex = this.createTrackSurfaceTexture(world.accentHex, world.trackColor);
+      deckMat.albedoTexture = trackTex;
+      deckMat.albedoColor = new Color3(0.95, 0.96, 1.0);
+      deckMat.metallic = 0.34;
+      deckMat.roughness = 0.38;
+      deckMat.clearCoat.isEnabled = true;
+      deckMat.clearCoat.intensity = 0.28;
+      deckMat.clearCoat.roughness = 0.26;
+    }
     this.disposableMats.push(deckMat);
 
     const trimMat = new PBRMaterial('mb-arch-mat', this.scene);
@@ -402,6 +477,8 @@ export class CourseManager {
     structureMat.roughness = 0.44;
     this.disposableMats.push(structureMat);
 
+    this.buildingFacadeMat = this.createBuildingFacadeMaterial(world.accentHex);
+
     const railMat = new StandardMaterial('mb-rail-mat', this.scene);
     railMat.diffuseColor = new Color3(...world.railColor);
     railMat.emissiveColor = accent.scale(0.58);
@@ -416,21 +493,27 @@ export class CourseManager {
     coinMat.albedoColor = new Color3(1, 0.84, 0.2);
     coinMat.emissiveColor = new Color3(0.45, 0.3, 0.02);
     coinMat.metallic = 0.94;
-    coinMat.roughness = 0.12;
+    const coinCol = Color3.FromHexString('#E6A23C').toLinearSpace();
+    coinMat.albedoColor = coinCol;
+    coinMat.emissiveColor = coinCol.scale(0.18);
+    coinMat.metallic = 0.92;
+    coinMat.roughness = 0.14;
     this.disposableMats.push(coinMat);
 
+    const crystalCol = Color3.FromHexString('#29D5C5').toLinearSpace();
     const crystalMat = new PBRMaterial('mb-crystal-mat', this.scene);
-    crystalMat.albedoColor = accent;
-    crystalMat.emissiveColor = accent.scale(0.75);
+    crystalMat.albedoColor = crystalCol;
+    crystalMat.emissiveColor = crystalCol.scale(0.55);
     crystalMat.metallic = 0.3;
     crystalMat.roughness = 0.08;
     crystalMat.clearCoat.isEnabled = true;
     this.disposableMats.push(crystalMat);
 
     const barrierMat = new StandardMaterial('mb-barrier-mat', this.scene);
-    barrierMat.diffuseColor = new Color3(0.98, 0.36, 0.14);
-    barrierMat.emissiveColor = new Color3(0.82, 0.24, 0.04);
-    barrierMat.alpha = 0.86;
+    const rubyCol = Color3.FromHexString('#D94848');
+    barrierMat.diffuseColor = rubyCol;
+    barrierMat.emissiveColor = rubyCol.scale(0.75);
+    barrierMat.alpha = 0.88;
     this.disposableMats.push(barrierMat);
 
     // Build wide, open futuristic skyway chunks with expansive distant scenery (no claustrophobic corridors)
@@ -466,7 +549,7 @@ export class CourseManager {
         meshes.push(rib);
       }
 
-      // Low-profile metallic lane divider rails between the 3 lanes (x = ±1.9m)
+      // Low-profile metallic lane divider rails + embedded copper/amber LED lane studs (x = ±1.9m)
       for (const lx of [-1.9, 1.9]) {
         const laneRail = MeshBuilder.CreateBox(
           `mb-ck-lrail-${i}-${lx}`,
@@ -478,6 +561,33 @@ export class CourseManager {
         laneRail.material = trimMat;
         laneRail.isPickable = false;
         meshes.push(laneRail);
+
+        for (let sz = -15; sz <= 15; sz += 6) {
+          const stud = MeshBuilder.CreateBox(
+            `mb-ck-stud-${i}-${lx}-${sz}`,
+            { width: 0.14, height: 0.055, depth: 0.42 },
+            this.scene
+          );
+          stud.position.set(lx, 0.03, sz);
+          stud.parent = chunkRoot;
+          stud.material = railMat;
+          stud.isPickable = false;
+          meshes.push(stud);
+        }
+      }
+
+      // Transverse road expansion joints for surface depth
+      for (const jz of [-12, 0, 12]) {
+        const joint = MeshBuilder.CreateBox(
+          `mb-ck-joint-${i}-${jz}`,
+          { width: 11.4, height: 0.015, depth: 0.14 },
+          this.scene
+        );
+        joint.position.set(0, 0.008, jz);
+        joint.parent = chunkRoot;
+        joint.material = trimMat;
+        joint.isPickable = false;
+        meshes.push(joint);
       }
 
       // Chamfered metallic road curbs + subtle recessed edge light strip
@@ -498,6 +608,29 @@ export class CourseManager {
         edgeStrip.parent = chunkRoot;
         edgeStrip.material = railMat;
         meshes.push(edgeStrip);
+
+        // Elevated metallic guardrail beam + support posts
+        const topRail = MeshBuilder.CreateBox(
+          `mb-ck-guard-${i}-${rx}`,
+          { width: 0.12, height: 0.12, depth: CHUNK_LEN },
+          this.scene
+        );
+        topRail.position.set(rx, 0.72, 0);
+        topRail.parent = chunkRoot;
+        topRail.material = trimMat;
+        meshes.push(topRail);
+
+        for (const pz of [-12, 0, 12]) {
+          const post = MeshBuilder.CreateBox(
+            `mb-ck-gpost-${i}-${rx}-${pz}`,
+            { width: 0.14, height: 0.56, depth: 0.18 },
+            this.scene
+          );
+          post.position.set(rx, 0.42, pz);
+          post.parent = chunkRoot;
+          post.material = structureMat;
+          meshes.push(post);
+        }
       }
 
       this.populateChunkWorldProps(world, chunkRoot, i, meshes, structureMat, trimMat, railMat, secMat);
@@ -600,187 +733,429 @@ export class CourseManager {
     glowMat: StandardMaterial,
     secMat: StandardMaterial
   ): void {
-    // Grounded architectural structures on dedicated structural piers outside the skyway (±24m to ±44m)
+    // 1. Under-deck industrial steel support piers & cross-trusses
     for (const side of [-1, 1]) {
-      const dist = 25 + ((index * 5 + (side > 0 ? 7 : 3)) % 14);
-      const height = 24 + ((index * 4 + (side > 0 ? 6 : 2)) % 18);
-      const baseFloorY = -12;
-
-      // Grounded foundation pier
-      const found = MeshBuilder.CreateBox(
-        `mb-sky-found-${index}-${side}`,
-        { width: 9.5, height: 4.5, depth: 9.5 },
+      const pier = MeshBuilder.CreateBox(
+        `mb-bridge-pier-${index}-${side}`,
+        { width: 1.8, height: 18, depth: 2.2 },
         this.scene
       );
-      found.position.set(side * dist, baseFloorY + 2.25, 0);
-      found.parent = parent;
-      found.material = baseMat;
-      meshes.push(found);
-
-      // Main stepped building mass in slate cladding
-      const tower = MeshBuilder.CreateBox(
-        `mb-sky-tower-${index}-${side}`,
-        { width: 6.4, height, depth: 6.4 },
-        this.scene
-      );
-      tower.position.set(side * dist, baseFloorY + 4 + height * 0.5, 0);
-      tower.parent = parent;
-      tower.material = structMat;
-      meshes.push(tower);
-
-      // Stepped upper crown
-      const crown = MeshBuilder.CreateBox(
-        `mb-sky-crown-${index}-${side}`,
-        { width: 4.2, height: 4.6, depth: 4.2 },
-        this.scene
-      );
-      crown.position.set(side * dist, baseFloorY + 4 + height + 2.2, 0);
-      crown.parent = parent;
-      crown.material = baseMat;
-      meshes.push(crown);
-
-      // Controlled architectural light band
-      const band = MeshBuilder.CreateBox(
-        `mb-sky-band-${index}-${side}`,
-        { width: 6.65, height: 0.4, depth: 6.65 },
-        this.scene
-      );
-      band.position.set(side * dist, baseFloorY + 4 + height * 0.72, 0);
-      band.parent = parent;
-      band.material = (index + (side > 0 ? 1 : 0)) % 2 === 0 ? glowMat : secMat;
-      meshes.push(band);
-
-      // Grounded theme monument mounted atop the side pier (no random floating geometry)
-      const monX = side * (dist - 5.2);
-      const monY = baseFloorY + 5.8;
-      if (world.propStyle === 'crystal') {
-        const plinth = MeshBuilder.CreateCylinder(
-          `mb-mon-plinth-${index}-${side}`,
-          { height: 2.2, diameterTop: 2.4, diameterBottom: 3.1, tessellation: 8 },
-          this.scene
-        );
-        plinth.position.set(monX, monY, (side > 0 ? -7 : 7));
-        plinth.parent = parent;
-        plinth.material = baseMat;
-        meshes.push(plinth);
-
-        const crystal = MeshBuilder.CreateCylinder(
-          `mb-mon-crys-${index}-${side}`,
-          { height: 6.5, diameterTop: 0.25, diameterBottom: 2.1, tessellation: 6 },
-          this.scene
-        );
-        crystal.position.set(monX, monY + 4.1, (side > 0 ? -7 : 7));
-        crystal.rotation.z = side * -0.14;
-        crystal.parent = parent;
-        crystal.material = secMat;
-        meshes.push(crystal);
-      } else if (world.propStyle === 'jungle') {
-        const trunk = MeshBuilder.CreateCylinder(
-          `mb-mon-trunk-${index}-${side}`,
-          { height: 11, diameterTop: 1.4, diameterBottom: 2.6, tessellation: 10 },
-          this.scene
-        );
-        trunk.position.set(monX, monY + 4.5, (side > 0 ? -7 : 7));
-        trunk.parent = parent;
-        trunk.material = structMat;
-        meshes.push(trunk);
-
-        const canopy = MeshBuilder.CreateCylinder(
-          `mb-mon-can-${index}-${side}`,
-          { height: 1.8, diameterTop: 5.8, diameterBottom: 1.6, tessellation: 12 },
-          this.scene
-        );
-        canopy.position.set(monX, monY + 10.2, (side > 0 ? -7 : 7));
-        canopy.parent = parent;
-        canopy.material = secMat;
-        meshes.push(canopy);
-      } else {
-        const mast = MeshBuilder.CreateCylinder(
-          `mb-mon-mast-${index}-${side}`,
-          { height: 7.5, diameterTop: 0.28, diameterBottom: 0.85, tessellation: 8 },
-          this.scene
-        );
-        mast.position.set(monX, monY + 12 + height * 0.55, 0);
-        mast.parent = parent;
-        mast.material = baseMat;
-        meshes.push(mast);
-      }
+      pier.position.set(side * 5.2, -9.8, 0);
+      pier.parent = parent;
+      pier.material = structMat;
+      pier.isPickable = false;
+      meshes.push(pier);
     }
+    const underTruss = MeshBuilder.CreateBox(
+      `mb-bridge-truss-${index}`,
+      { width: 13.4, height: 0.9, depth: 1.6 },
+      this.scene
+    );
+    underTruss.position.set(0, -1.1, 0);
+    underTruss.parent = parent;
+    underTruss.material = baseMat;
+    underTruss.isPickable = false;
+    meshes.push(underTruss);
 
-    // Elevated architectural overpass bridge gantry every 3 chunks (physical structural frame, non-cyan-washed)
-    if (index % 3 === 0) {
-      const bridgeBeam = MeshBuilder.CreateBox(
-        `mb-sky-gantry-${index}`,
-        { width: 34, height: 1.15, depth: 1.6 },
-        this.scene
-      );
-      bridgeBeam.position.set(0, 12.2, 0);
-      bridgeBeam.parent = parent;
-      bridgeBeam.material = baseMat;
-      bridgeBeam.isPickable = false;
-      meshes.push(bridgeBeam);
-
+    // 2. Suspension Skybridge Pylons & Angled Steel Cables every 2 chunks
+    if (index % 2 === 0) {
       for (const side of [-1, 1]) {
-        const leg = MeshBuilder.CreateBox(
-          `mb-sky-gleg-${index}-${side}`,
-          { width: 1.3, height: 22, depth: 1.4 },
+        const pylon = MeshBuilder.CreateBox(
+          `mb-pylon-tower-${index}-${side}`,
+          { width: 1.25, height: 28, depth: 1.65 },
           this.scene
         );
-        leg.position.set(side * 16.2, 1.5, 0);
-        leg.parent = parent;
-        leg.material = structMat;
-        leg.isPickable = false;
-        meshes.push(leg);
+        pylon.position.set(side * 10.2, 6.5, 0);
+        pylon.rotation.z = side * 0.12;
+        pylon.parent = parent;
+        pylon.material = baseMat;
+        pylon.isPickable = false;
+        meshes.push(pylon);
+
+        const pylonCap = MeshBuilder.CreateBox(
+          `mb-pylon-cap-${index}-${side}`,
+          { width: 1.45, height: 0.7, depth: 1.85 },
+          this.scene
+        );
+        pylonCap.position.set(side * 8.6, 20.4, 0);
+        pylonCap.parent = parent;
+        pylonCap.material = glowMat;
+        pylonCap.isPickable = false;
+        meshes.push(pylonCap);
+
+        // Angled steel suspension cables fanning from pylon top to bridge deck edge
+        for (const zOff of [-12, -5.5, 5.5, 12]) {
+          const anchorTop = new Vector3(side * 8.7, 19.8, 0);
+          const anchorDeck = new Vector3(side * 6.35, 0.25, zOff);
+          const diff = anchorDeck.subtract(anchorTop);
+          const len = diff.length();
+          const cable = MeshBuilder.CreateCylinder(
+            `mb-cable-${index}-${side}-${zOff}`,
+            { height: len, diameter: 0.1, tessellation: 6 },
+            this.scene
+          );
+          cable.position.copyFrom(anchorTop.add(diff.scale(0.5)));
+          cable.lookAt(anchorDeck);
+          cable.rotate(Vector3.Right(), Math.PI / 2);
+          cable.parent = parent;
+          cable.material = structMat;
+          cable.isPickable = false;
+          meshes.push(cable);
+        }
+      }
+
+      // Upper suspension arch cross-beam
+      const archBeam = MeshBuilder.CreateBox(
+        `mb-arch-beam-${index}`,
+        { width: 18.2, height: 1.05, depth: 1.4 },
+        this.scene
+      );
+      archBeam.position.set(0, 19.8, 0);
+      archBeam.parent = parent;
+      archBeam.material = baseMat;
+      archBeam.isPickable = false;
+      meshes.push(archBeam);
+    }
+
+    // 3. Roadside futuristic copper-lit streetlamps
+    for (const side of [-1, 1]) {
+      const pole = MeshBuilder.CreateCylinder(
+        `mb-lamp-pole-${index}-${side}`,
+        { height: 4.8, diameterTop: 0.14, diameterBottom: 0.22, tessellation: 8 },
+        this.scene
+      );
+      pole.position.set(side * 6.45, 2.4, 0);
+      pole.parent = parent;
+      pole.material = baseMat;
+      pole.isPickable = false;
+      meshes.push(pole);
+
+      const arm = MeshBuilder.CreateBox(
+        `mb-lamp-arm-${index}-${side}`,
+        { width: 1.25, height: 0.14, depth: 0.18 },
+        this.scene
+      );
+      arm.position.set(side * 5.9, 4.75, 0);
+      arm.rotation.z = side * -0.18;
+      arm.parent = parent;
+      arm.material = structMat;
+      arm.isPickable = false;
+      meshes.push(arm);
+
+      const emitter = MeshBuilder.CreateBox(
+        `mb-lamp-glow-${index}-${side}`,
+        { width: 0.62, height: 0.1, depth: 0.24 },
+        this.scene
+      );
+      emitter.position.set(side * 5.45, 4.82, 0);
+      emitter.parent = parent;
+      emitter.material = index % 2 === 0 ? glowMat : secMat;
+      emitter.isPickable = false;
+      meshes.push(emitter);
+    }
+
+    // 4. Detailed multi-part futuristic architectural skyscrapers & industrial complexes (4 archetypes)
+    const facadeMat = this.buildingFacadeMat ?? structMat;
+    for (const side of [-1, 1]) {
+      const archetype = (index + (side > 0 ? 2 : 0)) % 4;
+      const dist = 33 + ((index * 7 + (side > 0 ? 11 : 5)) % 22);
+      const height = 34 + ((index * 9 + (side > 0 ? 13 : 4)) % 36);
+      const width = 9.5 + ((index * 3 + (side > 0 ? 2 : 5)) % 6);
+      const baseFloorY = -28;
+      const bx = side * dist;
+
+      // Grounded podium base
+      const podium = MeshBuilder.CreateBox(
+        `mb-city-podium-${index}-${side}`,
+        { width: width + 3.2, height: 10, depth: width + 2.8 },
+        this.scene
+      );
+      podium.position.set(bx, baseFloorY + 5, 0);
+      podium.parent = parent;
+      podium.material = baseMat;
+      podium.isPickable = false;
+      meshes.push(podium);
+
+      if (archetype === 0) {
+        // Archetype 0: Stepped Glass & Exoskeleton Skyscraper with Spire
+        const lowerShaft = MeshBuilder.CreateBox(
+          `mb-city-shaft1-${index}-${side}`,
+          { width, height: height * 0.62, depth: width * 0.9 },
+          this.scene
+        );
+        lowerShaft.position.set(bx, baseFloorY + 10 + height * 0.31, 0);
+        lowerShaft.parent = parent;
+        lowerShaft.material = facadeMat;
+        lowerShaft.isPickable = false;
+        meshes.push(lowerShaft);
+
+        const upperShaft = MeshBuilder.CreateBox(
+          `mb-city-shaft2-${index}-${side}`,
+          { width: width * 0.72, height: height * 0.42, depth: width * 0.68 },
+          this.scene
+        );
+        upperShaft.position.set(bx - side * 0.8, baseFloorY + 10 + height * 0.78, 0);
+        upperShaft.parent = parent;
+        upperShaft.material = facadeMat;
+        upperShaft.isPickable = false;
+        meshes.push(upperShaft);
+
+        // 4 External vertical titanium exoskeleton ribs
+        for (const cx of [-1, 1]) {
+          for (const cz of [-1, 1]) {
+            const rib = MeshBuilder.CreateBox(
+              `mb-city-rib-${index}-${side}-${cx}-${cz}`,
+              { width: 0.75, height: height * 0.68, depth: 0.75 },
+              this.scene
+            );
+            rib.position.set(bx + cx * (width * 0.52), baseFloorY + 10 + height * 0.34, cz * (width * 0.46));
+            rib.parent = parent;
+            rib.material = baseMat;
+            rib.isPickable = false;
+            meshes.push(rib);
+          }
+        }
+
+        // Rooftop communications spire & beacon
+        const spire = MeshBuilder.CreateCylinder(
+          `mb-city-spire-${index}-${side}`,
+          { height: 11, diameterTop: 0.12, diameterBottom: 0.65, tessellation: 8 },
+          this.scene
+        );
+        spire.position.set(bx - side * 0.8, baseFloorY + 10 + height + 4.5, 0);
+        spire.parent = parent;
+        spire.material = baseMat;
+        spire.isPickable = false;
+        meshes.push(spire);
+
+        const beacon = MeshBuilder.CreateBox(
+          `mb-city-beacon-${index}-${side}`,
+          { width: 0.5, height: 0.5, depth: 0.5 },
+          this.scene
+        );
+        beacon.position.set(bx - side * 0.8, baseFloorY + 10 + height + 10, 0);
+        beacon.parent = parent;
+        beacon.material = glowMat;
+        beacon.isPickable = false;
+        meshes.push(beacon);
+      } else if (archetype === 1) {
+        // Archetype 1: Cantilevered Brutalist Titanium Corporate Tower + HVAC Pods
+        const core = MeshBuilder.CreateBox(
+          `mb-city-core-${index}-${side}`,
+          { width: width * 0.76, height, depth: width * 0.78 },
+          this.scene
+        );
+        core.position.set(bx, baseFloorY + 10 + height * 0.5, 0);
+        core.parent = parent;
+        core.material = facadeMat;
+        core.isPickable = false;
+        meshes.push(core);
+
+        // Cantilevered sky-lobby overhang
+        const overhang = MeshBuilder.CreateBox(
+          `mb-city-cant-${index}-${side}`,
+          { width: width * 1.18, height: 5.5, depth: width * 0.96 },
+          this.scene
+        );
+        overhang.position.set(bx - side * 1.2, baseFloorY + 10 + height * 0.68, 0);
+        overhang.parent = parent;
+        overhang.material = baseMat;
+        overhang.isPickable = false;
+        meshes.push(overhang);
+
+        // Rooftop HVAC mechanical pods
+        for (const px of [-1.8, 1.8]) {
+          const hvac = MeshBuilder.CreateBox(
+            `mb-city-hvac-${index}-${side}-${px}`,
+            { width: 2.6, height: 2.4, depth: 3.2 },
+            this.scene
+          );
+          hvac.position.set(bx + px, baseFloorY + 10 + height + 1.2, 0);
+          hvac.parent = parent;
+          hvac.material = structMat;
+          hvac.isPickable = false;
+          meshes.push(hvac);
+        }
+      } else if (archetype === 2) {
+        // Archetype 2: Industrial Cylindrical Reactor / Refinery Stack with Pipes
+        const reactor = MeshBuilder.CreateCylinder(
+          `mb-city-react-${index}-${side}`,
+          { height: height * 0.85, diameterTop: width * 0.7, diameterBottom: width * 0.96, tessellation: 14 },
+          this.scene
+        );
+        reactor.position.set(bx, baseFloorY + 10 + height * 0.425, 0);
+        reactor.parent = parent;
+        reactor.material = structMat;
+        reactor.isPickable = false;
+        meshes.push(reactor);
+
+        const collar = MeshBuilder.CreateCylinder(
+          `mb-city-collar-${index}-${side}`,
+          { height: 2.2, diameter: width * 0.86, tessellation: 14 },
+          this.scene
+        );
+        collar.position.set(bx, baseFloorY + 10 + height * 0.64, 0);
+        collar.parent = parent;
+        collar.material = glowMat;
+        collar.isPickable = false;
+        meshes.push(collar);
+
+        // External vertical exhaust pipes
+        for (const pz of [-2.4, 2.4]) {
+          const pipe = MeshBuilder.CreateCylinder(
+            `mb-city-pipe-${index}-${side}-${pz}`,
+            { height: height * 0.92, diameter: 1.15, tessellation: 10 },
+            this.scene
+          );
+          pipe.position.set(bx - side * (width * 0.46), baseFloorY + 10 + height * 0.46, pz);
+          pipe.parent = parent;
+          pipe.material = baseMat;
+          pipe.isPickable = false;
+          meshes.push(pipe);
+        }
+      } else {
+        // Archetype 3: Twin-Spire Comms & Observation Complex with Skybridge
+        for (const tz of [-3.2, 3.2]) {
+          const twin = MeshBuilder.CreateBox(
+            `mb-city-twin-${index}-${side}-${tz}`,
+            { width: width * 0.56, height: height * (tz > 0 ? 1.0 : 0.84), depth: 4.2 },
+            this.scene
+          );
+          twin.position.set(bx, baseFloorY + 10 + (height * (tz > 0 ? 1.0 : 0.84)) * 0.5, tz);
+          twin.parent = parent;
+          twin.material = facadeMat;
+          twin.isPickable = false;
+          meshes.push(twin);
+        }
+
+        const skybridge = MeshBuilder.CreateBox(
+          `mb-city-bridge-${index}-${side}`,
+          { width: width * 0.42, height: 2.8, depth: 9.6 },
+          this.scene
+        );
+        skybridge.position.set(bx, baseFloorY + 10 + height * 0.62, 0);
+        skybridge.parent = parent;
+        skybridge.material = baseMat;
+        skybridge.isPickable = false;
+        meshes.push(skybridge);
+
+        const antenna = MeshBuilder.CreateCylinder(
+          `mb-city-ant-${index}-${side}`,
+          { height: 9.5, diameterTop: 0.1, diameterBottom: 0.4, tessellation: 8 },
+          this.scene
+        );
+        antenna.position.set(bx, baseFloorY + 10 + height + 4.75, 3.2);
+        antenna.parent = parent;
+        antenna.material = secMat;
+        antenna.isPickable = false;
+        meshes.push(antenna);
       }
     }
+    void world;
+  }
 
-    // Trackside anchored steel light bollards (low-profile metallic framing with subtle accent marker)
-    for (const side of [-1, 1]) {
-      const bollard = MeshBuilder.CreateBox(
-        `mb-pylon-${index}-${side}`,
-        { width: 0.34, height: 0.82, depth: 0.58 },
-        this.scene
-      );
-      bollard.position.set(side * 6.32, 0.42, 0);
-      bollard.parent = parent;
-      bollard.material = baseMat;
-      bollard.isPickable = false;
-      meshes.push(bollard);
+  private createBuildingFacadeMaterial(accentHex: string): PBRMaterial {
+    const tex = new DynamicTexture('mb-building-facade-tex', { width: 512, height: 512 }, this.scene, true);
+    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
 
-      const cap = MeshBuilder.CreateBox(
-        `mb-pylon-cap-${index}-${side}`,
-        { width: 0.38, height: 0.14, depth: 0.44 },
-        this.scene
-      );
-      cap.position.set(side * 6.32, 0.86, 0);
-      cap.parent = parent;
-      cap.material = index % 2 === 0 ? glowMat : secMat;
-      cap.isPickable = false;
-      meshes.push(cap);
+    // Dark titanium/graphite architectural cladding base
+    ctx.fillStyle = '#151B26';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Structural panel grid mullions
+    ctx.strokeStyle = '#0D1118';
+    ctx.lineWidth = 4;
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 512);
+      ctx.stroke();
     }
+    for (let y = 0; y <= 512; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+
+    // Individual illuminated windows (warm copper, amber, cool ice-blue, and dark unlit glass)
+    const cols = 16;
+    const rows = 16;
+    const cw = 512 / cols;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const hash = (r * 37 + c * 17 + r * c * 7) % 19;
+        if (hash < 8) {
+          ctx.fillStyle = '#1C2636'; // unlit reflective glass
+        } else if (hash < 13) {
+          ctx.fillStyle = accentHex; // warm copper office light
+        } else if (hash < 16) {
+          ctx.fillStyle = '#E6A86E'; // warm amber interior
+        } else {
+          ctx.fillStyle = '#6FB4E8'; // cool tech bay
+        }
+        ctx.fillRect(c * cw + 5, r * rh + 6, cw - 10, rh - 12);
+      }
+    }
+    tex.update();
+    tex.uScale = 1.5;
+    tex.vScale = 4;
+    this.disposableTex.push(tex);
+
+    const mat = new PBRMaterial('mb-building-facade-mat', this.scene);
+    mat.albedoTexture = tex;
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(0.55, 0.55, 0.62);
+    mat.metallic = 0.72;
+    mat.roughness = 0.24;
+    mat.clearCoat.isEnabled = true;
+    mat.clearCoat.intensity = 0.45;
+    mat.clearCoat.roughness = 0.12;
+    this.disposableMats.push(mat);
+    return mat;
   }
 
   private buildHorizonLandmarks(world: MathWorldTheme, accent: Color3, secondary: Color3, baseMat: PBRMaterial): void {
-    if (world.propStyle === 'station' || world.propStyle === 'dimension') {
-      const secLandmarkMat = new StandardMaterial('mb-sland-mat', this.scene);
-      secLandmarkMat.diffuseColor = secondary;
-      secLandmarkMat.emissiveColor = secondary.scale(0.5);
-      this.disposableMats.push(secLandmarkMat);
+    const skylineMat = new StandardMaterial('mb-skyline-glow-mat', this.scene);
+    skylineMat.diffuseColor = secondary;
+    skylineMat.emissiveColor = secondary.scale(0.55);
+    this.disposableMats.push(skylineMat);
 
+    // Distant megastructure horizon towers at +Z
+    for (let i = -3; i <= 3; i++) {
+      if (i === 0) continue;
+      const h = 42 + Math.abs(i) * 14;
+      const mega = MeshBuilder.CreateBox(`mb-horizon-mega-${i}`, { width: 16, height: h, depth: 16 }, this.scene);
+      mega.position.set(i * 34, -18 + h * 0.5, 220 + Math.abs(i) * 18);
+      mega.parent = this.courseRoot;
+      mega.material = baseMat;
+      mega.isPickable = false;
+      this.disposableMeshes.push(mega);
+
+      const beacon = MeshBuilder.CreateBox(`mb-horizon-beacon-${i}`, { width: 16.4, height: 0.8, depth: 16.4 }, this.scene);
+      beacon.position.set(i * 34, -18 + h - 2, 220 + Math.abs(i) * 18);
+      beacon.parent = this.courseRoot;
+      beacon.material = skylineMat;
+      beacon.isPickable = false;
+      this.disposableMeshes.push(beacon);
+    }
+
+    if (world.propStyle === 'station' || world.propStyle === 'dimension') {
       const planet = MeshBuilder.CreateSphere('mb-planet', { diameter: 26, segments: 20 }, this.scene);
-      planet.position.set(-46, 30, 180);
+      planet.position.set(-46, 34, 210);
       planet.parent = this.courseRoot;
       planet.material = baseMat;
       this.disposableMeshes.push(planet);
 
-      const pRing = MeshBuilder.CreateTorus('mb-planet-ring', { diameter: 42, thickness: 1.5, tessellation: 36 }, this.scene);
+      const pRing = MeshBuilder.CreateTorus('mb-planet-ring', { diameter: 42, thickness: 1.4, tessellation: 36 }, this.scene);
       pRing.position.copyFrom(planet.position);
       pRing.rotation.set(1.2, 0.35, 0.2);
       pRing.parent = this.courseRoot;
-      pRing.material = secLandmarkMat;
+      pRing.material = skylineMat;
       this.disposableMeshes.push(pRing);
-      void accent;
     }
+    void accent;
   }
 
   private buildReusableChallengeGate(accent: Color3, secondary: Color3, alloyMat: PBRMaterial): void {
@@ -860,62 +1235,97 @@ export class CourseManager {
       topMount.material = alloyMat;
       this.disposableMeshes.push(topMount);
 
-      // Heavy Metallic Outer Frame Ring (upright facing camera!)
-      const outerRing = MeshBuilder.CreateTorus(
+      // Architectural 3D Energy Gate Frame (chamfered metallic columns + overhead lintel)
+      const gateFrame = MeshBuilder.CreateBox(
         `mb-gouter-${lane}`,
-        { diameter: 3.68, thickness: 0.34, tessellation: 36 },
+        { width: 3.18, height: 0.38, depth: 0.72 },
         this.scene
       );
-      outerRing.parent = root;
-      outerRing.position.set(lx, 2.28, 0);
-      outerRing.rotation.x = Math.PI / 2;
-      outerRing.material = alloyMat;
-      this.portalOuterRings.push(outerRing);
-      this.disposableMeshes.push(outerRing);
+      gateFrame.parent = root;
+      gateFrame.position.set(lx, 4.18, 0);
+      gateFrame.material = alloyMat;
+      this.portalOuterRings.push(gateFrame);
+      this.disposableMeshes.push(gateFrame);
 
-      // Glowing Inner Turbine Energy Ring (upright facing camera!)
+      for (const side of [-1, 1]) {
+        const col = MeshBuilder.CreateBox(
+          `mb-gcol-${lane}-${side}`,
+          { width: 0.36, height: 3.9, depth: 0.62 },
+          this.scene
+        );
+        col.parent = root;
+        col.position.set(lx + side * 1.46, 2.25, 0);
+        col.material = darkChassisMat;
+        this.disposableMeshes.push(col);
+
+        const bevel = MeshBuilder.CreateBox(
+          `mb-gbev-${lane}-${side}`,
+          { width: 0.16, height: 3.6, depth: 0.74 },
+          this.scene
+        );
+        bevel.parent = root;
+        bevel.position.set(lx + side * 1.32, 2.25, 0);
+        bevel.material = alloyMat;
+        this.disposableMeshes.push(bevel);
+      }
+
+      // Glowing Inner Energy Frame & Translucent Energy Curtain
       const rMat = new StandardMaterial(`mb-grmat-${lane}`, this.scene);
       rMat.diffuseColor = secondary;
-      rMat.emissiveColor = accent.scale(0.85);
+      rMat.emissiveColor = accent.scale(0.92);
       this.portalRingMats.push(rMat);
       this.disposableMats.push(rMat);
 
-      const innerRing = MeshBuilder.CreateTorus(
+      const innerFrame = MeshBuilder.CreateBox(
         `mb-gring-${lane}`,
-        { diameter: 3.16, thickness: 0.14, tessellation: 32 },
+        { width: 2.66, height: 0.16, depth: 0.24 },
         this.scene
       );
-      innerRing.parent = root;
-      innerRing.position.set(lx, 2.28, -0.06);
-      innerRing.rotation.x = Math.PI / 2;
-      innerRing.material = rMat;
-      this.portalRings.push(innerRing);
-      this.disposableMeshes.push(innerRing);
+      innerFrame.parent = root;
+      innerFrame.position.set(lx, 3.92, -0.05);
+      innerFrame.material = rMat;
+      this.portalRings.push(innerFrame);
+      this.disposableMeshes.push(innerFrame);
 
-      // Dark reflective metallic aperture disc behind the answer plane
-      const backDisc = MeshBuilder.CreateDisc(`mb-pback-${lane}`, { radius: 1.5, tessellation: 32 }, this.scene);
-      backDisc.parent = root;
-      backDisc.position.set(lx, 2.28, 0.08);
-      backDisc.material = mirrorDiscMat;
-      backDisc.isPickable = false;
-      this.portalBackDiscs.push(backDisc);
-      this.disposableMeshes.push(backDisc);
+      for (const side of [-1, 1]) {
+        const sideStrip = MeshBuilder.CreateBox(
+          `mb-gstrip-${lane}-${side}`,
+          { width: 0.12, height: 3.45, depth: 0.22 },
+          this.scene
+        );
+        sideStrip.parent = root;
+        sideStrip.position.set(lx + side * 1.24, 2.22, -0.05);
+        sideStrip.material = rMat;
+        this.disposableMeshes.push(sideStrip);
+      }
 
-      // Twin Orbiting Energy Nodes around each upright portal perimeter (local XZ of torus)
-      for (const orbIdx of [0, 1]) {
-        const angle = orbIdx * Math.PI;
-        const orb = MeshBuilder.CreateSphere(`mb-porb-${lane}-${orbIdx}`, { diameter: 0.24, segments: 10 }, this.scene);
-        orb.parent = innerRing;
-        orb.position.set(Math.cos(angle) * 1.58, 0, Math.sin(angle) * 1.58);
+      // Translucent architectural energy curtain inside the gate
+      const backCurtain = MeshBuilder.CreatePlane(
+        `mb-pback-${lane}`,
+        { width: 2.48, height: 3.48 },
+        this.scene
+      );
+      backCurtain.parent = root;
+      backCurtain.position.set(lx, 2.22, 0.08);
+      backCurtain.material = mirrorDiscMat;
+      backCurtain.isPickable = false;
+      this.portalBackDiscs.push(backCurtain);
+      this.disposableMeshes.push(backCurtain);
+
+      // 2 corner energy emitter nodes
+      for (const side of [-1, 1]) {
+        const orb = MeshBuilder.CreateBox(`mb-porb-${lane}-${side}`, { width: 0.22, height: 0.22, depth: 0.26 }, this.scene);
+        orb.parent = root;
+        orb.position.set(lx + side * 1.38, 4.02, -0.2);
+        orb.rotation.z = Math.PI / 4;
         orb.material = rMat;
         this.portalOrbs.push(orb);
         this.disposableMeshes.push(orb);
       }
-      this.animatedSpinners.push({ node: innerRing, rx: 0, ry: lane % 2 === 0 ? 1.5 : -1.5, rz: 0 });
 
       // Crisp Upright Answer Number Plane (CreatePlane, rotY = 0, unmirrored!)
-      const pPlane = this.createReadableTextPlane(`mb-portal-label-${lane}`, root, 2.95, 2.95, 320, 320);
-      pPlane.mesh.position.set(lx, 2.28, -0.02);
+      const pPlane = this.createReadableTextPlane(`mb-portal-label-${lane}`, root, 2.75, 2.75, 320, 320);
+      pPlane.mesh.position.set(lx, 2.28, -0.04);
       pPlane.mesh.isPickable = true;
       pPlane.mesh.metadata = { portalLane: lane as 0 | 1 | 2 };
       this.portalMeshes.push(pPlane.mesh);
@@ -965,9 +1375,9 @@ export class CourseManager {
     this.activeGateRoot.position.set(0, 0, gateWorldZ);
 
     const ringHex = question.isBoss
-      ? Color3.FromHexString('#F43F5E')
+      ? Color3.FromHexString('#D94848')
       : question.isBonus
-        ? Color3.FromHexString('#FBBF24')
+        ? Color3.FromHexString('#E6A23C')
         : Color3.FromHexString(this.activeAccentHex);
 
     for (let i = 0; i < 3; i++) {
@@ -1000,13 +1410,15 @@ export class CourseManager {
   }
 
   public markGateOutcome(chosenLane: 0 | 1 | 2 | null, correctLane: 0 | 1 | 2, correct: boolean): void {
+    const teal = Color3.FromHexString('#29D5C5');
+    const ruby = Color3.FromHexString('#D94848');
     for (let i = 0; i < 3; i++) {
       if (i === correctLane) {
-        this.portalRingMats[i].emissiveColor = new Color3(0.14, 0.98, 0.62);
+        this.portalRingMats[i].emissiveColor = teal;
         this.portalMeshes[i].scaling.setAll(1.16);
         this.portalOuterRings[i]?.scaling.setAll(1.12);
       } else if (chosenLane === i && !correct) {
-        this.portalRingMats[i].emissiveColor = new Color3(0.98, 0.24, 0.16);
+        this.portalRingMats[i].emissiveColor = ruby;
         this.portalMats[i].alpha = 0.55;
       } else {
         this.portalMats[i].alpha = 0.32;
@@ -1051,18 +1463,18 @@ export class CourseManager {
     const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
     ctx.clearRect(0, 0, 320, 320);
 
-    const rim = isBoss ? '#F43F5E' : accentHex;
+    const rim = isBoss ? '#A75A32' : accentHex;
     const grad = ctx.createRadialGradient(160, 160, 18, 160, 160, 150);
-    grad.addColorStop(0, 'rgba(6, 12, 26, 0.98)');
-    grad.addColorStop(0.58, 'rgba(9, 18, 40, 0.96)');
-    grad.addColorStop(0.88, 'rgba(15, 36, 74, 0.94)');
+    grad.addColorStop(0, 'rgba(8, 9, 11, 0.98)');
+    grad.addColorStop(0.58, 'rgba(20, 18, 16, 0.96)');
+    grad.addColorStop(0.88, 'rgba(50, 21, 9, 0.94)');
     grad.addColorStop(1, rim);
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(160, 160, 148, 0, Math.PI * 2);
     ctx.fill();
 
-    // Inner energy vortex ring highlight
+    // Inner copper ring highlight
     ctx.strokeStyle = rim;
     ctx.lineWidth = 4;
     ctx.globalAlpha = 0.72;
@@ -1071,12 +1483,12 @@ export class CourseManager {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    ctx.fillStyle = '#7DD3FC';
+    ctx.fillStyle = '#A75A32';
     ctx.font = '800 22px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`PORTAL [${laneIdx + 1}]`, 160, 68);
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#F5F2EF';
     ctx.font = `900 ${val.length > 4 ? 62 : 90}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

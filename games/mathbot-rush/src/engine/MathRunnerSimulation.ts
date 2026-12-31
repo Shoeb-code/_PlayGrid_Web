@@ -8,6 +8,7 @@ export const PORTAL_X: readonly [number, number, number] = [-3.8, 0, 3.8];
 export interface SimInput {
   targetLane?: 0 | 1 | 2;
   jumpRequested?: boolean;
+  slideRequested?: boolean;
 }
 
 export interface SimEvent {
@@ -20,6 +21,7 @@ export interface SimEvent {
     | 'coin'
     | 'jump'
     | 'land'
+    | 'slide'
     | 'checkpoint'
     | 'barrier'
     | 'boss_hit'
@@ -60,6 +62,11 @@ export class MathRunnerSimulation {
   public lateralVel = 0;
   public speed = 0;
   public grounded = true;
+  public sliding = false;
+  public slideTimer = 0;
+  public lives = 3;
+  public readonly maxLives = 3;
+  public shieldActive = false;
 
   public score = 0;
   public xpEarnedInRun = 0;
@@ -318,6 +325,16 @@ export class MathRunnerSimulation {
     });
   }
 
+  public triggerSlide(events: SimEvent[]): void {
+    if (this.sliding) return;
+    this.sliding = true;
+    this.slideTimer = 0.68;
+    if (!this.grounded && this.vy > -12) {
+      this.vy = -14;
+    }
+    events.push({ type: 'slide' });
+  }
+
   public stepFixed(dt: number, input?: SimInput): SimEvent[] {
     const events: SimEvent[] = [];
     if (this.finished) return events;
@@ -327,6 +344,9 @@ export class MathRunnerSimulation {
     }
     if (input?.jumpRequested) {
       this.triggerJump(events);
+    }
+    if (input?.slideRequested) {
+      this.triggerSlide(events);
     }
 
     this.elapsedSec += dt;
@@ -350,6 +370,13 @@ export class MathRunnerSimulation {
     const diffX = targetX - this.x;
     this.lateralVel = diffX * 14.5;
     this.x += this.lateralVel * dt;
+
+    if (this.sliding) {
+      this.slideTimer = Math.max(0, this.slideTimer - dt);
+      if (this.slideTimer === 0) {
+        this.sliding = false;
+      }
+    }
 
     // Vertical jump & gravity physics
     if (!this.grounded) {

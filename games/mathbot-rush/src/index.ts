@@ -1,4 +1,5 @@
 import { Color3, Engine, FreeCamera, Scene, Vector3 } from '@babylonjs/core';
+import gsap from 'gsap';
 import {
   PerformanceMonitor,
   type GameContext,
@@ -11,6 +12,7 @@ import { MATH_LEVELS, ROBOT_SKINS, getWorldForLevel } from './config/levels.js';
 import { FIXED_DT, MathRunnerSimulation, type SimEvent } from './engine/MathRunnerSimulation.js';
 import { MathGenerator } from './math/MathGenerator.js';
 import { ProgressManager } from './managers/ProgressManager.js';
+import { MathRunnerPhysics } from './physics/MathRunnerPhysics.js';
 import { CourseManager } from './scene/CourseManager.js';
 import { RobotCharacter } from './scene/RobotCharacter.js';
 import { WorldMapManager } from './scene/WorldMapManager.js';
@@ -25,6 +27,7 @@ export * from './engine/MathRunnerSimulation.js';
 export * from './scene/RobotCharacter.js';
 export * from './scene/CourseManager.js';
 export * from './scene/WorldMapManager.js';
+export * from './scene/MathBotShowcase.js';
 
 export class MathBotRush3DGame implements GameInstance {
   public readonly id = 'mathbot-rush-3d';
@@ -43,6 +46,7 @@ export class MathBotRush3DGame implements GameInstance {
   private worldMapMgr: WorldMapManager | null = null;
   private robot: RobotCharacter | null = null;
   private sim: MathRunnerSimulation | null = null;
+  private physics: MathRunnerPhysics | null = null;
   private ui: MathBotUI | null = null;
 
   private activeMode: GameMode = 'adventure';
@@ -135,6 +139,18 @@ export class MathBotRush3DGame implements GameInstance {
     this.robot = new RobotCharacter(this.scene, this.courseMgr.shadowGen);
     this.syncActiveSkin();
 
+    // Non-blocking Rapier3D WASM initialization for real-time rigid-body physics
+    void MathRunnerPhysics.create().then((phys) => {
+      if (this.disposed) {
+        phys?.dispose();
+        return;
+      }
+      this.physics = phys;
+      if (this.sim && this.screen === 'playing') {
+        this.physics?.syncCourseObjects(this.sim.barriers, this.sim.coins);
+      }
+    });
+
     const unlockedId = Math.min(MATH_LEVELS.length, Math.max(1, this.progress.getProgress().unlockedLevelId));
     this.selectedLevelId = unlockedId;
     this.selectedWorldId = getWorldForLevel(unlockedId).id;
@@ -165,6 +181,15 @@ export class MathBotRush3DGame implements GameInstance {
           const evs: SimEvent[] = [];
           this.sim.triggerJump(evs);
           this.processSimEvents(evs);
+        }
+      },
+      onSlide: () => {
+        this.audio.unlock();
+        if (this.sim && this.screen === 'playing') {
+          const evs: SimEvent[] = [];
+          this.sim.triggerSlide(evs);
+          this.processSimEvents(evs);
+          this.robot?.setAnimationState('sliding', 0.68);
         }
       },
       onPause: () => this.pause(),
@@ -438,6 +463,12 @@ export class MathBotRush3DGame implements GameInstance {
         const evs: SimEvent[] = [];
         this.sim.triggerJump(evs);
         this.processSimEvents(evs);
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        const evs: SimEvent[] = [];
+        this.sim.triggerSlide(evs);
+        this.processSimEvents(evs);
+        this.robot?.setAnimationState('sliding', 0.68);
       } else if (e.code === 'Digit1' || e.code === 'Numpad1') {
         this.handleAnswerInput(0);
       } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
@@ -637,13 +668,16 @@ export class MathBotRush3DGame implements GameInstance {
     this.rewardPopup = null;
     this.rewardTimer = 0;
     this.hoveredPortal = null;
-    this.camPos.set(0, 4.9, -8.5);
+    this.camPos.set(0, 6.4, -12.5);
     this.camLook.set(0, 2.5, 11.5);
+    gsap.to(this.camPos, { y: 4.75, z: -8.6, duration: 0.95, ease: 'power3.out' });
     this.screen = 'playing';
     this.worldMapMgr?.root.setEnabled(false);
     this.syncActiveSkin();
     this.robot?.setAnimationState('running', 0.4);
+    this.physics?.syncCourseObjects(this.sim.barriers, this.sim.coins);
     this.ui?.mountHud(this.buildHudSnapshot());
+    this.ui?.showCountdownBanner();
     this.canvas?.focus();
   }
 
@@ -899,6 +933,7 @@ export class MathBotRush3DGame implements GameInstance {
     while (this.accumulator >= FIXED_DT) {
       this.accumulator -= FIXED_DT;
       const evs = this.sim.stepFixed(FIXED_DT);
+      this.physics?.step(this.sim.x, this.sim.y, this.sim.z, this.sim.sliding);
       if (evs.length > 0) this.processSimEvents(evs);
       if (this.screen !== 'playing') break;
     }
@@ -954,15 +989,15 @@ export class MathBotRush3DGame implements GameInstance {
 
       const desiredPos =
         camMode === 'portal'
-          ? new Vector3(this.sim.x * 0.65 + bobX, 3.45 + this.sim.y * 0.4 + bobY + portraitPullback * 0.25, this.sim.z - 6.6 - portraitPullback)
+          ? new Vector3(this.sim.x * 0.62 + 0.95 + bobX, 3.25 + this.sim.y * 0.35 + bobY + portraitPullback * 0.25, this.sim.z - 6.4 - portraitPullback)
           : camMode === 'challenge'
-            ? new Vector3(this.sim.x * 0.35 + bobX, 4.4 + this.sim.y * 0.4 + bobY + portraitPullback * 0.35, this.sim.z - 8.1 - portraitPullback)
-            : new Vector3(this.sim.x * 0.42 + bobX, 4.75 + this.sim.y * 0.45 + bobY + portraitPullback * 0.35, this.sim.z - 8.6 - portraitPullback);
+            ? new Vector3(this.sim.x * 0.42 + 1.15 + bobX, 3.85 + this.sim.y * 0.35 + bobY + portraitPullback * 0.3, this.sim.z - 7.3 - portraitPullback)
+            : new Vector3(this.sim.x * 0.52 + 1.15 + bobX, 3.25 + this.sim.y * 0.35 + bobY + portraitPullback * 0.3, this.sim.z - 6.8 - portraitPullback);
 
       const desiredLook = new Vector3(
         this.sim.x * 0.45,
-        camMode === 'challenge' ? 3.1 : 2.3 + this.sim.y * 0.3,
-        this.sim.z + 14.5
+        camMode === 'challenge' ? 2.95 : 2.15 + this.sim.y * 0.3,
+        this.sim.z + 16.0
       );
 
       const blend = Math.min(1, dt * 7.2);
@@ -1087,6 +1122,8 @@ export class MathBotRush3DGame implements GameInstance {
     this.resizeObserver = null;
     this.ui?.dispose();
     this.ui = null;
+    this.physics?.dispose();
+    this.physics = null;
     this.robot?.dispose();
     this.robot = null;
     this.worldMapMgr?.dispose();

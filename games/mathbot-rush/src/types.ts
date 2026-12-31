@@ -34,6 +34,7 @@ export type RobotAnimationState =
   | 'sprinting'
   | 'jumping'
   | 'landing'
+  | 'sliding'
   | 'lane_change'
   | 'collecting'
   | 'celebrating'
@@ -199,6 +200,10 @@ export interface HudSnapshot {
   selectedPortal: 0 | 1 | 2 | null;
   hoveredPortal: 0 | 1 | 2 | null;
   activeLane: 0 | 1 | 2;
+  lives?: number;
+  maxLives?: number;
+  sliding?: boolean;
+  shieldActive?: boolean;
   sfxMuted?: boolean;
   musicEnabled?: boolean;
   feedbackBanner?: { text: string; kind: 'good' | 'bad' | 'bonus' | 'timeout' } | null;

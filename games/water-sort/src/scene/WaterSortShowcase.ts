@@ -13,17 +13,28 @@ import {
   PBRMaterial,
   PointLight,
   RawCubeTexture,
-  RawTexture,
   Scene,
   ShadowGenerator,
   StandardMaterial,
   Texture,
   TransformNode,
   Vector3,
+  VertexData,
 } from '@babylonjs/core';
-import { generatePbrTextureSet } from '@playgrid/game-sdk';
 import { LIQUID_COLORS, type LiquidColorId, type TubeState } from '../types.js';
-import { createCrystalLabCubeTexture } from './WaterSortScene.js';
+import {
+  BOTTLE_LIQUID_BASE_Y,
+  BOTTLE_LIQUID_R,
+  BOTTLE_POUR_PIVOT_Y,
+  BOTTLE_RIM_Y,
+  BOTTLE_UNIT_H,
+  buildBottleGlassGeometry,
+  createBottleContactAoTexture,
+  createCrystalLabCubeTexture,
+  createSharedBottleMaterials,
+  createWalnutStonePlatformTexture,
+  type SharedBottleMaterials,
+} from './WaterSortMaterials.js';
 
 export interface HeroViewerOptions {
   onReady?: () => void;
@@ -50,175 +61,51 @@ export interface MiniLevelsRendererHandle {
   dispose: () => void;
 }
 
-interface LiquidMaterialPalette {
-  glassOuter: PBRMaterial;
-  glassInner: PBRMaterial;
-  glassRim: PBRMaterial;
-  liquids: Map<LiquidColorId, PBRMaterial>;
-  linearColors: Map<LiquidColorId, Color3>;
-  disposables: Material[];
-  textures: Texture[];
-}
-
-function buildLabPalette(scene: Scene, withMicroNormal: boolean): LiquidMaterialPalette {
-  const disposables: Material[] = [];
-  const textures: Texture[] = [];
-
-  let microNormal: RawTexture | null = null;
-  if (withMicroNormal) {
-    try {
-      const pbrGlass = generatePbrTextureSet('platform-brushed-alloy', 64);
-      microNormal = RawTexture.CreateRGBATexture(
-        pbrGlass.normalRgba,
-        pbrGlass.resolution,
-        pbrGlass.resolution,
-        scene,
-        true,
-        false,
-        Texture.TRILINEAR_SAMPLINGMODE
-      );
-      microNormal.wrapU = Texture.WRAP_ADDRESSMODE;
-      microNormal.wrapV = Texture.WRAP_ADDRESSMODE;
-      microNormal.gammaSpace = false;
-      microNormal.level = 0.14;
-      textures.push(microNormal);
-    } catch {
-      microNormal = null;
+function createDiscMeniscus(name: string, radius: number, rings: number, segments: number, scene: Scene): Mesh {
+  const positions: number[] = [0, 0, 0];
+  const normals: number[] = [0, 1, 0];
+  const uvs: number[] = [0.5, 0.5];
+  const indices: number[] = [];
+  for (let r = 1; r <= rings; r++) {
+    const rad = (radius * r) / rings;
+    for (let s = 0; s < segments; s++) {
+      const ang = (s / segments) * Math.PI * 2;
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      positions.push(x, 0, z);
+      normals.push(0, 1, 0);
+      uvs.push(0.5 + x / (radius * 2), 0.5 + z / (radius * 2));
     }
   }
-
-  const glassOuter = new PBRMaterial('ws-show-glass-outer', scene);
-  glassOuter.albedoColor = new Color3(0.46, 0.56, 0.68);
-  glassOuter.metallic = 0.14;
-  glassOuter.roughness = 0.018;
-  glassOuter.alpha = 0.095;
-  glassOuter.indexOfRefraction = 1.54;
-  glassOuter.transparencyMode = Material.MATERIAL_ALPHABLEND;
-  glassOuter.separateCullingPass = true;
-  glassOuter.backFaceCulling = true;
-  glassOuter.clearCoat.isEnabled = true;
-  glassOuter.clearCoat.intensity = 1.0;
-  glassOuter.clearCoat.roughness = 0.015;
-  if (microNormal) glassOuter.bumpTexture = microNormal;
-  glassOuter.emissiveColor = Color3.Black();
-  disposables.push(glassOuter);
-
-  const glassInner = new PBRMaterial('ws-show-glass-inner', scene);
-  glassInner.albedoColor = new Color3(0.3, 0.4, 0.52);
-  glassInner.metallic = 0.04;
-  glassInner.roughness = 0.04;
-  glassInner.alpha = 0.03;
-  glassInner.transparencyMode = Material.MATERIAL_ALPHABLEND;
-  glassInner.backFaceCulling = false;
-  glassInner.emissiveColor = Color3.Black();
-  disposables.push(glassInner);
-
-  const glassRim = new PBRMaterial('ws-show-glass-rim', scene);
-  glassRim.albedoColor = new Color3(0.74, 0.84, 0.94);
-  glassRim.metallic = 0.16;
-  glassRim.roughness = 0.02;
-  glassRim.alpha = 0.34;
-  glassRim.indexOfRefraction = 1.56;
-  glassRim.transparencyMode = Material.MATERIAL_ALPHABLEND;
-  glassRim.clearCoat.isEnabled = true;
-  glassRim.clearCoat.intensity = 1.0;
-  glassRim.clearCoat.roughness = 0.015;
-  glassRim.emissiveColor = Color3.Black();
-  disposables.push(glassRim);
-
-  const liquids = new Map<LiquidColorId, PBRMaterial>();
-  const linearColors = new Map<LiquidColorId, Color3>();
-
-  for (const c of LIQUID_COLORS) {
-    const lin = Color3.FromHexString(c.hex).toLinearSpace();
-    linearColors.set(c.id, lin);
-    const mat = new PBRMaterial(`ws-show-liq-${c.id}`, scene);
-    mat.albedoColor = lin.scale(1.06);
-    mat.emissiveColor = lin.scale(0.32);
-    mat.metallic = 0.04;
-    mat.roughness = 0.085;
-    mat.alpha = 0.975;
-    mat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    mat.clearCoat.isEnabled = true;
-    mat.clearCoat.intensity = 0.96;
-    mat.clearCoat.roughness = 0.03;
-    liquids.set(c.id, mat);
-    disposables.push(mat);
+  for (let s = 0; s < segments; s++) {
+    indices.push(0, 1 + ((s + 1) % segments), 1 + s);
   }
-
-  return { glassOuter, glassInner, glassRim, liquids, linearColors, disposables, textures };
+  for (let r = 1; r < rings; r++) {
+    const rowStart = 1 + (r - 1) * segments;
+    const nextStart = 1 + r * segments;
+    for (let s = 0; s < segments; s++) {
+      const sn = (s + 1) % segments;
+      indices.push(rowStart + s, rowStart + sn, nextStart + sn);
+      indices.push(rowStart + s, nextStart + sn, nextStart + s);
+    }
+  }
+  const mesh = new Mesh(name, scene);
+  const vd = new VertexData();
+  vd.positions = positions;
+  vd.normals = normals;
+  vd.uvs = uvs;
+  vd.indices = indices;
+  vd.applyToMesh(mesh);
+  return mesh;
 }
 
-function buildShowcaseBottle(
+function buildShowcaseLiquidSlots(
   scene: Scene,
   parent: TransformNode,
   name: string,
-  palette: LiquidMaterialPalette,
-  shadowGen: ShadowGenerator | null,
+  mats: SharedBottleMaterials,
   tube: TubeState
-): { root: TransformNode; meniscus: Mesh | null } {
-  const OUTER_R = 0.54;
-  const INNER_R = 0.47;
-  const LIQ_R = 0.446;
-  const UNIT_H = 0.54;
-  const BASE_Y = 0.26;
-  const RIM_Y = 3.48;
-
-  const root = new TransformNode(name, scene);
-  root.parent = parent;
-
-  // Hollow borosilicate outer profile
-  const outerProfile: Vector3[] = [
-    new Vector3(0.001, 0.02, 0),
-    new Vector3(0.24, 0.028, 0),
-    new Vector3(0.41, 0.075, 0),
-    new Vector3(0.51, 0.175, 0),
-    new Vector3(OUTER_R, 0.3, 0),
-    new Vector3(OUTER_R, 2.74, 0),
-    new Vector3(OUTER_R - 0.055, 2.94, 0),
-    new Vector3(OUTER_R - 0.07, 3.32, 0),
-    new Vector3(OUTER_R + 0.032, RIM_Y, 0),
-    new Vector3(OUTER_R + 0.068, RIM_Y + 0.028, 0),
-  ];
-  const outerShell = MeshBuilder.CreateLathe(
-    `${name}-outer`,
-    { shape: outerProfile, tessellation: 28, sideOrientation: Mesh.DOUBLESIDE },
-    scene
-  );
-  outerShell.material = palette.glassOuter;
-  outerShell.parent = root;
-  outerShell.isPickable = false;
-  if (shadowGen) shadowGen.addShadowCaster(outerShell, false);
-
-  const innerProfile: Vector3[] = [
-    new Vector3(0.001, 0.145, 0),
-    new Vector3(0.28, 0.155, 0),
-    new Vector3(0.43, 0.215, 0),
-    new Vector3(INNER_R, 0.31, 0),
-    new Vector3(INNER_R, 2.73, 0),
-    new Vector3(INNER_R - 0.05, 2.93, 0),
-    new Vector3(INNER_R - 0.052, RIM_Y - 0.03, 0),
-  ];
-  const innerShell = MeshBuilder.CreateLathe(
-    `${name}-inner`,
-    { shape: innerProfile, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE },
-    scene
-  );
-  innerShell.material = palette.glassInner;
-  innerShell.parent = root;
-  innerShell.isPickable = false;
-
-  const lip = MeshBuilder.CreateTorus(
-    `${name}-lip`,
-    { diameter: (OUTER_R + 0.048) * 2, thickness: 0.056, tessellation: 28 },
-    scene
-  );
-  lip.position.y = RIM_Y + 0.015;
-  lip.material = palette.glassRim;
-  lip.parent = root;
-  lip.isPickable = false;
-
-  // Group contiguous same-color layers into seamless fluid columns
+): { meniscus: Mesh | null } {
   let slot = 0;
   let topColor: LiquidColorId | null = null;
   while (slot < tube.length) {
@@ -227,38 +114,38 @@ function buildShowcaseBottle(
     while (slot + runLen < tube.length && tube[slot + runLen] === color) {
       runLen += 1;
     }
-    const mat = palette.liquids.get(color);
-    if (mat) {
-      const h = runLen * UNIT_H;
+    const handle = mats.liquidShaders.get(color);
+    if (handle) {
+      const h = runLen * BOTTLE_UNIT_H;
       if (slot === 0) {
         const seg = MeshBuilder.CreateLathe(
           `${name}-run-${slot}`,
           {
             shape: [
-              new Vector3(0.001, BASE_Y - 0.08, 0),
-              new Vector3(LIQ_R * 0.7, BASE_Y - 0.072, 0),
-              new Vector3(LIQ_R * 0.96, BASE_Y - 0.015, 0),
-              new Vector3(LIQ_R, BASE_Y + 0.05, 0),
-              new Vector3(LIQ_R, BASE_Y + h, 0),
-              new Vector3(0.001, BASE_Y + h, 0),
+              new Vector3(0.001, BOTTLE_LIQUID_BASE_Y - 0.06, 0),
+              new Vector3(0.32, BOTTLE_LIQUID_BASE_Y - 0.045, 0),
+              new Vector3(BOTTLE_LIQUID_R - 0.025, BOTTLE_LIQUID_BASE_Y + 0.005, 0),
+              new Vector3(BOTTLE_LIQUID_R, BOTTLE_LIQUID_BASE_Y + 0.06, 0),
+              new Vector3(BOTTLE_LIQUID_R, BOTTLE_LIQUID_BASE_Y + h, 0),
+              new Vector3(0.001, BOTTLE_LIQUID_BASE_Y + h, 0),
             ],
-            tessellation: 24,
-            sideOrientation: Mesh.DOUBLESIDE,
+            tessellation: 28,
+            sideOrientation: Mesh.FRONTSIDE,
           },
           scene
         );
-        seg.material = mat;
-        seg.parent = root;
+        seg.material = handle.bodyMat;
+        seg.parent = parent;
         seg.isPickable = false;
       } else {
         const seg = MeshBuilder.CreateCylinder(
           `${name}-run-${slot}`,
-          { diameter: LIQ_R * 2, height: h + 0.004, tessellation: 24 },
+          { diameter: BOTTLE_LIQUID_R * 2, height: h + 0.004, tessellation: 28 },
           scene
         );
-        seg.position.y = BASE_Y + (slot + runLen * 0.5) * UNIT_H;
-        seg.material = mat;
-        seg.parent = root;
+        seg.position.y = BOTTLE_LIQUID_BASE_Y + (slot + runLen * 0.5) * BOTTLE_UNIT_H;
+        seg.material = handle.bodyMat;
+        seg.parent = parent;
         seg.isPickable = false;
       }
       topColor = color;
@@ -268,27 +155,38 @@ function buildShowcaseBottle(
 
   let meniscus: Mesh | null = null;
   if (topColor) {
-    const mMat = palette.liquids.get(topColor);
-    if (mMat) {
-      meniscus = MeshBuilder.CreateDisc(
-        `${name}-meniscus`,
-        { radius: LIQ_R * 0.985, tessellation: 24 },
-        scene
-      );
-      meniscus.rotation.x = Math.PI / 2;
-      meniscus.position.y = BASE_Y + tube.length * UNIT_H + 0.003;
-      meniscus.material = mMat;
-      meniscus.parent = root;
+    const mHandle = mats.liquidShaders.get(topColor);
+    if (mHandle) {
+      meniscus = createDiscMeniscus(`${name}-meniscus`, BOTTLE_LIQUID_R - 0.004, 6, 26, scene);
+      meniscus.position.y = BOTTLE_LIQUID_BASE_Y + tube.length * BOTTLE_UNIT_H + 0.001;
+      meniscus.material = mHandle.meniscusMat;
+      meniscus.parent = parent;
       meniscus.isPickable = false;
     }
   }
+  return { meniscus };
+}
 
-  return { root, meniscus };
+function addLuxuryStudioWall(scene: Scene, name: string, disposables: Material[]): void {
+  const wallMat = new PBRMaterial(`${name}-wall-mat`, scene);
+  wallMat.albedoColor = Color3.FromHexString('#101114').toLinearSpace();
+  wallMat.metallic = 0.04;
+  wallMat.roughness = 0.94;
+  wallMat.emissiveColor = new Color3(0.012, 0.012, 0.016);
+  disposables.push(wallMat);
+
+  const wall = MeshBuilder.CreateCylinder(
+    `${name}-wall`,
+    { diameter: 76, height: 36, tessellation: 42, sideOrientation: Mesh.BACKSIDE },
+    scene
+  );
+  wall.position.set(0, 12, 2);
+  wall.material = wallMat;
+  wall.isPickable = false;
 }
 
 /**
- * Hero live Babylon.js 3D laboratory viewer with 6 borosilicate glass vessels
- * and a continuous arched jewel-liquid pour stream + pointer drag inspection.
+ * Hero live Babylon.js 3D showcase matching the crystal glass + GLSL liquid + dark luxury walnut studio.
  */
 export function mountWaterSortHeroViewer(
   canvas: HTMLCanvasElement,
@@ -311,156 +209,179 @@ export function mountWaterSortHeroViewer(
     engine.setHardwareScalingLevel(Math.min(1.5, 1 / Math.min(window.devicePixelRatio || 1, 2)));
 
     scene = new Scene(engine);
-    scene.clearColor = new Color4(0.031, 0.035, 0.043, 1.0);
+    scene.clearColor = new Color4(0.063, 0.067, 0.078, 1.0);
     scene.imageProcessingConfiguration.toneMappingEnabled = true;
     scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
     scene.imageProcessingConfiguration.exposure = 1.06;
-    scene.imageProcessingConfiguration.contrast = 1.12;
+    scene.imageProcessingConfiguration.contrast = 1.14;
 
     envCube = createCrystalLabCubeTexture(scene);
     if (envCube) {
       scene.environmentTexture = envCube;
-      scene.environmentIntensity = 1.18;
+      scene.environmentIntensity = 1.24;
     }
 
-    const camera = new FreeCamera('ws-hero-cam', new Vector3(0, 3.85, -10.8), scene);
-    camera.fov = 0.52;
+    const camera = new FreeCamera('ws-hero-cam', new Vector3(0, 3.8, -13.0), scene);
+    camera.fov = 0.56;
     camera.minZ = 0.1;
-    camera.maxZ = 60;
-    camera.setTarget(new Vector3(0, 1.95, 0));
+    camera.maxZ = 120;
+    camera.setTarget(new Vector3(0, 1.88, 0));
 
     const hemi = new HemisphericLight('ws-hero-hemi', new Vector3(0, 1, -0.15), scene);
-    hemi.intensity = 0.56;
-    hemi.diffuse = new Color3(0.9, 0.93, 1.0);
-    hemi.groundColor = new Color3(0.16, 0.1, 0.07);
+    hemi.intensity = 0.48;
+    hemi.diffuse = new Color3(0.95, 0.88, 0.78);
+    hemi.groundColor = new Color3(0.14, 0.09, 0.06);
 
     const key = new DirectionalLight('ws-hero-key', new Vector3(-0.36, -0.74, 0.52), scene);
     key.position = new Vector3(9, 16, -9);
-    key.diffuse = new Color3(1.0, 0.96, 0.91);
-    key.intensity = 1.42;
+    key.diffuse = new Color3(1.0, 0.91, 0.78);
+    key.intensity = 1.34;
 
     const rim = new DirectionalLight('ws-hero-rim', new Vector3(0.32, -0.25, -0.9), scene);
     rim.position = new Vector3(-7, 8, 12);
-    rim.diffuse = new Color3(0.7, 0.86, 1.0);
-    rim.specular = new Color3(0.28, 0.34, 0.44);
-    rim.intensity = 0.88;
+    rim.diffuse = new Color3(0.62, 0.74, 0.94);
+    rim.specular = new Color3(0.32, 0.36, 0.46);
+    rim.intensity = 0.74;
 
-    const copperLight = new PointLight('ws-hero-copper', new Vector3(0, 3.2, 6.2), scene);
-    copperLight.diffuse = new Color3(0.88, 0.49, 0.28);
-    copperLight.intensity = 1.65;
-    copperLight.range = 18;
+    const warmLight = new PointLight('ws-hero-warm', new Vector3(0, 3.6, 6.2), scene);
+    warmLight.diffuse = Color3.FromHexString('#C5A15B');
+    warmLight.intensity = 1.55;
+    warmLight.range = 20;
 
     const shadowGen = new ShadowGenerator(1024, key);
     shadowGen.useBlurExponentialShadowMap = true;
-    shadowGen.blurKernel = 12;
+    shadowGen.blurKernel = 14;
     shadowGen.forceBackFacesOnly = true;
 
-    const palette = buildLabPalette(scene, true);
+    const mats = createSharedBottleMaterials(scene, envCube, true, 'ws-hero');
+    addLuxuryStudioWall(scene, 'ws-hero', mats.disposableMats);
 
-    // Matte dark obsidian laboratory platter + brushed copper rim bezel (zero white glare)
     const stageRoot = new TransformNode('ws-hero-stage', scene);
     const orbitPivot = new TransformNode('ws-hero-orbit', scene);
     orbitPivot.parent = stageRoot;
 
-    const platterMat = new PBRMaterial('ws-hero-platter-mat', scene);
-    platterMat.albedoColor = Color3.FromHexString('#11100F').toLinearSpace();
-    platterMat.metallic = 0.08;
-    platterMat.roughness = 0.86;
-    palette.disposables.push(platterMat);
+    const woodTex = createWalnutStonePlatformTexture(scene, 'ws-hero');
+    mats.disposableTex.push(woodTex.diffuse);
+    if (woodTex.bump) mats.disposableTex.push(woodTex.bump);
 
-    const copperMat = new PBRMaterial('ws-hero-copper-mat', scene);
-    copperMat.albedoColor = Color3.FromHexString('#A75A32').toLinearSpace();
-    copperMat.metallic = 0.88;
-    copperMat.roughness = 0.28;
-    palette.disposables.push(copperMat);
+    const platterMat = new PBRMaterial('ws-hero-platter-mat', scene);
+    platterMat.albedoTexture = woodTex.diffuse;
+    platterMat.metallic = 0.04;
+    platterMat.roughness = 0.72;
+    if (woodTex.bump) platterMat.bumpTexture = woodTex.bump;
+    mats.disposableMats.push(platterMat);
+
+    const goldMat = new PBRMaterial('ws-hero-gold-mat', scene);
+    goldMat.albedoColor = Color3.FromHexString('#D4AF37').toLinearSpace();
+    goldMat.metallic = 0.9;
+    goldMat.roughness = 0.24;
+    goldMat.emissiveColor = new Color3(0.05, 0.036, 0.01);
+    mats.disposableMats.push(goldMat);
+
+    const aoTex = createBottleContactAoTexture(scene, 'ws-hero-ao');
+    mats.disposableTex.push(aoTex);
+    const aoMat = new StandardMaterial('ws-hero-ao-mat', scene);
+    aoMat.diffuseColor = Color3.Black();
+    aoMat.emissiveColor = Color3.Black();
+    aoMat.opacityTexture = aoTex;
+    aoMat.alpha = 0.92;
+    aoMat.disableLighting = true;
+    mats.disposableMats.push(aoMat);
 
     const platter = MeshBuilder.CreateCylinder(
       'ws-hero-platter',
-      { diameter: 11.4, height: 0.26, tessellation: 56 },
+      { diameterTop: 11.4, diameterBottom: 11.9, height: 0.3, tessellation: 56 },
       scene
     );
-    platter.position.y = -0.14;
+    platter.position.y = -0.15;
     platter.material = platterMat;
     platter.receiveShadows = true;
     platter.parent = orbitPivot;
 
     const platterRim = MeshBuilder.CreateTorus(
       'ws-hero-platter-rim',
-      { diameter: 11.44, thickness: 0.085, tessellation: 64 },
+      { diameter: 11.48, thickness: 0.09, tessellation: 64 },
       scene
     );
-    platterRim.position.y = -0.02;
-    platterRim.material = copperMat;
+    platterRim.position.y = -0.015;
+    platterRim.scaling.y = 0.56;
+    platterRim.material = goldMat;
     platterRim.parent = orbitPivot;
 
-    // 5 upright showcase vessels + 1 elevated tilted pouring vessel
     const uprightConfigs: Array<{ x: number; z: number; tube: TubeState }> = [
       { x: -3.55, z: 0.55, tube: ['emerald', 'emerald', 'teal', 'teal'] },
-      { x: -1.85, z: -0.25, tube: ['azure', 'azure', 'violet'] },
-      { x: 0.52, z: -0.45, tube: ['crimson', 'crimson', 'crimson'] },
-      { x: 2.25, z: -0.12, tube: ['amber', 'amber', 'magenta', 'magenta'] },
-      { x: 3.85, z: 0.68, tube: ['teal', 'emerald', 'azure'] },
+      { x: -1.85, z: -0.25, tube: ['azure', 'azure', 'magenta'] },
+      { x: 0.54, z: -0.45, tube: ['crimson', 'crimson', 'crimson'] },
+      { x: 2.28, z: -0.12, tube: ['amber', 'amber', 'magenta', 'magenta'] },
+      { x: 3.85, z: 0.68, tube: [] },
     ];
 
     const vesselRigs = uprightConfigs.map((cfg, idx) => {
+      const aoDisc = MeshBuilder.CreatePlane(`ws-hero-ao-${idx}`, { size: 1.5 }, scene!);
+      aoDisc.rotation.x = Math.PI / 2;
+      aoDisc.position.set(cfg.x, 0.002, cfg.z);
+      aoDisc.material = aoMat;
+      aoDisc.parent = orbitPivot;
+
       const coaster = MeshBuilder.CreateTorus(
         `ws-hero-coaster-${idx}`,
-        { diameter: 1.24, thickness: 0.045, tessellation: 32 },
+        { diameter: 1.24, thickness: 0.05, tessellation: 32 },
         scene!
       );
-      coaster.position.set(cfg.x, 0.005, cfg.z);
-      coaster.material = copperMat;
+      coaster.position.set(cfg.x, 0.008, cfg.z);
+      coaster.scaling.y = 0.55;
+      coaster.material = goldMat;
       coaster.parent = orbitPivot;
 
-      const built = buildShowcaseBottle(
-        scene!,
-        orbitPivot,
-        `ws-hero-bottle-${idx}`,
-        palette,
-        shadowGen,
-        cfg.tube
-      );
-      built.root.position.set(cfg.x, 0, cfg.z);
-      return built;
+      const root = new TransformNode(`ws-hero-bottle-${idx}`, scene!);
+      root.parent = orbitPivot;
+      root.position.set(cfg.x, 0, cfg.z);
+      buildBottleGlassGeometry(scene!, root, `ws-hero-g-${idx}`, mats, shadowGen, 36);
+      const liq = buildShowcaseLiquidSlots(scene!, root, `ws-hero-l-${idx}`, mats, cfg.tube);
+      return { root, meniscus: liq.meniscus };
     });
 
-    // Elevated pouring crystal bottle pouring continuously into bottle #2 (index 2 at x = 0.52, z = -0.45)
     const pourPivot = new TransformNode('ws-hero-pour-pivot', scene);
     pourPivot.parent = orbitPivot;
-    pourPivot.position.set(-0.62, 3.72, -0.45);
-    pourPivot.rotation.z = -0.84;
+    pourPivot.position.set(-0.4, 3.68, -0.45);
+    pourPivot.rotation.z = -1.04;
 
-    const pourVessel = buildShowcaseBottle(
-      scene,
-      pourPivot,
-      'ws-hero-pour-src',
-      palette,
-      shadowGen,
-      ['amber', 'amber', 'crimson', 'crimson']
-    );
-    pourVessel.root.position.set(0, -2.55, 0);
-    if (pourVessel.meniscus) {
-      pourVessel.meniscus.rotation.z = 0.72;
+    const pourAnchor = new TransformNode('ws-hero-pour-anchor', scene);
+    pourAnchor.parent = pourPivot;
+    pourAnchor.position.set(0, -BOTTLE_POUR_PIVOT_Y, 0);
+    buildBottleGlassGeometry(scene, pourAnchor, 'ws-hero-pour-g', mats, shadowGen, 36);
+    const pourLiq = buildShowcaseLiquidSlots(scene, pourAnchor, 'ws-hero-pour-l', mats, [
+      'amber',
+      'amber',
+      'crimson',
+      'crimson',
+    ]);
+    if (pourLiq.meniscus) {
+      pourLiq.meniscus.rotation.z = 0.2;
+      pourLiq.meniscus.scaling.x = 0.96;
     }
 
-    // Smooth curved Ruby pouring stream mesh connecting lip to receiver
-    const rubyCol = palette.linearColors.get('crimson') ?? new Color3(0.82, 0.08, 0.22);
+    const rubyCol = mats.liquidHexLinear.get('crimson') ?? new Color3(0.82, 0.08, 0.22);
     const streamMat = new PBRMaterial('ws-hero-stream-mat', scene);
     streamMat.albedoColor = rubyCol;
-    streamMat.emissiveColor = rubyCol.scale(0.28);
-    streamMat.metallic = 0.02;
-    streamMat.roughness = 0.05;
-    streamMat.alpha = 0.94;
+    streamMat.emissiveColor = rubyCol.scale(0.24);
+    streamMat.metallic = 0.04;
+    streamMat.roughness = 0.025;
+    streamMat.alpha = 0.95;
     streamMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
     streamMat.clearCoat.isEnabled = true;
     streamMat.clearCoat.intensity = 1.0;
-    streamMat.clearCoat.roughness = 0.02;
-    palette.disposables.push(streamMat);
+    streamMat.clearCoat.roughness = 0.012;
+    mats.disposableMats.push(streamMat);
 
     const buildStreamPoints = (t: number): Vector3[] => {
-      const start = new Vector3(-0.08, 4.16, -0.45);
-      const end = new Vector3(0.52, 1.88, -0.45);
-      const ctrl = new Vector3(0.32, 3.94, -0.45);
+      pourPivot.computeWorldMatrix(true);
+      const lipLocal = new Vector3(0.28, BOTTLE_RIM_Y - BOTTLE_POUR_PIVOT_Y, 0);
+      const invOrbit = orbitPivot.getWorldMatrix().clone().invert();
+      const startWorld = Vector3.TransformCoordinates(lipLocal, pourPivot.getWorldMatrix());
+      const start = Vector3.TransformCoordinates(startWorld, invOrbit);
+      const end = new Vector3(0.54, BOTTLE_LIQUID_BASE_Y + 3 * BOTTLE_UNIT_H, -0.45);
+      const ctrl = new Vector3((start.x + end.x) * 0.5, start.y - 0.14, -0.45);
       const pts: Vector3[] = [];
       for (let i = 0; i <= 20; i++) {
         const u = i / 20;
@@ -469,7 +390,7 @@ export function mountWaterSortHeroViewer(
           .scale(omt * omt)
           .add(ctrl.scale(2 * omt * u))
           .add(end.scale(u * u));
-        p.x += Math.sin(u * Math.PI * 3.5 - t * 9) * 0.016 * Math.sin(u * Math.PI);
+        p.x += Math.sin(u * Math.PI * 3.5 - t * 9) * 0.012 * Math.sin(u * Math.PI);
         pts.push(p);
       }
       return pts;
@@ -479,7 +400,7 @@ export function mountWaterSortHeroViewer(
       'ws-hero-stream',
       {
         path: buildStreamPoints(0),
-        radius: 0.058,
+        radius: 0.045,
         tessellation: 14,
         cap: Mesh.CAP_ALL,
         updatable: true,
@@ -491,17 +412,17 @@ export function mountWaterSortHeroViewer(
 
     const rippleMat = new StandardMaterial('ws-hero-ripple-mat', scene);
     rippleMat.diffuseColor = rubyCol;
-    rippleMat.emissiveColor = rubyCol.scale(0.85);
-    rippleMat.alpha = 0.65;
-    palette.disposables.push(rippleMat);
+    rippleMat.emissiveColor = rubyCol.scale(0.8);
+    rippleMat.alpha = 0.7;
+    mats.disposableMats.push(rippleMat);
 
     const rippleRing = MeshBuilder.CreateTorus(
       'ws-hero-ripple',
-      { diameter: 0.44, thickness: 0.036, tessellation: 24 },
+      { diameter: 0.46, thickness: 0.03, tessellation: 24 },
       scene
     );
     rippleRing.material = rippleMat;
-    rippleRing.position.set(0.52, 1.9, -0.45);
+    rippleRing.position.set(0.54, BOTTLE_LIQUID_BASE_Y + 3 * BOTTLE_UNIT_H + 0.015, -0.45);
     rippleRing.parent = orbitPivot;
 
     try {
@@ -509,14 +430,13 @@ export function mountWaterSortHeroViewer(
       pipeline.fxaaEnabled = true;
       pipeline.samples = 4;
       pipeline.bloomEnabled = true;
-      pipeline.bloomThreshold = 1.14;
-      pipeline.bloomWeight = 0.08;
-      pipeline.bloomKernel = 24;
+      pipeline.bloomThreshold = 1.22;
+      pipeline.bloomWeight = 0.07;
+      pipeline.bloomKernel = 20;
     } catch {
       pipeline = null;
     }
 
-    // Explicit pointer-drag horizontal/vertical inspect ONLY (no hover wobble)
     let isDragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -577,18 +497,17 @@ export function mountWaterSortHeroViewer(
       dragPitch += (targetDragPitch - dragPitch) * Math.min(1, dt * 8);
 
       orbitPivot.rotation.y = Math.sin(elapsed * 0.35) * 0.08 + dragYaw;
-      camera.position.set(0, 3.85 + dragPitch * 2.2, -10.8);
+      camera.position.set(0, 3.85 + dragPitch * 2.2, -11.2);
       camera.setTarget(new Vector3(0, 1.92, 0));
 
-      // Gentle pour breathing + stream pulse + receiving ripple
-      pourPivot.rotation.z = -0.84 + Math.sin(elapsed * 1.8) * 0.024;
-      pourPivot.position.y = 3.72 + Math.sin(elapsed * 1.8) * 0.04;
+      pourPivot.rotation.z = -1.04 + Math.sin(elapsed * 1.8) * 0.022;
+      pourPivot.position.y = 3.68 + Math.sin(elapsed * 1.8) * 0.035;
 
       MeshBuilder.CreateTube(
         'ws-hero-stream',
         {
           path: buildStreamPoints(elapsed),
-          radius: 0.056 + Math.sin(elapsed * 6.5) * 0.005,
+          radius: 0.044 + Math.sin(elapsed * 6.5) * 0.004,
           tessellation: 14,
           cap: Mesh.CAP_ALL,
           instance: streamMesh,
@@ -599,11 +518,15 @@ export function mountWaterSortHeroViewer(
       const pulse = (elapsed * 1.9) % 1;
       const rScale = 0.52 + pulse * 1.25;
       rippleRing.scaling.set(rScale, 1, rScale);
-      rippleMat.alpha = (1 - pulse) * 0.72;
+      rippleMat.alpha = (1 - pulse) * 0.7;
 
       const receiverMeniscus = vesselRigs[2]?.meniscus;
       if (receiverMeniscus) {
-        receiverMeniscus.position.y = 1.883 + Math.sin(elapsed * 6.2) * 0.012;
+        receiverMeniscus.position.y = BOTTLE_LIQUID_BASE_Y + 3 * BOTTLE_UNIT_H + 0.002;
+      }
+
+      for (const h of mats.liquidShaders.values()) {
+        h.setWaveState(elapsed, 0.014, 0);
       }
 
       scene.render();
@@ -622,8 +545,11 @@ export function mountWaterSortHeroViewer(
         window.removeEventListener('pointerup', onPointerUp);
         resizeObserver?.disconnect();
         pipeline?.dispose();
-        palette.disposables.forEach((m) => m.dispose());
-        palette.textures.forEach((t) => t.dispose());
+        mats.disposableMats.forEach((m) => m.dispose());
+        mats.disposableTex.forEach((t) => t.dispose());
+        for (const h of mats.liquidShaders.values()) {
+          h.dispose();
+        }
         envCube?.dispose();
         scene?.dispose();
         engine?.stopRenderLoop();
@@ -640,10 +566,6 @@ export function mountWaterSortHeroViewer(
   }
 }
 
-/**
- * Shared single-Engine offscreen Babylon.js renderer for landing-page 3D Level Selection cards.
- * Keeps total active WebGL contexts minimal (only 1 context serves all level cards).
- */
 export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
   let disposed = false;
   const offscreen = document.createElement('canvas');
@@ -653,9 +575,9 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
   let engine: Engine | null = null;
   let scene: Scene | null = null;
   let camera: FreeCamera | null = null;
-  let copperLight: PointLight | null = null;
+  let warmLight: PointLight | null = null;
   let keyLight: DirectionalLight | null = null;
-  let palette: LiquidMaterialPalette | null = null;
+  let mats: SharedBottleMaterials | null = null;
   let envCube: RawCubeTexture | null = null;
   let rackRoot: TransformNode | null = null;
 
@@ -665,12 +587,10 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
     meniscus: Mesh;
   }
   let miniPool: MiniBottleRig[] = [];
-  const MINI_LIQ_BASE_Y = 0.26;
-  const MINI_UNIT_H = 0.54;
 
   const ensureReady = (): boolean => {
     if (disposed) return false;
-    if (engine && scene && camera && palette && rackRoot) return true;
+    if (engine && scene && camera && mats && rackRoot) return true;
 
     try {
       engine = new Engine(offscreen, true, {
@@ -679,111 +599,67 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
         powerPreference: 'high-performance',
       });
       scene = new Scene(engine);
-      scene.clearColor = new Color4(0.043, 0.04, 0.038, 1.0);
+      scene.clearColor = new Color4(0.042, 0.052, 0.08, 1.0);
       scene.imageProcessingConfiguration.toneMappingEnabled = true;
       scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-      scene.imageProcessingConfiguration.exposure = 1.08;
+      scene.imageProcessingConfiguration.exposure = 1.04;
       scene.imageProcessingConfiguration.contrast = 1.12;
 
       envCube = createCrystalLabCubeTexture(scene);
       if (envCube) {
         scene.environmentTexture = envCube;
-        scene.environmentIntensity = 1.15;
+        scene.environmentIntensity = 1.28;
       }
 
-      camera = new FreeCamera('ws-mini-cam', new Vector3(0, 3.8, -11.5), scene);
+      camera = new FreeCamera('ws-mini-cam', new Vector3(0, 3.8, -12.2), scene);
       camera.fov = 0.56;
       camera.minZ = 0.1;
-      camera.maxZ = 50;
+      camera.maxZ = 100;
 
       const hemi = new HemisphericLight('ws-mini-hemi', new Vector3(0, 1, -0.1), scene);
       hemi.intensity = 0.62;
-      hemi.diffuse = new Color3(0.92, 0.94, 1.0);
-      hemi.groundColor = new Color3(0.18, 0.11, 0.08);
+      hemi.diffuse = new Color3(0.9, 0.94, 1.0);
+      hemi.groundColor = new Color3(0.2, 0.14, 0.1);
 
       keyLight = new DirectionalLight('ws-mini-key', new Vector3(-0.35, -0.75, 0.52), scene);
       keyLight.position = new Vector3(8, 14, -8);
-      keyLight.diffuse = new Color3(1.0, 0.96, 0.9);
-      keyLight.intensity = 1.45;
+      keyLight.diffuse = new Color3(1.0, 0.95, 0.88);
+      keyLight.intensity = 1.38;
 
-      copperLight = new PointLight('ws-mini-copper', new Vector3(0, 3.2, 5), scene);
-      copperLight.diffuse = new Color3(0.92, 0.54, 0.3);
-      copperLight.intensity = 1.35;
-      copperLight.range = 18;
+      warmLight = new PointLight('ws-mini-warm', new Vector3(0, 3.4, 5), scene);
+      warmLight.diffuse = new Color3(0.95, 0.64, 0.34);
+      warmLight.intensity = 1.35;
+      warmLight.range = 18;
 
-      palette = buildLabPalette(scene, false);
+      mats = createSharedBottleMaterials(scene, envCube, true, 'ws-mini');
+      addLuxuryStudioWall(scene, 'ws-mini', mats.disposableMats);
+
+      const woodTex = createWalnutStonePlatformTexture(scene, 'ws-mini');
+      mats.disposableTex.push(woodTex.diffuse);
+      if (woodTex.bump) mats.disposableTex.push(woodTex.bump);
 
       const deckMat = new PBRMaterial('ws-mini-deck', scene);
-      deckMat.albedoColor = Color3.FromHexString('#11100F').toLinearSpace();
-      deckMat.metallic = 0.08;
-      deckMat.roughness = 0.86;
-      palette.disposables.push(deckMat);
+      deckMat.albedoTexture = woodTex.diffuse;
+      deckMat.metallic = 0.04;
+      deckMat.roughness = 0.74;
+      if (woodTex.bump) deckMat.bumpTexture = woodTex.bump;
+      mats.disposableMats.push(deckMat);
 
-      const deck = MeshBuilder.CreateBox('ws-mini-deck-box', { width: 16, height: 0.28, depth: 8 }, scene);
+      const deck = MeshBuilder.CreateCylinder(
+        'ws-mini-deck-disc',
+        { diameter: 17, height: 0.28, tessellation: 48 },
+        scene
+      );
       deck.position.set(0, -0.15, 0);
       deck.material = deckMat;
 
       rackRoot = new TransformNode('ws-mini-rack', scene);
 
-      const OUTER_R = 0.54;
-      const INNER_R = 0.47;
-      const LIQ_R = 0.446;
-      const RIM_Y = 3.48;
-
-      const outerProfile: Vector3[] = [
-        new Vector3(0.001, 0.02, 0),
-        new Vector3(0.24, 0.028, 0),
-        new Vector3(0.41, 0.075, 0),
-        new Vector3(0.51, 0.175, 0),
-        new Vector3(OUTER_R, 0.3, 0),
-        new Vector3(OUTER_R, 2.74, 0),
-        new Vector3(OUTER_R - 0.055, 2.94, 0),
-        new Vector3(OUTER_R - 0.07, 3.32, 0),
-        new Vector3(OUTER_R + 0.032, RIM_Y, 0),
-        new Vector3(OUTER_R + 0.068, RIM_Y + 0.028, 0),
-      ];
-      const innerProfile: Vector3[] = [
-        new Vector3(0.001, 0.145, 0),
-        new Vector3(0.28, 0.155, 0),
-        new Vector3(0.43, 0.215, 0),
-        new Vector3(INNER_R, 0.31, 0),
-        new Vector3(INNER_R, 2.73, 0),
-        new Vector3(INNER_R - 0.05, 2.93, 0),
-        new Vector3(INNER_R - 0.052, RIM_Y - 0.03, 0),
-      ];
-
       miniPool = [];
       for (let i = 0; i < 12; i++) {
         const root = new TransformNode(`mini-pool-${i}`, scene);
         root.parent = rackRoot;
-
-        const outerShell = MeshBuilder.CreateLathe(
-          `mini-outer-${i}`,
-          { shape: outerProfile, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE },
-          scene
-        );
-        outerShell.material = palette.glassOuter;
-        outerShell.parent = root;
-        outerShell.alphaIndex = 2;
-
-        const innerShell = MeshBuilder.CreateLathe(
-          `mini-inner-${i}`,
-          { shape: innerProfile, tessellation: 20, sideOrientation: Mesh.DOUBLESIDE },
-          scene
-        );
-        innerShell.material = palette.glassInner;
-        innerShell.parent = root;
-        innerShell.alphaIndex = 1;
-
-        const lip = MeshBuilder.CreateTorus(
-          `mini-lip-${i}`,
-          { diameter: (OUTER_R + 0.048) * 2, thickness: 0.056, tessellation: 24 },
-          scene
-        );
-        lip.position.y = RIM_Y + 0.015;
-        lip.material = palette.glassRim;
-        lip.parent = root;
-        lip.alphaIndex = 3;
+        buildBottleGlassGeometry(scene, root, `mini-g-${i}`, mats, null, 28);
 
         const slots: Mesh[] = [];
         for (let s = 0; s < 4; s++) {
@@ -793,39 +669,36 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
               `mini-slot-${i}-0`,
               {
                 shape: [
-                  new Vector3(0.001, MINI_LIQ_BASE_Y - 0.08, 0),
-                  new Vector3(LIQ_R * 0.7, MINI_LIQ_BASE_Y - 0.072, 0),
-                  new Vector3(LIQ_R * 0.96, MINI_LIQ_BASE_Y - 0.015, 0),
-                  new Vector3(LIQ_R, MINI_LIQ_BASE_Y + 0.05, 0),
-                  new Vector3(LIQ_R, MINI_LIQ_BASE_Y + MINI_UNIT_H + 0.002, 0),
-                  new Vector3(0.001, MINI_LIQ_BASE_Y + MINI_UNIT_H + 0.002, 0),
+                  new Vector3(0.001, BOTTLE_LIQUID_BASE_Y - 0.06, 0),
+                  new Vector3(0.32, BOTTLE_LIQUID_BASE_Y - 0.045, 0),
+                  new Vector3(BOTTLE_LIQUID_R - 0.025, BOTTLE_LIQUID_BASE_Y + 0.005, 0),
+                  new Vector3(BOTTLE_LIQUID_R, BOTTLE_LIQUID_BASE_Y + 0.06, 0),
+                  new Vector3(BOTTLE_LIQUID_R, BOTTLE_LIQUID_BASE_Y + BOTTLE_UNIT_H + 0.002, 0),
+                  new Vector3(0.001, BOTTLE_LIQUID_BASE_Y + BOTTLE_UNIT_H + 0.002, 0),
                 ],
                 tessellation: 22,
-                sideOrientation: Mesh.DOUBLESIDE,
+                sideOrientation: Mesh.FRONTSIDE,
               },
               scene
             );
           } else {
             seg = MeshBuilder.CreateCylinder(
               `mini-slot-${i}-${s}`,
-              { diameter: LIQ_R * 2, height: MINI_UNIT_H + 0.004, tessellation: 22 },
+              { diameter: BOTTLE_LIQUID_R * 2, height: BOTTLE_UNIT_H + 0.004, tessellation: 22 },
               scene
             );
-            seg.position.y = MINI_LIQ_BASE_Y + (s + 0.5) * MINI_UNIT_H;
+            seg.position.y = BOTTLE_LIQUID_BASE_Y + (s + 0.5) * BOTTLE_UNIT_H;
           }
           seg.parent = root;
-          seg.material = palette.liquids.get(LIQUID_COLORS[(i + s) % LIQUID_COLORS.length].id) ?? null;
+          const h = mats.liquidShaders.get(LIQUID_COLORS[(i + s) % LIQUID_COLORS.length].id);
+          if (h) seg.material = h.bodyMat;
           slots.push(seg);
         }
 
-        const meniscus = MeshBuilder.CreateDisc(
-          `mini-meniscus-${i}`,
-          { radius: LIQ_R * 0.985, tessellation: 22 },
-          scene
-        );
-        meniscus.rotation.x = Math.PI / 2;
+        const meniscus = createDiscMeniscus(`mini-meniscus-${i}`, BOTTLE_LIQUID_R - 0.004, 5, 22, scene);
         meniscus.parent = root;
-        meniscus.material = palette.liquids.get('emerald') ?? null;
+        const em = mats.liquidShaders.get('emerald');
+        if (em) meniscus.material = em.meniscusMat;
 
         miniPool.push({ root, slots, meniscus });
       }
@@ -844,7 +717,7 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
     tubes: TubeState[],
     options?: MiniLevelRenderOptions
   ): boolean => {
-    if (!ensureReady() || !scene || !camera || !palette || !rackRoot || !copperLight || !keyLight) {
+    if (!ensureReady() || !scene || !camera || !mats || !rackRoot || !warmLight || !keyLight) {
       return false;
     }
 
@@ -877,7 +750,8 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
         const seg = rig.slots[s];
         if (s < tube.length) {
           seg.isVisible = true;
-          seg.material = palette.liquids.get(tube[s]) ?? null;
+          const h = mats.liquidShaders.get(tube[s]);
+          if (h) seg.material = h.bodyMat;
         } else {
           seg.isVisible = false;
         }
@@ -886,8 +760,9 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
       if (tube.length > 0) {
         const topColor = tube[tube.length - 1];
         rig.meniscus.isVisible = true;
-        rig.meniscus.position.y = MINI_LIQ_BASE_Y + tube.length * MINI_UNIT_H + 0.003;
-        rig.meniscus.material = palette.liquids.get(topColor) ?? null;
+        rig.meniscus.position.y = BOTTLE_LIQUID_BASE_Y + tube.length * BOTTLE_UNIT_H + 0.001;
+        const h = mats.liquidShaders.get(topColor);
+        if (h) rig.meniscus.material = h.meniscusMat;
       } else {
         rig.meniscus.isVisible = false;
       }
@@ -898,11 +773,15 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
     rackRoot.rotation.y = yawOffset + hover * 0.22;
     rackRoot.position.y = hover * 0.14;
 
-    copperLight.intensity = 1.2 + hover * 0.9 + (selected ? 0.6 : 0);
-    keyLight.intensity = 1.4 + hover * 0.35;
+    warmLight.intensity = 1.3 + hover * 0.8 + (selected ? 0.5 : 0);
+    keyLight.intensity = 1.38 + hover * 0.3;
 
     camera.position.set(0, rows === 2 ? 3.9 : 3.2, -dist);
     camera.setTarget(new Vector3(0, rows === 2 ? 1.85 : 1.68, 0));
+
+    for (const h of mats.liquidShaders.values()) {
+      h.setWaveState(0.4, 0.005, 0);
+    }
 
     scene.render();
 
@@ -923,8 +802,13 @@ export function createWaterSortMiniLevelsRenderer(): MiniLevelsRendererHandle {
     dispose: () => {
       if (disposed) return;
       disposed = true;
-      palette?.disposables.forEach((m) => m.dispose());
-      palette?.textures.forEach((t) => t.dispose());
+      mats?.disposableMats.forEach((m) => m.dispose());
+      mats?.disposableTex.forEach((t) => t.dispose());
+      if (mats) {
+        for (const h of mats.liquidShaders.values()) {
+          h.dispose();
+        }
+      }
       envCube?.dispose();
       scene?.dispose();
       engine?.dispose();

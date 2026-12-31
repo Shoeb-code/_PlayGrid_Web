@@ -18,7 +18,8 @@
   },
   "dependencies": {
     "@babylonjs/core": "^7.43.0",
-    "@playgrid/game-sdk": "workspace:*"
+    "@playgrid/game-sdk": "workspace:*",
+    "gsap": "^3.15.1"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

@@ -22,18 +22,15 @@ export interface LiquidColorDef {
 }
 
 export const LIQUID_COLORS: readonly LiquidColorDef[] = [
-  { id: 'emerald', name: 'Emerald Green', hex: '#008B62', rgb: [0.0, 0.545, 0.384] },
-  { id: 'azure', name: 'Sapphire Blue', hex: '#0755C9', rgb: [0.027, 0.333, 0.788] },
-  { id: 'crimson', name: 'Ruby Red', hex: '#C51D42', rgb: [0.773, 0.114, 0.259] },
-  { id: 'violet', name: 'Amethyst Purple', hex: '#7136B8', rgb: [0.443, 0.212, 0.722] },
-  { id: 'amber', name: 'Amber Orange', hex: '#D97706', rgb: [0.851, 0.467, 0.024] },
-  { id: 'teal', name: 'Deep Turquoise', hex: '#008F91', rgb: [0.0, 0.561, 0.569] },
-  { id: 'indigo', name: 'Midnight Blue', hex: '#252B80', rgb: [0.145, 0.169, 0.502] },
-  { id: 'magenta', name: 'Magenta', hex: '#BD287F', rgb: [0.741, 0.157, 0.498] },
-  { id: 'coral', name: 'Crimson', hex: '#9D1830', rgb: [0.616, 0.094, 0.188] },
-  { id: 'orange', name: 'Burnt Citrine', hex: '#B45309', rgb: [0.706, 0.325, 0.035] },
-  { id: 'lime', name: 'Deep Viridian', hex: '#15803D', rgb: [0.082, 0.502, 0.239] },
-  { id: 'slate', name: 'Cobalt Ice', hex: '#0369A1', rgb: [0.012, 0.412, 0.631] },
+  { id: 'crimson', name: 'Deep Red', hex: '#690b04', rgb: [0.412, 0.043, 0.016] },
+  { id: 'amber', name: 'Amber Brown', hex: '#855103', rgb: [0.522, 0.318, 0.012] },
+  { id: 'lime', name: 'Golden Yellow', hex: '#e3e307', rgb: [0.89, 0.89, 0.027] },
+  { id: 'indigo', name: 'Royal Blue', hex: '#070987', rgb: [0.027, 0.035, 0.529] },
+  { id: 'magenta', name: 'Dark Pink', hex: '#7a054b', rgb: [0.478, 0.02, 0.294] },
+  { id: 'teal', name: 'Electric Cyan', hex: '#09bade', rgb: [0.035, 0.729, 0.871] },
+  { id: 'emerald', name: 'Forest Green', hex: '#011f17', rgb: [0.004, 0.122, 0.09] },
+  { id: 'orange', name: 'Chocolate Brown', hex: '#361c03', rgb: [0.212, 0.11, 0.012] },
+  { id: 'azure', name: 'Sapphire Blue', hex: '#397ff7', rgb: [0.224, 0.498, 0.969] },
 ] as const;
 
 export type TubeState = LiquidColorId[];
@@ -66,6 +63,7 @@ export interface WaterSortProgressState {
   unlockedLevel: number;
   crystals: number;
   levels: Record<number, LevelProgressRecord>;
+  tutorialCompleted?: boolean;
 }
 
 export interface WaterSortSettings {

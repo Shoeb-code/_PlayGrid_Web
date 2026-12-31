@@ -76,7 +76,9 @@ export class WaterSort3DGame implements GameInstance {
   private hoveredTube: number | null = null;
   private hintMove: { from: number; to: number } | null = null;
 
-  private screen: 'menu' | 'playing' | 'paused' | 'victory' = 'menu';
+  private screen: 'loading' | 'menu' | 'playing' | 'paused' | 'victory' = 'loading';
+  private tutorialStage: 0 | 1 | 2 | 3 = 0;
+  private tutorialTimer: ReturnType<typeof setTimeout> | null = null;
   private isAnimating = false;
   private disposed = false;
 
@@ -136,6 +138,16 @@ export class WaterSort3DGame implements GameInstance {
         this.audio.playClick();
         this.startLevel(lv);
       },
+      onStartTutorial: () => {
+        this.audio.unlock();
+        this.audio.playClick();
+        this.startLevel(1, true, true);
+      },
+      onSkipTutorial: () => {
+        this.audio.unlock();
+        this.audio.playClick();
+        this.finishTutorial(true);
+      },
       onUndo: () => {
         this.audio.unlock();
         this.undo();
@@ -183,7 +195,12 @@ export class WaterSort3DGame implements GameInstance {
     }
 
     this.bindInputs();
-    this.openStartMenu();
+    this.prepareMenuScene();
+    this.ui.renderLoadingScreen(() => {
+      if (!this.disposed && this.screen === 'loading') {
+        this.openStartMenu();
+      }
+    });
 
     this.engine.runRenderLoop(() => {
       if (this.disposed || !this.scene || !this.engine || !this.camera) return;
@@ -313,19 +330,33 @@ export class WaterSort3DGame implements GameInstance {
     };
   }
 
-  public openStartMenu(): void {
-    if (this.isAnimating) return;
-    this.screen = 'menu';
+  private prepareMenuScene(): void {
     const preview = generateLevel(Math.min(4, Math.max(1, this.progress.unlockedLevel)));
     this.tubes = cloneTubes(preview.initialTubes);
     const aspect = this.engine && this.camera ? this.engine.getAspectRatio(this.camera) : 1.6;
     this.scene3d?.buildPuzzleTubes(this.tubes, aspect, true);
     this.scene3d?.updateCameraFraming(this.tubes.length, undefined, undefined, aspect, true, true);
+  }
+
+  public openStartMenu(): void {
+    if (this.isAnimating) return;
+    if (this.tutorialTimer) {
+      clearTimeout(this.tutorialTimer);
+      this.tutorialTimer = null;
+    }
+    this.tutorialStage = 0;
+    this.screen = 'menu';
+    this.prepareMenuScene();
     this.context?.onHudUpdate?.({ isPaused: false, statusText: 'Lobby' });
     this.ui?.renderStartMenu(this.progress, this.settings);
   }
 
-  public startLevel(levelNumber: number, allowAnyLevel = false): void {
+  public startLevel(levelNumber: number, allowAnyLevel = false, forceTutorial = false): void {
+    if (this.tutorialTimer) {
+      clearTimeout(this.tutorialTimer);
+      this.tutorialTimer = null;
+    }
+    this.tutorialStage = 0;
     const cap = allowAnyLevel ? TOTAL_LEVELS : this.progress.unlockedLevel;
     const safeLv = Math.max(1, Math.min(TOTAL_LEVELS, Math.min(levelNumber, cap)));
     this.levelConfig = generateLevel(safeLv);
@@ -340,14 +371,44 @@ export class WaterSort3DGame implements GameInstance {
     this.screen = 'playing';
 
     const aspect = this.engine && this.camera ? this.engine.getAspectRatio(this.camera) : 1.6;
-    this.scene3d?.buildPuzzleTubes(this.tubes, aspect);
+    this.scene3d?.buildPuzzleTubes(this.tubes, aspect, false);
+    this.scene3d?.playStartRevealAnimation();
     this.context?.onHudUpdate?.({
       score: 0,
       isPaused: false,
       statusText: `Level ${safeLv}`,
     });
     this.ui?.mountGameplayHud(this.buildHudState(), this.isEffectivelyMuted());
+    this.ui?.showLevelIntro(safeLv, this.levelConfig.difficulty.toUpperCase());
+
+    if ((safeLv === 1 && !this.progress.tutorialCompleted) || forceTutorial) {
+      this.beginInteractiveTutorial();
+    }
     this.canvas?.focus();
+  }
+
+  private beginInteractiveTutorial(): void {
+    const hint = findBestHint(this.tubes);
+    if (!hint) return;
+    this.tutorialStage = 1;
+    this.hintMove = hint;
+    this.syncSceneInteraction();
+    this.ui?.setTutorialPrompt({ label: 'Select a bottle' });
+  }
+
+  private finishTutorial(clearImmediately: boolean): void {
+    if (this.tutorialTimer) {
+      clearTimeout(this.tutorialTimer);
+      this.tutorialTimer = null;
+    }
+    this.tutorialStage = 0;
+    this.progress.tutorialCompleted = true;
+    saveWaterSortProgress(this.progress);
+    if (clearImmediately) {
+      this.hintMove = null;
+      this.syncSceneInteraction();
+      this.ui?.setTutorialPrompt(null);
+    }
   }
 
   private handleTubeSelection(idx: number): void {
@@ -369,6 +430,10 @@ export class WaterSort3DGame implements GameInstance {
       }
       this.selectedTube = idx;
       this.audio.playSelect();
+      if (this.tutorialStage === 1) {
+        this.tutorialStage = 2;
+        this.ui?.setTutorialPrompt({ label: 'Choose where to pour' });
+      }
       this.syncSceneInteraction();
       this.ui?.updateGameplayHud(this.buildHudState(), this.isEffectivelyMuted());
       return;
@@ -437,6 +502,19 @@ export class WaterSort3DGame implements GameInstance {
         this.isAnimating = false;
         if (applied.move.completedDestTube) {
           this.audio.playTubeComplete();
+        }
+        if (this.tutorialStage === 2) {
+          this.tutorialStage = 3;
+          this.progress.tutorialCompleted = true;
+          saveWaterSortProgress(this.progress);
+          this.ui?.setTutorialPrompt({
+            label: 'Great! Match the same top colour or pour into an empty bottle.',
+            tone: 'good',
+          });
+          this.tutorialTimer = setTimeout(() => {
+            if (!this.disposed) this.ui?.setTutorialPrompt(null);
+            this.tutorialStage = 0;
+          }, 2200);
         }
         this.ui?.updateGameplayHud(this.buildHudState(), this.isEffectivelyMuted());
 
@@ -617,6 +695,10 @@ export class WaterSort3DGame implements GameInstance {
   public async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.tutorialTimer) {
+      clearTimeout(this.tutorialTimer);
+      this.tutorialTimer = null;
+    }
     this.screen = 'menu';
     if (this.keyDownHandler) window.removeEventListener('keydown', this.keyDownHandler);
     if (this.resizeHandler) window.removeEventListener('resize', this.resizeHandler);

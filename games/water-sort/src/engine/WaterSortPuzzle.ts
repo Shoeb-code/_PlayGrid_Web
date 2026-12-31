@@ -333,8 +333,8 @@ export function getLevelDifficultySpec(levelNumber: number): {
     };
   }
   if (lv <= 50) {
-    // Medium: 5 to 7 colours, 2 empty tubes
-    const numColors = lv <= 29 ? 5 : lv <= 40 ? 6 : 7;
+    // Medium: 5 to 6 colours, 2 empty tubes
+    const numColors = lv <= 34 ? 5 : 6;
     return {
       difficulty: 'medium',
       numColors,
@@ -342,16 +342,16 @@ export function getLevelDifficultySpec(levelNumber: number): {
     };
   }
   if (lv <= 85) {
-    // Hard: 8 to 10 colours, 2 empty tubes
-    const numColors = lv <= 62 ? 8 : lv <= 74 ? 9 : 10;
+    // Hard: 7 to 8 colours, 2 empty tubes
+    const numColors = lv <= 67 ? 7 : 8;
     return {
       difficulty: 'hard',
       numColors,
       emptyTubes: 2,
     };
   }
-  // Expert: 10 to 12 colours, 2 empty tubes
-  const numColors = lv <= 96 ? 10 : lv <= 108 ? 11 : 12;
+  // Expert: 8 to 9 colours (exact 9-colour system), 2 empty tubes
+  const numColors = lv <= 102 ? 8 : 9;
   return {
     difficulty: 'expert',
     numColors,

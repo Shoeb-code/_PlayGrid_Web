@@ -7,6 +7,7 @@ const DEFAULT_PROGRESS: WaterSortProgressState = {
   unlockedLevel: 1,
   crystals: 45,
   levels: {},
+  tutorialCompleted: false,
 };
 
 const DEFAULT_SETTINGS: WaterSortSettings = {
@@ -33,6 +34,7 @@ export function loadWaterSortProgress(): WaterSortProgressState {
           ? Math.floor(parsed.crystals!)
           : 45,
       levels: parsed.levels && typeof parsed.levels === 'object' ? { ...parsed.levels } : {},
+      tutorialCompleted: Boolean(parsed.tutorialCompleted),
     };
   } catch {
     return { ...DEFAULT_PROGRESS, levels: {} };

@@ -77,7 +77,7 @@ export function mountMathBotHeroViewer(
         id: 'hero-gate',
         key: 'hero-14-9',
         topic: 'addition',
-        difficulty: 1,
+        difficulty: 1 as const,
         difficultyLabel: 'Beginner',
         prompt: '14 + 9 = ?',
         answer: '23',
@@ -524,4 +524,145 @@ export async function renderMathBotWorldThumbnails(): Promise<string[]> {
   }
 
   return results;
+}
+
+/**
+ * Renders a high-resolution static promotional shot using the ACTUAL Babylon.js game engine,
+ * RobotCharacter (`robot.glb`), CourseManager (skybridge, wet PBR asphalt, skyscrapers, portals, coins, boss core).
+ */
+export async function renderPromoThumbnail(
+  canvas: HTMLCanvasElement,
+  shot: 'hero' | 1 | 2 | 3 | 4 | 5 | 6
+): Promise<() => void> {
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
+  engine.setHardwareScalingLevel(0.75);
+  const scene = new Scene(engine);
+  const camera = new FreeCamera('mb-promo-cam', new Vector3(-2.3, 1.8, 7.6), scene);
+  camera.minZ = 0.2;
+  camera.maxZ = 340;
+
+  const courseMgr = new CourseManager(scene, true);
+  const robot = new RobotCharacter(scene, courseMgr.shadowGen);
+
+  const worldIdx = shot === 'hero' ? 0 : shot - 1;
+  const world = MATH_WORLDS[worldIdx] ?? MATH_WORLDS[0];
+  const level = MATH_LEVELS.find((l) => l.worldId === world.id) ?? MATH_LEVELS[0];
+  const bossLevel = shot === 6 ? MATH_LEVELS[29] ?? level : level;
+
+  courseMgr.buildWorld(world, bossLevel);
+
+  const sampleQuestion = {
+    id: 'promo-q',
+    key: 'promo-q',
+    topic: 'addition' as const,
+    difficulty: 1 as const,
+    difficultyLabel: 'Beginner' as const,
+    prompt: '12 + 16 = ?',
+    answer: '28',
+    choices: ['18', '28', '38'] as [string, string, string],
+    correctIndex: 1 as 0 | 1 | 2,
+    explanation: '',
+    challengeType: 'Gate',
+    isBonus: shot === 3 || shot === 5,
+    isBoss: shot === 6,
+  };
+
+  // Distinct camera compositions & moods using real game assets
+  let robotPos = new Vector3(-0.35, 0, 12);
+  let robotYaw = 0;
+  let poseAnim = 'run';
+  let poseFrame = 12;
+  let gateZ = 34;
+
+  if (shot === 'hero') {
+    courseMgr.applyMood([0.06, 0.11, 0.21], [1.0, 0.88, 0.74], [0.68, 0.82, 1.0], 1.65, [0.4, 0.65, 1.0], 0.0072);
+    camera.position.set(2.35, 1.85, 7.6);
+    camera.setTarget(new Vector3(-0.35, 1.95, 29));
+    camera.fov = 0.78;
+    robotPos = new Vector3(-0.55, 0, 12.6);
+    poseAnim = 'run';
+    poseFrame = 14;
+    gateZ = 34;
+  } else if (shot === 1) {
+    // World 01: Copper Foundry — warm amber-copper foundry illumination
+    courseMgr.applyMood([0.24, 0.1, 0.04], [1.0, 0.72, 0.42], [0.95, 0.56, 0.32], 1.75, [1.0, 0.48, 0.22], 0.0095);
+    camera.position.set(2.55, 1.75, 8.0);
+    camera.setTarget(new Vector3(-0.2, 2.0, 28));
+    camera.fov = 0.8;
+    robotPos = new Vector3(0.35, 0, 12.5);
+    poseAnim = 'run';
+    poseFrame = 28;
+    gateZ = 34;
+  } else if (shot === 2) {
+    // World 02: Obsidian Rails — cool twilight cobalt-blue & steel skyway
+    courseMgr.applyMood([0.04, 0.095, 0.22], [0.76, 0.88, 1.0], [0.55, 0.76, 1.0], 1.55, [0.28, 0.58, 1.0], 0.0085);
+    camera.position.set(4.5, 4.9, 3.6);
+    camera.setTarget(new Vector3(-0.4, 1.7, 30));
+    camera.fov = 0.84;
+    robotPos = new Vector3(0, 0, 13.0);
+    poseAnim = 'run';
+    poseFrame = 8;
+    gateZ = 38;
+  } else if (shot === 3) {
+    // World 03: Forge Matrix — vibrant electric teal & copper leap over barrier
+    courseMgr.applyMood([0.03, 0.16, 0.19], [0.85, 0.98, 1.0], [0.35, 0.92, 0.95], 1.6, [0.18, 0.85, 0.88], 0.0088);
+    camera.position.set(-3.1, 1.35, 9.2);
+    camera.setTarget(new Vector3(0.4, 2.25, 29));
+    camera.fov = 0.82;
+    robotPos = new Vector3(-0.25, 0.95, 13.5);
+    poseAnim = 'run';
+    poseFrame = 22;
+    gateZ = 34;
+  } else if (shot === 4) {
+    // World 04: Bronze Citadel — monumental warm bronze & golden haze
+    courseMgr.applyMood([0.2, 0.13, 0.05], [1.0, 0.82, 0.48], [0.92, 0.68, 0.36], 1.7, [0.95, 0.62, 0.24], 0.009);
+    camera.position.set(0.0, 2.45, 5.2);
+    camera.setTarget(new Vector3(0, 2.75, 32));
+    camera.fov = 0.78;
+    robotPos = new Vector3(0, 0, 11.8);
+    poseAnim = 'run';
+    poseFrame = 18;
+    gateZ = 35;
+  } else if (shot === 5) {
+    // World 05: Orbital Crucible — deep violet-indigo orbital space + ringed planet
+    courseMgr.applyMood([0.07, 0.055, 0.19], [0.82, 0.88, 1.0], [0.62, 0.56, 0.98], 1.55, [0.46, 0.38, 0.95], 0.0068);
+    camera.position.set(3.2, 1.85, 6.8);
+    camera.setTarget(new Vector3(-4.5, 4.8, 44));
+    camera.fov = 0.88;
+    robotPos = new Vector3(0.5, 0, 12.2);
+    robotYaw = -0.12;
+    poseAnim = 'run';
+    poseFrame = 32;
+    gateZ = 36;
+  } else {
+    // World 06: Apex Sanctum — crimson-gold final boss sanctum with floating Boss Core
+    courseMgr.applyMood([0.19, 0.04, 0.09], [1.0, 0.75, 0.58], [0.92, 0.38, 0.52], 1.72, [0.9, 0.24, 0.42], 0.0085);
+    camera.position.set(-2.35, 2.15, 7.2);
+    camera.setTarget(new Vector3(0, 3.65, 36));
+    camera.fov = 0.86;
+    robotPos = new Vector3(-0.3, 0, 12.4);
+    poseAnim = 'run';
+    poseFrame = 12;
+    gateZ = 35;
+  }
+
+  courseMgr.showChallengeGate(sampleQuestion, gateZ, true);
+  await robot.whenModelReady();
+  robot.updateVisual(0.016, robotPos, 0, 18, robotPos.y === 0, 0, undefined, robotYaw);
+  robot.freezePose(poseAnim, poseFrame);
+  courseMgr.update(0.016, 1.4, robotPos.z);
+
+  await scene.whenReadyAsync();
+  // Warm up 12 frames so HDRI prefilter, shadows, and skeletal pose settle cleanly
+  for (let f = 0; f < 12; f++) {
+    await new Promise((r) => setTimeout(r, 40));
+    scene.render();
+  }
+
+  return () => {
+    robot.dispose();
+    courseMgr.dispose();
+    scene.dispose();
+    engine.dispose();
+  };
 }

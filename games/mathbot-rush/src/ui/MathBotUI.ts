@@ -149,7 +149,15 @@ const HUD_STYLES = `
     .mb-q-card { padding: 8px 14px !important; min-width: 0 !important; width: 100% !important; }
     .mb-choice-btn { min-width: 88px !important; padding: 8px 12px !important; font-size: 15px !important; }
     .mb-menu-dock { padding: 10px !important; gap: 8px !important; }
+    .mb-br-hud { right: 8px !important; bottom: 52px !important; padding: 7px 10px !important; min-width: 118px !important; }
+    .mb-br-stack { right: 8px !important; bottom: 52px !important; max-width: 185px !important; }
+    .mb-br-score { font-size: 16px !important; }
   }
+  @keyframes mbTimerPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+  }
+  .mb-timer-pulse { animation: mbTimerPulse 0.55s ease-in-out infinite; }
 `;
 
 export class MathBotUI {
@@ -169,6 +177,11 @@ export class MathBotUI {
   private scoreEl: HTMLElement | null = null;
   private coinsEl: HTMLElement | null = null;
   private comboEl: HTMLElement | null = null;
+  private brScoreEl: HTMLElement | null = null;
+  private brSpeedEl: HTMLElement | null = null;
+  private brCoinsEl: HTMLElement | null = null;
+  private brComboEl: HTMLElement | null = null;
+  private lastHudScore = 0;
   private modeTimerEl: HTMLElement | null = null;
   private bossPillEl: HTMLElement | null = null;
   private questionCardEl: HTMLElement | null = null;
@@ -187,6 +200,7 @@ export class MathBotUI {
   private lastQuestionKey = '';
   private lastPhase = '';
   private lastRewardId = -1;
+  private lastNotifKey = '';
 
   constructor(private container: HTMLElement, private cb: MathBotUICallbacks) {
     injectGameUiKitStyles();
@@ -570,11 +584,12 @@ export class MathBotUI {
   }
 
   private renderSettingsOverlay(progress: PlayerProgressState, settings: MathSettings, onClose: () => void): void {
-    const timerOpts: Array<{ v: 0 | 3 | 5 | 6 | 8 | 10 | 12; label: string }> = [
+    const timerOpts: Array<{ v: 0 | 3 | 5 | 6 | 7 | 8 | 10 | 12; label: string }> = [
       { v: 0, label: 'Auto by Level Tier (3s–10s)' },
       { v: 3, label: '3 Seconds (Expert)' },
       { v: 5, label: '5 Seconds (Advanced)' },
       { v: 6, label: '6 Seconds (Intermediate)' },
+      { v: 7, label: '7 Seconds (Standard)' },
       { v: 8, label: '8 Seconds (Beginner)' },
       { v: 10, label: '10 Seconds (Relaxed)' },
       { v: 12, label: '12 Seconds (Extended)' },
@@ -726,12 +741,9 @@ export class MathBotUI {
           </div>
         </div>
 
-        <!-- Middle Floating Feedback (compact, never obscures portals) -->
-        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;">
+        <!-- Center Countdown Only (never cover robot or track with event messages) -->
+        <div style="display:flex;flex-direction:column;align-items:center;pointer-events:none;">
           <div data-hud="countdown" style="display:none;font-size:clamp(34px,5vw,52px);font-weight:900;letter-spacing:0.08em;color:#E6A23C;text-shadow:0 6px 24px rgba(0,0,0,0.85);"></div>
-          <div data-hud="reward" class="mb-pop-anim mb-panel" style="display:none;padding:5px 14px;border-radius:999px;border-color:#A75A32;color:#F5F2EF;font-size:12px;font-weight:900;"></div>
-          <div data-hud="feedback" class="mb-pop-anim" style="display:none;padding:6px 15px;border-radius:999px;font-size:12px;font-weight:900;letter-spacing:0.05em;"></div>
-          <div data-hud="explain" class="mb-pop-anim mb-panel" style="display:none;max-width:460px;padding:7px 14px;border-radius:12px;border-color:rgba(167,90,50,0.42);color:#F5F2EF;font-size:12px;font-weight:700;text-align:center;"></div>
         </div>
 
         <!-- Minimal Bottom Controls -->
@@ -760,6 +772,33 @@ export class MathBotUI {
             <button data-steer="1" class="mb-dock-btn mb-panel" aria-label="Steer Right" style="padding:7px 13px;border-radius:999px;color:#F5F2EF;font-size:12px;font-weight:900;">&#9654;</button>
           </div>
         </div>
+
+        <!-- PERMANENT BOTTOM-RIGHT TELEMETRY & NOTIFICATION STACK -->
+        <div class="mb-br-stack" style="position:absolute;right:16px;bottom:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:250px;pointer-events:none;">
+          <div data-hud="feedback" class="mb-panel" style="display:none;padding:6px 12px;border-radius:10px;border-color:rgba(167,90,50,0.55);color:#F5F2EF;font-size:11px;font-weight:800;letter-spacing:0.03em;text-align:right;box-shadow:0 8px 20px rgba(0,0,0,0.5);"></div>
+          <div data-hud="reward" class="mb-panel" style="display:none;padding:4px 10px;border-radius:999px;border-color:rgba(41,213,197,0.45);color:#29D5C5;font-size:11px;font-weight:900;text-align:right;"></div>
+          <div data-hud="explain" class="mb-panel" style="display:none;padding:5px 10px;border-radius:10px;border-color:rgba(230,162,60,0.38);color:#A49B93;font-size:10px;font-weight:700;line-height:1.3;text-align:right;"></div>
+
+          <div data-hud="br-panel" class="mb-br-hud mb-panel" style="min-width:162px;padding:10px 14px;border-radius:14px;border-color:rgba(167,90,50,0.48);box-shadow:0 12px 28px rgba(0,0,0,0.55),inset 0 1px 0 rgba(255,255,255,0.06);display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:end;width:100%;">
+            <div>
+              <div style="font-size:9px;font-weight:900;letter-spacing:0.16em;color:#A49B93;text-transform:uppercase;">SCORE</div>
+              <div data-hud="br-score" class="mb-br-score" style="font-size:21px;font-weight:900;line-height:1.1;color:#E6A23C;font-variant-numeric:tabular-nums;">0</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:9px;font-weight:900;letter-spacing:0.14em;color:#29D5C5;text-transform:uppercase;">SPEED</div>
+              <div data-hud="br-speed" style="font-size:15px;font-weight:900;line-height:1.15;color:#29D5C5;font-variant-numeric:tabular-nums;">35 km/h</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span style="width:7px;height:7px;border-radius:999px;background:#E6A23C;display:inline-block;"></span>
+              <span style="font-size:10px;font-weight:800;color:#A49B93;">COINS</span>
+              <span data-hud="br-coins" style="font-size:12px;font-weight:900;color:#E6A23C;font-variant-numeric:tabular-nums;">0</span>
+            </div>
+            <div style="text-align:right;">
+              <span style="font-size:10px;font-weight:800;color:#A49B93;margin-right:4px;">COMBO</span>
+              <span data-hud="br-combo" style="font-size:13px;font-weight:900;color:#A75A32;">x1</span>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 
@@ -770,6 +809,11 @@ export class MathBotUI {
     this.scoreEl = this.root.querySelector('[data-hud="score"]');
     this.coinsEl = this.root.querySelector('[data-hud="coins"]');
     this.comboEl = this.root.querySelector('[data-hud="combo"]');
+    this.brScoreEl = this.root.querySelector('[data-hud="br-score"]');
+    this.brSpeedEl = this.root.querySelector('[data-hud="br-speed"]');
+    this.brCoinsEl = this.root.querySelector('[data-hud="br-coins"]');
+    this.brComboEl = this.root.querySelector('[data-hud="br-combo"]');
+    this.lastHudScore = snap.score;
     this.modeTimerEl = this.root.querySelector('[data-hud="mode-timer"]');
     this.questionCardEl = this.root.querySelector('[data-hud="qcard"]');
     this.questionTagEl = this.root.querySelector('[data-hud="qtag"]');
@@ -845,6 +889,22 @@ export class MathBotUI {
     if (this.comboEl) {
       this.comboEl.textContent = snap.combo > 1 ? `x${snap.multiplier}` : 'x1';
     }
+    if (this.brScoreEl) {
+      this.brScoreEl.textContent = snap.score.toLocaleString();
+      if (snap.score > this.lastHudScore) {
+        gsap.fromTo(this.brScoreEl, { scale: 1.16, color: '#29D5C5' }, { scale: 1, color: '#F5F2EF', duration: 0.28, ease: 'power2.out' });
+      }
+      this.lastHudScore = snap.score;
+    }
+    if (this.brSpeedEl) {
+      const kmh = Math.max(24, Math.round(snap.speedMps * 2.2));
+      this.brSpeedEl.textContent = `${kmh} km/h`;
+    }
+    if (this.brCoinsEl) this.brCoinsEl.textContent = String(snap.coins);
+    if (this.brComboEl) {
+      this.brComboEl.textContent = snap.combo > 1 ? `x${snap.multiplier}` : 'x1';
+      this.brComboEl.style.color = snap.multiplier >= 3 ? '#29D5C5' : '#A75A32';
+    }
     if (this.qProgressEl) this.qProgressEl.textContent = `${snap.questionIndex}/${snap.questionTotal}`;
 
     if (this.bossPillEl) {
@@ -894,11 +954,19 @@ export class MathBotUI {
         const limit = Math.max(1, snap.questionTimeLimitSec);
         const rem = Math.max(0, snap.questionTimeRemainingSec);
         barFrac = Math.min(1, rem / limit);
-        barColor = rem <= 2.5 ? '#6E3218' : rem <= 4.5 ? '#8B4525' : '#A75A32';
+        barColor = rem <= 2.2 ? '#E6A23C' : rem <= 4.0 ? '#A75A32' : '#29D5C5';
         this.ringCircleEl.style.strokeDashoffset = String(circ * (1 - barFrac));
         this.ringCircleEl.style.stroke = barColor;
         this.ringTextEl.textContent = `${Math.ceil(rem)}s`;
+        this.ringTextEl.style.color = rem <= 2.2 ? '#E6A23C' : '#F5F2EF';
+        if (rem <= 2.2) {
+          this.ringTextEl.classList.add('mb-timer-pulse');
+        } else {
+          this.ringTextEl.classList.remove('mb-timer-pulse');
+        }
       } else if (snap.phase === 'running') {
+        this.ringTextEl.classList.remove('mb-timer-pulse');
+        this.ringTextEl.style.color = '#F5F2EF';
         const rem = Math.max(0, snap.nextChallengeInSec);
         barFrac = Math.min(1, rem / NEXT_CHALLENGE_INTERVAL_SEC);
         barColor = '#8B4525';
@@ -973,18 +1041,37 @@ export class MathBotUI {
 
     if (this.feedbackBadgeEl) {
       if (snap.feedbackBanner) {
+        const nKey = `${snap.feedbackBanner.kind}:${snap.feedbackBanner.text}`;
         this.feedbackBadgeEl.style.display = 'block';
-        this.feedbackBadgeEl.textContent = snap.feedbackBanner.text;
+        const icon =
+          snap.feedbackBanner.kind === 'good'
+            ? '✓'
+            : snap.feedbackBanner.kind === 'bonus'
+              ? '⚡'
+              : snap.feedbackBanner.kind === 'timeout'
+                ? '⏱'
+                : '✕';
+        this.feedbackBadgeEl.textContent = `${icon} ${snap.feedbackBanner.text}`;
         this.feedbackBadgeEl.style.color = '#F5F2EF';
-        this.feedbackBadgeEl.style.border = '1px solid #A75A32';
+        this.feedbackBadgeEl.style.borderColor =
+          snap.feedbackBanner.kind === 'good'
+            ? 'rgba(41,213,197,0.65)'
+            : snap.feedbackBanner.kind === 'timeout' || snap.feedbackBanner.kind === 'bad'
+              ? 'rgba(230,162,60,0.68)'
+              : 'rgba(167,90,50,0.68)';
         this.feedbackBadgeEl.style.background =
           snap.feedbackBanner.kind === 'bad' || snap.feedbackBanner.kind === 'timeout'
-            ? '#321509'
-            : snap.feedbackBanner.kind === 'bonus'
-              ? '#8B4525'
-              : '#6E3218';
+            ? 'rgba(50, 21, 9, 0.92)'
+            : snap.feedbackBanner.kind === 'good'
+              ? 'rgba(14, 34, 38, 0.92)'
+              : 'rgba(20, 18, 16, 0.92)';
+        if (nKey !== this.lastNotifKey) {
+          this.lastNotifKey = nKey;
+          gsap.fromTo(this.feedbackBadgeEl, { x: 16, opacity: 0 }, { x: 0, opacity: 1, duration: 0.22, ease: 'power2.out' });
+        }
       } else {
         this.feedbackBadgeEl.style.display = 'none';
+        this.lastNotifKey = '';
       }
     }
 
@@ -1001,6 +1088,7 @@ export class MathBotUI {
       if (snap.rewardPopup) {
         if (snap.rewardPopup.id !== this.lastRewardId) {
           this.lastRewardId = snap.rewardPopup.id;
+          gsap.fromTo(this.rewardFloatEl, { x: 14, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2, ease: 'power2.out' });
         }
         this.rewardFloatEl.style.display = 'block';
         this.rewardFloatEl.textContent = snap.rewardPopup.text;

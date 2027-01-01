@@ -14,6 +14,7 @@ import {
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
+import '@babylonjs/core/Animations/animatable';
 import '@babylonjs/loaders/glTF';
 import { ROBOT_SKINS } from '../config/levels.js';
 import type { RobotAnimationState, RobotSkinSpec } from '../types.js';
@@ -32,6 +33,10 @@ export class RobotCharacter {
   public readonly root: TransformNode;
   private modelPivot: TransformNode;
   private loadedMeshes: AbstractMesh[] = [];
+  private loadedSkeletons: number = 0;
+  private loadedBoneCount: number = 0;
+  private modelLoaded = false;
+  private readyPromise: Promise<void> = Promise.resolve();
   private animGroups = new Map<string, AnimationGroup>();
   private activeGroup: AnimationGroup | null = null;
   private boneNodes = new Map<string, TransformNode>();
@@ -48,6 +53,7 @@ export class RobotCharacter {
   private footstepAccum = 0;
   private lastFootstepHalf = 0;
   private collectPulseTimer = 0;
+  private landSquashTimer = 0;
   private state: RobotAnimationState = 'idle';
   private stateTimer = 0;
   private currentSkin: RobotSkinSpec = ROBOT_SKINS[0];
@@ -104,9 +110,26 @@ export class RobotCharacter {
       Boolean((scene.getEngine() as { isWebGPU?: boolean }).isWebGPU);
 
     if (hasGl && typeof window !== 'undefined') {
-      void this.loadSkeletalGlb();
+      this.readyPromise = this.loadSkeletalGlb();
     }
     this.applySkin(this.currentSkin);
+  }
+
+  public whenModelReady(): Promise<void> {
+    return this.readyPromise;
+  }
+
+  public freezePose(animName: string, frame: number): void {
+    const ag = this.animGroups.get(animName.toLowerCase()) ?? this.animGroups.get('run') ?? null;
+    if (!ag) return;
+    for (const g of this.animGroups.values()) {
+      if (g !== ag) g.stop();
+    }
+    ag.reset();
+    ag.start(true, 1.0, ag.from, ag.to, false);
+    ag.goToFrame(frame);
+    ag.pause();
+    this.activeGroup = ag;
   }
 
   private async loadSkeletalGlb(): Promise<void> {
@@ -118,6 +141,9 @@ export class RobotCharacter {
         return;
       }
 
+      this.modelLoaded = true;
+      this.loadedSkeletons = res.skeletons.length;
+      this.loadedBoneCount = res.skeletons.reduce((sum, s) => sum + s.bones.length, 0);
       this.loadedMeshes = res.meshes;
       for (const m of res.meshes) {
         if (!m.parent) {
@@ -207,27 +233,88 @@ export class RobotCharacter {
 
   private pickAnimForState(st: RobotAnimationState): { name: string; loop: boolean; speed: number } {
     if (st === 'running' || st === 'lane_change' || st === 'collecting' || st === 'thinking') {
-      return { name: 'run', loop: true, speed: 1.65 };
+      return { name: 'run', loop: true, speed: 1.04 };
     }
     if (st === 'sprinting' || st === 'correct') {
-      return { name: 'run', loop: true, speed: 2.15 };
+      return { name: 'run', loop: true, speed: 1.22 };
     }
     if (st === 'walking') {
-      return { name: 'walk', loop: true, speed: 1.2 };
+      return { name: 'walk', loop: true, speed: 1.0 };
     }
     if (st === 'sliding') {
       return { name: 'sneak_pose', loop: true, speed: 1.0 };
     }
     if (st === 'jumping' || st === 'landing') {
-      return { name: 'run', loop: true, speed: 0.42 };
+      return { name: 'run', loop: true, speed: st === 'landing' ? 0.55 : 0.32 };
     }
     if (st === 'celebrating' || st === 'winning') {
-      return { name: 'agree', loop: true, speed: 1.2 };
+      return { name: 'agree', loop: true, speed: 1.1 };
     }
     if (st === 'wrong' || st === 'losing') {
       return { name: 'sad_pose', loop: true, speed: 1.0 };
     }
     return { name: 'idle', loop: true, speed: 1.0 };
+  }
+
+  public getAnimDebugInfo(): {
+    modelLoaded: boolean;
+    skeletonCount: number;
+    boneCount: number;
+    animationGroupCount: number;
+    animationGroupNames: string[];
+    runningGroupFound: boolean;
+    runningGroupPlaying: boolean;
+    runningGroupWeight: number;
+    runningGroupFrom: number;
+    runningGroupTo: number;
+    runningGroupCurrentFrame: number;
+    targetedAnimationCount: number;
+    visibleRobotMeshCount: number;
+    state: string;
+    activeAnim: string | null;
+    leftLegQuat: number[] | null;
+    rightArmQuat: number[] | null;
+    sceneAnimateBody: string;
+    pendingDataCount: number;
+    activeAnimatablesCount: number;
+    animationTime: number;
+  } {
+    const runGroup = this.animGroups.get('run') ?? null;
+    const firstAnim = runGroup?.animatables?.[0] ?? this.activeGroup?.animatables?.[0];
+    const leftLeg = this.boneNodes.get('mixamorig:LeftUpLeg');
+    const rightArm = this.boneNodes.get('mixamorig:RightArm');
+    const qToArr = (q?: Quaternion | null) =>
+      q ? [Number(q.x.toFixed(4)), Number(q.y.toFixed(4)), Number(q.z.toFixed(4)), Number(q.w.toFixed(4))] : null;
+
+    const sAny = this.scene as unknown as {
+      _animate?: () => void;
+      _pendingData?: unknown[];
+      _activeAnimatables?: unknown[];
+      _animationTime?: number;
+    };
+    return {
+      modelLoaded: this.modelLoaded,
+      skeletonCount: this.loadedSkeletons,
+      boneCount: this.loadedBoneCount,
+      animationGroupCount: this.animGroups.size,
+      animationGroupNames: Array.from(this.animGroups.keys()),
+      runningGroupFound: Boolean(runGroup),
+      runningGroupPlaying: Boolean(runGroup?.isPlaying),
+      runningGroupWeight: runGroup?.weight ?? -1,
+      runningGroupFrom: runGroup?.from ?? 0,
+      runningGroupTo: runGroup?.to ?? 0,
+      runningGroupCurrentFrame: firstAnim ? Number(firstAnim.masterFrame.toFixed(4)) : -1,
+      targetedAnimationCount: runGroup?.targetedAnimations?.length ?? 0,
+      visibleRobotMeshCount: this.loadedMeshes.filter((m) => m.isVisible && m.getTotalVertices() > 0).length,
+      state: this.state,
+      activeAnim: this.activeGroup?.name ?? null,
+      leftLegQuat: qToArr(leftLeg?.rotationQuaternion),
+      rightArmQuat: qToArr(rightArm?.rotationQuaternion),
+      sceneAnimateBody: String(sAny._animate ?? '').replace(/\s+/g, ' ').slice(0, 90),
+      pendingDataCount: sAny._pendingData?.length ?? -1,
+      activeAnimatablesCount: sAny._activeAnimatables?.length ?? -1,
+      animationTime: Number((sAny._animationTime ?? -1).toFixed(2)),
+    };
   }
 
   private playSkeletalState(st: RobotAnimationState): void {
@@ -311,11 +398,16 @@ export class RobotCharacter {
     if (!grounded && this.state !== 'sliding' && this.state !== 'jumping') {
       this.setAnimationState('jumping', 0.5);
     } else if (grounded && this.state === 'jumping') {
-      this.setAnimationState('landing', 0.14);
+      this.landSquashTimer = 0.18;
+      this.setAnimationState('landing', 0.16);
     } else if (grounded && forwardSpeed >= 24 && (this.state === 'idle' || this.state === 'running')) {
       this.setAnimationState('sprinting');
     } else if (grounded && forwardSpeed > 1 && forwardSpeed < 24 && (this.state === 'idle' || this.state === 'sprinting')) {
       this.setAnimationState('running');
+    }
+
+    if (this.landSquashTimer > 0) {
+      this.landSquashTimer = Math.max(0, this.landSquashTimer - safeDt);
     }
 
     this.root.position.copyFrom(worldPos);
@@ -334,17 +426,21 @@ export class RobotCharacter {
       this.auraLight.intensity = this.state === 'correct' || this.state === 'celebrating' ? 1.15 : 0.75;
     }
 
-    // Smooth sliding crouch offset
-    const targetPivotY = this.state === 'sliding' ? -0.36 : 0;
-    this.modelPivot.position.y = damp(this.modelPivot.position.y, targetPivotY, 16, safeDt);
+    // Smooth sliding crouch & landing impact squash offset
+    const squashOffset = this.landSquashTimer > 0 ? -Math.sin((this.landSquashTimer / 0.18) * Math.PI) * 0.18 : 0;
+    const targetPivotY = (this.state === 'sliding' ? -0.38 : 0) + squashOffset;
+    this.modelPivot.position.y = damp(this.modelPivot.position.y, targetPivotY, 18, safeDt);
 
-    const bankRoll = Math.max(-0.26, Math.min(0.26, -lateralVel * 0.026));
+    const bankRoll = Math.max(-0.18, Math.min(0.18, -lateralVel * 0.018));
+    const fallingPitch = !grounded && vy < -1.5 ? 0.14 : 0;
     const speedPitch =
       this.state === 'sliding'
-        ? -0.52
-        : this.state === 'running' || this.state === 'sprinting' || this.state === 'correct'
-          ? Math.min(0.16, 0.08 + forwardSpeed * 0.003)
-          : 0;
+        ? -0.48
+        : !grounded
+          ? fallingPitch
+          : this.state === 'running' || this.state === 'sprinting' || this.state === 'correct'
+            ? Math.min(0.11, 0.05 + forwardSpeed * 0.002)
+            : 0;
 
     if (!this.root.rotationQuaternion) {
       this.root.rotationQuaternion = Quaternion.Identity();
@@ -353,7 +449,7 @@ export class RobotCharacter {
     Quaternion.SlerpToRef(this.root.rotationQuaternion, targetRot, Math.min(1, safeDt * 12), this.root.rotationQuaternion);
 
     if (forwardSpeed > 0.4) {
-      const cadenceHz = Math.min(2.2, Math.max(1.38, 1.38 + (forwardSpeed - 14) * 0.05));
+      const cadenceHz = Math.min(2.0, Math.max(1.35, 1.35 + (forwardSpeed - 14) * 0.035));
       this.footstepAccum = (this.footstepAccum + Math.PI * 2 * cadenceHz * safeDt) % (Math.PI * 2);
       const halfIdx = this.footstepAccum < Math.PI ? 0 : 1;
       if (grounded && forwardSpeed > 2.5 && halfIdx !== this.lastFootstepHalf) {
@@ -363,7 +459,11 @@ export class RobotCharacter {
     }
 
     if (this.activeGroup && (this.state === 'running' || this.state === 'sprinting')) {
-      this.activeGroup.speedRatio = Math.min(2.65, Math.max(1.45, forwardSpeed / 9.2));
+      // Natural athletic stride cadence synchronized cleanly with 0.70s Xbot run clip (avoid 2x fast-forward look)
+      this.activeGroup.speedRatio = Math.min(1.32, Math.max(0.98, 0.92 + (forwardSpeed - 14) * 0.024));
+    }
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __mbAnimDebug?: unknown }).__mbAnimDebug = this.getAnimDebugInfo();
     }
   }
 

@@ -113,7 +113,7 @@ export class MathRunnerSimulation {
     public readonly coins: SimCoin[] = [],
     public readonly barriers: SimBarrier[] = [],
     public readonly bossQueue: MathQuestion[] = [],
-    answerTimerOverrideSec: 0 | 3 | 5 | 6 | 8 | 10 | 12 = 0,
+    answerTimerOverrideSec: 0 | 3 | 5 | 6 | 7 | 8 | 10 | 12 = 0,
     initialCooldownSec = 1.6
   ) {
     this.speed = level.baseSpeed;

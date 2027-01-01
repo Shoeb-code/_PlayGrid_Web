@@ -241,7 +241,7 @@ export const CORE_GAME_REGISTRY: GameRegistryEntry[] = [
     instructions:
       'Click any 3D answer portal or press 1/2/3 to lock your answer before the ring timer expires. Use A/D and Space while exploring skybridges between arenas.',
     thumbnail: '/thumbnails/mathbot-rush-3d.webp',
-    bannerImage: '/thumbnails/mathbot-rush-3d.webp',
+    bannerImage: '/images/games/mathbot-rush-3d/hero-thumbnail.webp',
     engine: 'babylonjs',
     gameType: '3d',
     playerMode: 'singleplayer',

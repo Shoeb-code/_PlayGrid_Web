@@ -36,7 +36,7 @@ export function createDefaultSettings(): MathSettings {
     musicVolume: 0.35,
     graphicsQuality: 'high',
     showHintsInPractice: true,
-    answerTimerOverrideSec: 0,
+    answerTimerOverrideSec: 7,
   };
 }
 

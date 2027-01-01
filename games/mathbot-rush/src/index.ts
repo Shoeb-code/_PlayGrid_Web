@@ -719,8 +719,8 @@ export class MathBotRush3DGame implements GameInstance {
         const isTimeout = ev.type === 'unanswered_timeout';
         this.showBanner(
           isTimeout
-            ? `Time Expired — Correct Answer: ${ev.question?.answer ?? ''}`
-            : `Not Quite — Correct Answer: ${ev.question?.answer ?? ''}`,
+            ? `Time expired · Ans: ${ev.question?.answer ?? ''}`
+            : `Incorrect · Ans: ${ev.question?.answer ?? ''}`,
           isTimeout ? 'timeout' : 'bad'
         );
         if (ev.question?.explanation) {
@@ -757,6 +757,7 @@ export class MathBotRush3DGame implements GameInstance {
       } else if (ev.type === 'coin') {
         this.audio.playCoin(Boolean(ev.isCrystal));
         this.robot?.triggerCollectPulse();
+        this.showReward(ev.isCrystal ? '+15 PTS · Energy collected' : '+10 PTS · +1 C');
         const world = getWorldForLevel(this.activeLevel.id);
         this.courseMgr.spawnBurst(
           new Vector3(this.sim.x, this.sim.y + 0.5, this.sim.z + 0.6),
@@ -769,9 +770,10 @@ export class MathBotRush3DGame implements GameInstance {
         this.robot?.setAnimationState('landing', 0.14);
       } else if (ev.type === 'barrier') {
         this.audio.playWrong();
-        this.triggerCameraShake(0.36, 0.36);
+        this.triggerCameraShake(0.32, 0.34);
+        this.courseMgr.spawnBurst(new Vector3(this.sim.x, this.sim.y + 0.6, this.sim.z + 0.5), new Color3(0.98, 0.42, 0.14), 18);
         this.robot?.setAnimationState('wrong', 0.55);
-        this.showBanner('Energy Barrier Hit! Jump with Space', 'bad');
+        this.showBanner('Collision detected', 'bad');
       } else if (ev.type === 'finish' || ev.type === 'mode_timeout') {
         this.finishRun();
       }

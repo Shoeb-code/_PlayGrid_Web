@@ -30,7 +30,7 @@ export function getLevelDifficultyForId(levelId: number): { label: DifficultyLab
 
 export function resolveQuestionTimeSec(
   level: MathLevelConfig,
-  overrideSec: 0 | 3 | 5 | 6 | 8 | 10 | 12 = 0
+  overrideSec: 0 | 3 | 5 | 6 | 7 | 8 | 10 | 12 = 0
 ): number {
   const raw = overrideSec > 0 ? overrideSec : level.questionTimeSec;
   return Math.max(MIN_QUESTION_TIME_SEC, raw);

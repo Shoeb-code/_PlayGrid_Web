@@ -120,7 +120,7 @@ export interface MathSettings {
   musicVolume: number;
   graphicsQuality: 'low' | 'medium' | 'high';
   showHintsInPractice: boolean;
-  answerTimerOverrideSec: 0 | 3 | 5 | 6 | 8 | 10 | 12; // 0 = Auto per level tier (3s–10s)
+  answerTimerOverrideSec: 0 | 3 | 5 | 6 | 7 | 8 | 10 | 12; // 0 = Auto per level tier (3s–10s), default 7s
 }
 
 export interface LevelProgressRecord {

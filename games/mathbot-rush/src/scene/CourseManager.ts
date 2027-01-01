@@ -273,7 +273,10 @@ export class CourseManager {
     this.disposableMats = [];
     this.disposableTex.forEach((t) => t.dispose());
     this.disposableTex = [];
-    this.disposableTextures.forEach((t) => t.dispose());
+    this.disposableTextures.forEach((t) => {
+      (this.scene as unknown as { _removePendingData?: (d: unknown) => void })._removePendingData?.(t);
+      t.dispose();
+    });
     this.disposableTextures = [];
     if (this.postPipeline) {
       this.postPipeline.dispose();
@@ -365,10 +368,10 @@ export class CourseManager {
     const tex = new DynamicTexture('mb-skydome-tex', { width: 64, height: 256 }, this.scene, false);
     const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#09111E');
-    grad.addColorStop(0.45, '#132035');
-    grad.addColorStop(0.75, '#2A2022');
-    grad.addColorStop(1, '#0D131D');
+    grad.addColorStop(0, '#050B16');
+    grad.addColorStop(0.45, '#0B182C');
+    grad.addColorStop(0.76, '#17253B');
+    grad.addColorStop(1, '#09111E');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 256);
     void world;
@@ -395,10 +398,11 @@ export class CourseManager {
 
     const hasGl = !this.scene.getEngine().name.toLowerCase().includes('null');
     if (hasGl && typeof window !== 'undefined') {
-      const hdrTex = new HDRCubeTexture('/mathbot-rush/hdr/environment.hdr', this.scene, 128, false, true, false, true);
-      this.scene.environmentTexture = hdrTex;
-      this.scene.environmentIntensity = 0.95;
-      this.disposableTextures.push(hdrTex);
+      if (!this.scene.environmentTexture) {
+        const hdrTex = new HDRCubeTexture('/mathbot-rush/hdr/environment.hdr', this.scene, 128, false, true, false, true);
+        this.scene.environmentTexture = hdrTex;
+        this.scene.environmentIntensity = 0.95;
+      }
 
       this.scene.imageProcessingConfiguration.toneMappingEnabled = true;
       this.scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -414,10 +418,10 @@ export class CourseManager {
       this.postPipeline = pipeline;
     }
 
-    this.scene.clearColor = new Color4(0.055, 0.08, 0.13, 1);
+    this.scene.clearColor = new Color4(0.035, 0.065, 0.12, 1);
     this.scene.fogMode = Scene.FOGMODE_EXP2;
-    this.scene.fogColor = new Color3(0.09, 0.13, 0.19);
-    this.scene.fogDensity = 0.0048;
+    this.scene.fogColor = new Color3(0.045, 0.085, 0.145);
+    this.scene.fogDensity = 0.0046;
 
     const accent = Color3.FromHexString(world.accentHex);
     const secondary = Color3.FromHexString(world.secondaryHex);
@@ -439,15 +443,15 @@ export class CourseManager {
 
       deckMat.albedoTexture = diffTex;
       deckMat.bumpTexture = norTex;
-      deckMat.bumpTexture.level = 0.65;
+      deckMat.bumpTexture.level = 0.78;
       deckMat.metallicTexture = roughTex;
       deckMat.useRoughnessFromMetallicTextureGreen = true;
-      deckMat.albedoColor = new Color3(0.14, 0.16, 0.20);
-      deckMat.metallic = 0.15;
-      deckMat.roughness = 0.36;
+      deckMat.albedoColor = new Color3(0.032, 0.038, 0.052);
+      deckMat.metallic = 0.25;
+      deckMat.roughness = 0.42;
       deckMat.clearCoat.isEnabled = true;
-      deckMat.clearCoat.intensity = 0.32;
-      deckMat.clearCoat.roughness = 0.16;
+      deckMat.clearCoat.intensity = 0.22;
+      deckMat.clearCoat.roughness = 0.22;
     } else {
       const trackTex = this.createTrackSurfaceTexture(world.accentHex, world.trackColor);
       deckMat.albedoTexture = trackTex;
@@ -565,12 +569,12 @@ export class CourseManager {
         for (let sz = -15; sz <= 15; sz += 6) {
           const stud = MeshBuilder.CreateBox(
             `mb-ck-stud-${i}-${lx}-${sz}`,
-            { width: 0.14, height: 0.055, depth: 0.42 },
+            { width: 0.14, height: 0.055, depth: 0.44 },
             this.scene
           );
           stud.position.set(lx, 0.03, sz);
           stud.parent = chunkRoot;
-          stud.material = railMat;
+          stud.material = Math.abs(sz) === 15 ? secMat : railMat;
           stud.isPickable = false;
           meshes.push(stud);
         }
@@ -637,33 +641,39 @@ export class CourseManager {
       meshes.forEach((m) => this.disposableMeshes.push(m));
       this.chunks.push({ z, root: chunkRoot, meshes });
 
-      if (i >= 1) {
+      if (i >= 2 && i % 3 === 2) {
         const laneX = PORTAL_X[(i % 3) as 0 | 1 | 2];
+        const spawnCrystal = i % 6 === 5;
         for (let c = 0; c < 3; c++) {
           coinSeq += 1;
-          const cz = z - 9 + c * 8;
-          const isCrystal = c === 2;
+          const cz = z - 3.2 + c * 3.2;
+          const isCrystal = spawnCrystal && c === 2;
           const cMesh = isCrystal
-            ? MeshBuilder.CreatePolyhedron(`mb-crys-${coinSeq}`, { type: 1, size: 0.48 }, this.scene)
-            : MeshBuilder.CreateCylinder(`mb-coin-${coinSeq}`, { height: 0.16, diameter: 0.82, tessellation: 18 }, this.scene);
+            ? MeshBuilder.CreatePolyhedron(`mb-crys-${coinSeq}`, { type: 1, size: 0.32 }, this.scene)
+            : MeshBuilder.CreateCylinder(`mb-coin-${coinSeq}`, { height: 0.08, diameter: 0.44, tessellation: 20 }, this.scene);
           if (!isCrystal) cMesh.rotation.x = Math.PI / 2;
-          cMesh.position.set(laneX, 1.05, cz);
+          cMesh.position.set(laneX, 0.72, cz);
           cMesh.parent = this.courseRoot;
           cMesh.material = isCrystal ? crystalMat : coinMat;
           this.disposableMeshes.push(cMesh);
-          this.coins.push({ id: coinSeq, x: laneX, y: 1.05, z: cz, isCrystal, collected: false, mesh: cMesh });
+          this.coins.push({ id: coinSeq, x: laneX, y: 0.72, z: cz, isCrystal, collected: false, mesh: cMesh });
         }
+      }
 
-        if (level.hasBarriers && i % 3 === 1) {
-          const bLane = ((i + 1) % 3) as 0 | 1 | 2;
-          const bx = PORTAL_X[bLane];
-          const bMesh = MeshBuilder.CreateBox(`mb-bar-${i}`, { width: 2.8, height: 0.82, depth: 0.36 }, this.scene);
-          bMesh.position.set(bx, 0.44, z + 6);
-          bMesh.parent = this.courseRoot;
-          bMesh.material = barrierMat;
-          this.disposableMeshes.push(bMesh);
-          this.barriers.push({ z: z + 6, lane: bLane, hit: false, mesh: bMesh });
-        }
+      if (level.hasBarriers && i >= 2 && i % 3 === 1) {
+        const bLane = ((i + 1) % 3) as 0 | 1 | 2;
+        const bx = PORTAL_X[bLane];
+        const isOverhead = i % 6 === 4;
+        const bMesh = MeshBuilder.CreateBox(
+          `mb-bar-${i}`,
+          isOverhead ? { width: 3.1, height: 0.65, depth: 0.45 } : { width: 2.75, height: 0.82, depth: 0.36 },
+          this.scene
+        );
+        bMesh.position.set(bx, isOverhead ? 2.05 : 0.44, z + 6);
+        bMesh.parent = this.courseRoot;
+        bMesh.material = barrierMat;
+        this.disposableMeshes.push(bMesh);
+        this.barriers.push({ z: z + 6, lane: bLane, hit: false, mesh: bMesh });
       }
     }
 
@@ -914,6 +924,24 @@ export class CourseManager {
             rib.isPickable = false;
             meshes.push(rib);
           }
+        }
+
+        // 3D protruding horizontal floor-slab spandrels for real architectural depth
+        const spandrelTemplate = MeshBuilder.CreateBox(
+          `mb-city-spandrel-tpl-${index}-${side}`,
+          { width: width + 0.7, height: 0.55, depth: width * 0.9 + 0.7 },
+          this.scene
+        );
+        spandrelTemplate.position.set(bx, baseFloorY + 14, 0);
+        spandrelTemplate.parent = parent;
+        spandrelTemplate.material = baseMat;
+        spandrelTemplate.isPickable = false;
+        meshes.push(spandrelTemplate);
+        for (let fy = 22; fy < height * 0.62; fy += 8) {
+          const sp = spandrelTemplate.createInstance(`mb-city-sp-${index}-${side}-${fy}`);
+          sp.position.set(bx, baseFloorY + 10 + fy, 0);
+          sp.parent = parent;
+          sp.isPickable = false;
         }
 
         // Rooftop communications spire & beacon
@@ -1369,7 +1397,27 @@ export class CourseManager {
     }
   }
 
-  public showChallengeGate(question: MathQuestion, gateWorldZ: number): void {
+  public applyMood(
+    fogRgb: [number, number, number],
+    sunDiffuse: [number, number, number],
+    hemiDiffuse: [number, number, number],
+    sunIntensity = 1.45,
+    skyEmissiveTint?: [number, number, number],
+    fogDensity = 0.0085
+  ): void {
+    this.scene.fogColor = new Color3(...fogRgb);
+    this.scene.fogDensity = fogDensity;
+    this.scene.clearColor = new Color4(fogRgb[0], fogRgb[1], fogRgb[2], 1);
+    if (this.skyDomeMesh && this.skyDomeMesh.material instanceof StandardMaterial && skyEmissiveTint) {
+      this.skyDomeMesh.material.emissiveColor = new Color3(...skyEmissiveTint);
+      this.skyDomeMesh.material.diffuseColor = new Color3(...skyEmissiveTint);
+    }
+    this.sunLight.diffuse = new Color3(...sunDiffuse);
+    this.sunLight.intensity = sunIntensity;
+    this.hemiLight.diffuse = new Color3(...hemiDiffuse);
+  }
+
+  public showChallengeGate(question: MathQuestion, gateWorldZ: number, hideLabels = false): void {
     if (!this.activeGateRoot) return;
     this.activeGateRoot.setEnabled(true);
     this.activeGateRoot.position.set(0, 0, gateWorldZ);
@@ -1382,8 +1430,9 @@ export class CourseManager {
 
     for (let i = 0; i < 3; i++) {
       this.renderPortalChoiceTexture(this.portalTextures[i], question.choices[i], i, this.activeAccentHex, question.isBoss);
-      this.portalMats[i].alpha = 0.96;
-      this.portalRingMats[i].emissiveColor = ringHex.scale(0.95);
+      this.portalMats[i].alpha = hideLabels ? 0 : 0.96;
+      this.portalMeshes[i].isVisible = !hideLabels;
+      this.portalRingMats[i].emissiveColor = ringHex.scale(hideLabels ? 1.25 : 0.95);
       this.portalMeshes[i].scaling.setAll(1);
       this.portalRings[i].scaling.setAll(1);
       this.portalOuterRings[i]?.scaling.setAll(1);

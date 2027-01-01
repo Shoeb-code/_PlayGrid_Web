@@ -12,12 +12,12 @@ import { apiFetch } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
 
 const WORLDS = [
-  { num: '01', name: 'Copper Foundry', range: 'LV 1–5' },
-  { num: '02', name: 'Obsidian Rails', range: 'LV 6–10' },
-  { num: '03', name: 'Forge Matrix', range: 'LV 11–15' },
-  { num: '04', name: 'Bronze Citadel', range: 'LV 16–20' },
-  { num: '05', name: 'Orbital Crucible', range: 'LV 21–25' },
-  { num: '06', name: 'Apex Sanctum', range: 'LV 26–30' },
+  { num: '01', name: 'Copper Foundry', range: 'LV 1–5', image: '/images/games/mathbot-rush-3d/worlds/world-01-copper-foundry.webp' },
+  { num: '02', name: 'Obsidian Rails', range: 'LV 6–10', image: '/images/games/mathbot-rush-3d/worlds/world-02-obsidian-rails.webp' },
+  { num: '03', name: 'Forge Matrix', range: 'LV 11–15', image: '/images/games/mathbot-rush-3d/worlds/world-03-forge-matrix.webp' },
+  { num: '04', name: 'Bronze Citadel', range: 'LV 16–20', image: '/images/games/mathbot-rush-3d/worlds/world-04-bronze-citadel.webp' },
+  { num: '05', name: 'Orbital Crucible', range: 'LV 21–25', image: '/images/games/mathbot-rush-3d/worlds/world-05-orbital-crucible.webp' },
+  { num: '06', name: 'Apex Sanctum', range: 'LV 26–30', image: '/images/games/mathbot-rush-3d/worlds/world-06-apex-sanctum.webp' },
 ];
 
 const MODES = [
@@ -172,32 +172,55 @@ export function MathBotRushExperience({
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedMode, setSelectedMode] = useState<ModeId>('adventure');
-  const [worldThumbs, setWorldThumbs] = useState<string[]>([]);
   const [selectedWorldIdx, setSelectedWorldIdx] = useState(0);
   const [favorited, setFavorited] = useState(false);
   const [favLoading, setFavLoading] = useState(false);
+  const [promoShot, setPromoShot] = useState<string | null>(null);
+  const [promoReady, setPromoReady] = useState(false);
 
+  const promoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const worldStripRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<HTMLDivElement>(null);
 
-  // Render 6 distinct 3D world environment thumbnails once on mount
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const shot = new URLSearchParams(window.location.search).get('promoShot');
+    if (shot) setPromoShot(shot);
+  }, []);
+
+  useEffect(() => {
+    if (!promoShot || !promoCanvasRef.current) return;
+    let cleanup: (() => void) | undefined;
     let cancelled = false;
     (async () => {
-      try {
-        const mod = await import('@playgrid/game-mathbot-rush');
-        const thumbs = await mod.renderMathBotWorldThumbnails();
-        if (!cancelled && thumbs.length > 0) {
-          setWorldThumbs(thumbs);
-        }
-      } catch {
-        // Fallback icons remain visible if WebGL unavailable
+      const mod = await import('@playgrid/game-mathbot-rush');
+      const arg = promoShot === 'hero' ? 'hero' : (Number(promoShot) as 1 | 2 | 3 | 4 | 5 | 6);
+      const dispose = await mod.renderPromoThumbnail(promoCanvasRef.current!, arg);
+      if (cancelled) dispose();
+      else {
+        cleanup = dispose;
+        setPromoReady(true);
       }
     })();
     return () => {
       cancelled = true;
+      cleanup?.();
     };
-  }, []);
+  }, [promoShot]);
+
+  if (promoShot) {
+    return (
+      <div className="fixed inset-0 z-[9999] bg-[#08090B] flex items-center justify-center">
+        <canvas
+          ref={promoCanvasRef}
+          width={promoShot === 'hero' ? 1920 : 1200}
+          height={promoShot === 'hero' ? 1080 : 675}
+          data-promo-ready={promoReady ? '1' : '0'}
+          className="w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
 
   const handlePlayNow = () => {
     setIsPlaying(true);
@@ -244,16 +267,16 @@ export function MathBotRushExperience({
             transition={{ duration: 0.35 }}
             className="lg:col-span-7"
           >
-            <div className="relative aspect-[16/10] rounded-3xl overflow-hidden border border-[#29221D] bg-[#100F0D] shadow-[0_28px_72px_-18px_rgba(110,50,24,0.52)]">
+            <div className="group relative aspect-video rounded-3xl overflow-hidden border border-[#29221D] hover:border-[#A75A32]/65 bg-[#100F0D] shadow-[0_28px_72px_-18px_rgba(110,50,24,0.58)] transition-colors duration-300">
               <GameThumbnailImage
-                src={game.bannerImage ?? game.thumbnail}
+                src="/images/games/mathbot-rush-3d/hero-thumbnail.webp"
                 slug={game.slug}
                 title={game.title}
                 primaryCategory={game.primaryCategory}
                 gameType={game.gameType}
                 alt={game.title}
                 loading="eager"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090B]/55 via-transparent to-transparent" />
             </div>
@@ -452,7 +475,6 @@ export function MathBotRushExperience({
         <div ref={worldStripRef} className="flex gap-4 overflow-x-auto no-scrollbar pb-3 snap-x snap-mandatory">
           {WORLDS.map((w, idx) => {
             const active = selectedWorldIdx === idx;
-            const thumb = worldThumbs[idx];
             return (
               <button
                 key={w.num}
@@ -462,24 +484,20 @@ export function MathBotRushExperience({
                   handlePlayNow();
                 }}
                 onMouseEnter={() => setSelectedWorldIdx(idx)}
-                className={`group snap-start shrink-0 w-[265px] sm:w-[295px] rounded-2xl overflow-hidden border text-left transition-all duration-200 hover:-translate-y-1 bg-gradient-to-b from-[#1A1613] to-[#110F0D] ${
+                className={`group snap-start shrink-0 w-[280px] sm:w-[320px] rounded-2xl overflow-hidden border text-left transition-all duration-300 hover:-translate-y-1 bg-gradient-to-b from-[#1A1613] to-[#110F0D] ${
                   active
                     ? 'border-[#A75A32] shadow-[0_6px_0_#321509,0_20px_40px_-14px_rgba(110,50,24,0.7)]'
-                    : 'border-[#29221D] hover:border-[#A75A32]/70 shadow-[0_5px_0_#08090B,0_14px_26px_-12px_rgba(0,0,0,0.8)]'
+                    : 'border-[#29221D] hover:border-[#A75A32]/75 shadow-[0_5px_0_#08090B,0_14px_26px_-12px_rgba(0,0,0,0.8)]'
                 }`}
               >
-                <div className="relative aspect-[16/10] bg-[#08090B] overflow-hidden">
-                  {thumb ? (
-                    <img
-                      src={thumb}
-                      alt={w.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-[radial-gradient(circle_at_50%_60%,rgba(110,50,24,0.32),#08090B_75%)] flex items-center justify-center">
-                      <Icon3D kind="worlds" size={34} />
-                    </div>
-                  )}
+                <div className="relative aspect-video bg-[#08090B] overflow-hidden">
+                  <img
+                    src={w.image}
+                    alt={w.name}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090B]/70 via-transparent to-transparent" />
                   <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-[#08090B]/85 border border-[#29221D] text-[10px] font-mono font-bold text-[#A75A32]">
                     {w.num}
                   </span>

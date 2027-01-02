@@ -286,9 +286,15 @@ importers:
       '@babylonjs/core':
         specifier: ^7.43.0
         version: 7.54.3
+      '@dimforge/rapier3d-compat':
+        specifier: ^0.21.0
+        version: 0.21.0
       '@playgrid/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      gsap:
+        specifier: ^3.15.1
+        version: 3.15.1
     devDependencies:
       typescript:
         specifier: ^5.7.2

@@ -7,7 +7,8 @@ export type MarbleSkinId =
   | 'crystal_glass'
   | 'rainbow_prism'
   | 'emerald_glow'
-  | 'carbon_black';
+  | 'carbon_black'
+  | 'neon_purple';
 
 export interface MarbleSkinSpec {
   id: MarbleSkinId;
@@ -25,7 +26,7 @@ export interface MarbleSkinSpec {
 
 export type MarbleWorldStyle = 'sky' | 'neon' | 'lava' | 'crystal' | 'jungle' | 'arctic';
 
-export type TrackSurfaceMaterial = 'stone' | 'metal' | 'wood' | 'ice' | 'crystal' | 'lava';
+export type TrackSurfaceMaterial = 'stone' | 'metal' | 'wood' | 'ice' | 'crystal' | 'lava' | 'glass';
 
 export interface MarbleWorldTheme {
   id: number;
@@ -53,6 +54,10 @@ export type SegmentKind =
   | 'narrow'
   | 'wide'
   | 'half_pipe'
+  | 'spiral_ramp'
+  | 'curved_bank'
+  | 'glass_bridge'
+  | 'wood_bridge'
   | 'moving_bridge'
   | 'elevator'
   | 'rotating_disc'
@@ -192,10 +197,13 @@ export interface MarbleRunResult {
   world: MarbleWorldTheme;
   score: number;
   elapsedSec: number;
+  bestTimeSec: number;
   gemsCollected: number;
   totalGems: number;
   secretsCollected: number;
   falls: number;
+  distanceCoveredM: number;
+  totalCourseLength: number;
   starsEarned: 0 | 1 | 2 | 3;
   xpEarned: number;
   nextLevelUnlocked: number | null;
@@ -208,6 +216,8 @@ export interface MarbleHudData {
   levelTitle: string;
   score: number;
   elapsedSec: number;
+  targetTimeSec: number;
+  paceRank: '1ST' | '2ND' | '3RD';
   speedKmh: number;
   gemsCollected: number;
   totalGems: number;
@@ -215,6 +225,8 @@ export interface MarbleHudData {
   checkpointIdx: number;
   totalCheckpoints: number;
   distanceRemainingM: number;
+  distanceCoveredM: number;
+  totalCourseLength: number;
   canJump: boolean;
   speedBoostSec: number;
   magnetSec: number;

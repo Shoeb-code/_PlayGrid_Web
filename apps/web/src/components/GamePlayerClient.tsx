@@ -459,7 +459,9 @@ export function GamePlayerClient({
       {/* Main Game Viewport */}
       <div
         className={`relative ${visualTheme.roundedStyle} overflow-hidden bg-black ${
-          game.slug === 'tower-master-3d' || game.slug === 'water-sort-3d'
+          game.slug === 'tower-master-3d' ||
+          game.slug === 'water-sort-3d' ||
+          game.slug === 'marble-rush-3d'
             ? 'aspect-[4/5] sm:aspect-video'
             : 'aspect-[16/10] sm:aspect-video'
         } w-full shadow-2xl`}

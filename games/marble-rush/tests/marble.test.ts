@@ -1,5 +1,5 @@
 import { FreeCamera, NullEngine, Scene, Vector3 } from '@babylonjs/core';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   FIXED_DT,
   MARBLE_LEVELS,
@@ -50,11 +50,16 @@ function withMockCanvas<T>(fn: () => T): T {
   }
 }
 
-describe('Marble Rush 3D — Realistic Physics, Power-ups, Longer Tracks & 6 3D Worlds', () => {
-  it('defines 6 worlds, 30 longer multi-section levels with shortcuts & powerups, and 9 PBR skins', () => {
+describe('Marble Rush 3D — Realistic Rapier3D Physics, Power-ups, Smooth Tracks & 6 3D Worlds', () => {
+  beforeAll(async () => {
+    const ok = await MarblePhysicsEngine.initRapier();
+    expect(ok).toBe(true);
+  });
+
+  it('defines 6 worlds, 30 longer multi-section levels with shortcuts & powerups, and 10 PBR skins', () => {
     expect(MARBLE_WORLDS).toHaveLength(6);
     expect(MARBLE_LEVELS).toHaveLength(30);
-    expect(MARBLE_SKINS).toHaveLength(9);
+    expect(MARBLE_SKINS).toHaveLength(10);
     expect(MARBLE_SKINS.map((s) => s.name)).toEqual([
       'Ocean Blue',
       'Lava Core',
@@ -65,6 +70,7 @@ describe('Marble Rush 3D — Realistic Physics, Power-ups, Longer Tracks & 6 3D 
       'Carbon Black',
       'Liquid Chrome',
       'Rainbow Prism',
+      'Neon Purple',
     ]);
 
     for (let w = 1; w <= 6; w++) {
@@ -113,6 +119,9 @@ describe('Marble Rush 3D — Realistic Physics, Power-ups, Longer Tracks & 6 3D 
       icePhys.stepFixed(FIXED_DT, { moveX: 0, moveZ: 0, jumpRequested: false });
     }
     expect(icePhys.state.vz).toBeGreaterThan(skyPhys.state.vz);
+    phys.dispose();
+    skyPhys.dispose();
+    icePhys.dispose();
   });
 
   it('verifies rolling rotation, Speed/Magnet/Shield power-ups, rotating disc, boulder & magnet deflection', () => {

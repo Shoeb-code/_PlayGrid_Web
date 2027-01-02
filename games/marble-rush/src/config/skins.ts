@@ -118,4 +118,17 @@ export const MARBLE_SKINS: MarbleSkinSpec[] = [
     hasTrail: true,
     pattern: 'rainbow',
   },
+  {
+    id: 'neon_purple',
+    name: 'Neon Purple',
+    costGems: 135,
+    baseHex: '#5B21B6',
+    accentHex: '#C084FC',
+    metallic: 0.76,
+    roughness: 0.06,
+    alpha: 0.96,
+    emissiveScale: 0.54,
+    hasTrail: true,
+    pattern: 'plasma',
+  },
 ];

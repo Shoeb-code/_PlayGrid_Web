@@ -113,7 +113,7 @@ export function GameHeader({
       }}
     >
       {/* Left Section: Exit · Game Logo/Title · Mode/Status · Subtitle */}
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-[200px] flex-1">
         <button
           type="button"
           onClick={onExit}

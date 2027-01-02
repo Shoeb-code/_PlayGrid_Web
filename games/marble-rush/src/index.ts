@@ -191,6 +191,7 @@ export class MarbleRush3DGame implements GameInstance {
       },
     });
 
+    await MarblePhysicsEngine.initRapier();
     this.bindInputs();
     this.loadLevelVisuals(MARBLE_LEVELS[0]);
     this.ui.renderWorldMap(this.progress.getProgress(), this.progress.getSettings(), (wId) =>
@@ -223,6 +224,7 @@ export class MarbleRush3DGame implements GameInstance {
 
   private loadLevelVisuals(level: MarbleLevelConfig): void {
     const world = getWorldById(level.worldId);
+    this.physics?.dispose();
     this.physics = new MarblePhysicsEngine(
       level.segments,
       level.obstacles,
@@ -377,6 +379,15 @@ export class MarbleRush3DGame implements GameInstance {
     const passedCp = phys
       ? phys.segments.slice(0, phys.state.checkpointIdx + 1).filter((s) => s.spec.isCheckpoint).length
       : 0;
+    const progPct = phys?.getProgressPct() ?? 0;
+    const expectedProgress = Math.min(100, Math.round((this.elapsedSec / Math.max(1, this.activeLevel.targetTimeSec)) * 100));
+    const paceRank: '1ST' | '2ND' | '3RD' =
+      progPct >= expectedProgress + 4 || this.elapsedSec <= 2.5
+        ? '1ST'
+        : progPct >= expectedProgress - 10
+          ? '2ND'
+          : '3RD';
+
     return {
       worldName: world.name,
       worldAccent: world.accentHex,
@@ -384,13 +395,17 @@ export class MarbleRush3DGame implements GameInstance {
       levelTitle: this.activeLevel.title,
       score: this.runScore,
       elapsedSec: this.elapsedSec,
+      targetTimeSec: this.activeLevel.targetTimeSec,
+      paceRank,
       speedKmh: Math.round((phys?.state.speed ?? 0) * 3.6),
       gemsCollected: this.gemsCollected,
       totalGems: this.activeLevel.gems.length,
-      progressPct: phys?.getProgressPct() ?? 0,
+      progressPct: progPct,
       checkpointIdx: passedCp,
       totalCheckpoints: totalCp,
       distanceRemainingM: phys?.getDistanceRemaining() ?? 0,
+      distanceCoveredM: phys?.getDistanceCovered() ?? 0,
+      totalCourseLength: this.activeLevel.totalCourseLength,
       canJump: Boolean(phys?.state.grounded),
       speedBoostSec: phys?.state.speedBoostRemaining ?? 0,
       magnetSec: phys?.state.magnetRemaining ?? 0,
@@ -540,7 +555,14 @@ export class MarbleRush3DGame implements GameInstance {
         this.screen = 'fall';
         this.audio.playFall();
         this.audio.updateRollingAudio(0, false);
-        this.ui?.renderFallRetry(this.physics.state.checkpointIdx > 0);
+        const progressBonus = (this.physics?.getProgressPct() ?? 0) * 10;
+        const fallScore = Math.max(this.runScore, this.runScore + progressBonus);
+        this.ui?.renderFallRetry(this.physics.state.checkpointIdx > 0, {
+          score: fallScore,
+          distanceCoveredM: this.physics.getDistanceCovered(),
+          totalCourseLength: this.activeLevel.totalCourseLength,
+          worldAccent: getWorldById(this.activeLevel.worldId).accentHex,
+        });
         return;
       }
       if (ev.reachedFinish) {
@@ -551,7 +573,8 @@ export class MarbleRush3DGame implements GameInstance {
 
     const density =
       this.graphicsSettings.quality === 'low' ? 0.35 : this.graphicsSettings.particleDensity;
-    this.marbleVis?.sync(dt, this.physics.state, density);
+    const interpAlpha = Math.max(0, Math.min(1, this.accumulator / FIXED_DT));
+    this.marbleVis?.sync(dt, this.physics.state, density, interpAlpha);
     this.worldBuilder?.sync(
       this.elapsedSec,
       this.physics.segments,
@@ -688,6 +711,8 @@ export class MarbleRush3DGame implements GameInstance {
 
     this.ui?.dispose();
     this.ui = null;
+    this.physics?.dispose();
+    this.physics = null;
     this.marbleVis?.dispose();
     this.marbleVis = null;
     this.worldBuilder?.dispose();

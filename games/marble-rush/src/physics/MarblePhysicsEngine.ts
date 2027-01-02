@@ -1,3 +1,4 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import type {
   CollectibleGemSpec,
   MarbleObstacleSpec,
@@ -12,6 +13,9 @@ import type {
 export const FIXED_DT = 1 / 120;
 export const MARBLE_RADIUS = 0.68;
 const GRAVITY = -24.0;
+
+let rapierInitPromise: Promise<boolean> | null = null;
+let rapierReady = false;
 
 export interface SegmentRuntime {
   spec: TrackSegmentSpec;
@@ -62,6 +66,9 @@ export interface MarbleState {
   x: number;
   y: number;
   z: number;
+  prevRenderX: number;
+  prevRenderY: number;
+  prevRenderZ: number;
   vx: number;
   vy: number;
   vz: number;
@@ -139,6 +146,23 @@ function normQuat(x: number, y: number, z: number, w: number): [number, number, 
   return [x / len, y / len, z / len, w / len];
 }
 
+/**
+ * Matches Babylon.js intrinsic Y-X-Z Euler rotation (`rotation.set(-pitchRad, yawRad, rollRad)`)
+ */
+function eulerToRapierQuat(yaw: number, pitch: number, roll: number): { x: number; y: number; z: number; w: number } {
+  const hy = yaw * 0.5;
+  const hx = -pitch * 0.5;
+  const hz = roll * 0.5;
+
+  const qY: [number, number, number, number] = [0, Math.sin(hy), 0, Math.cos(hy)];
+  const qX: [number, number, number, number] = [Math.sin(hx), 0, 0, Math.cos(hx)];
+  const qZ: [number, number, number, number] = [0, 0, Math.sin(hz), Math.cos(hz)];
+
+  const qYX = mulQuat(...qY, ...qX);
+  const [x, y, z, w] = normQuat(...mulQuat(...qYX, ...qZ));
+  return { x, y, z, w };
+}
+
 function localToWorldVec(
   lx: number,
   ly: number,
@@ -164,35 +188,10 @@ function localToWorldVec(
   return [x2 * cy + z2 * sy, y2, -x2 * sy + z2 * cy];
 }
 
-function worldToLocalVec(
-  wx: number,
-  wy: number,
-  wz: number,
-  yaw: number,
-  pitch: number,
-  roll: number
-): [number, number, number] {
-  const cy = Math.cos(yaw);
-  const sy = Math.sin(yaw);
-  const x1 = wx * cy - wz * sy;
-  const y1 = wy;
-  const z1 = wx * sy + wz * cy;
-
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const x2 = x1;
-  const y2 = y1 * cp - z1 * sp;
-  const z2 = y1 * sp + z1 * cp;
-
-  const cr = Math.cos(roll);
-  const sr = Math.sin(roll);
-  return [x2 * cr + y2 * sr, -x2 * sr + y2 * cr, z2];
-}
-
 function getSurfaceProfile(
   spec: TrackSegmentSpec,
   worldStyle: MarbleWorldTheme['style']
-): { mat: TrackSurfaceMaterial; accel: number; drag: number } {
+): { mat: TrackSurfaceMaterial; accel: number; drag: number; friction: number } {
   const mat: TrackSurfaceMaterial =
     spec.surfaceMaterial ??
     (spec.isIce || worldStyle === 'arctic'
@@ -207,19 +206,32 @@ function getSurfaceProfile(
 
   switch (mat) {
     case 'ice':
-      return { mat, accel: 17.5, drag: 0.16 };
+      return { mat, accel: 17.5, drag: 0.14, friction: 0.08 };
     case 'metal':
-      return { mat, accel: 31.5, drag: 0.36 };
+      return { mat, accel: 31.5, drag: 0.34, friction: 0.92 };
     case 'wood':
-      return { mat, accel: 28.5, drag: 0.72 };
+      return { mat, accel: 28.5, drag: 0.68, friction: 1.15 };
+    case 'glass':
+      return { mat, accel: 26.5, drag: 0.28, friction: 0.65 };
     case 'crystal':
-      return { mat, accel: 25.0, drag: 0.32 };
+      return { mat, accel: 25.5, drag: 0.32, friction: 0.72 };
     case 'lava':
-      return { mat, accel: 32.0, drag: 0.44 };
+      return { mat, accel: 32.0, drag: 0.42, friction: 0.88 };
     case 'stone':
     default:
-      return { mat, accel: 29.0, drag: 0.58 };
+      return { mat, accel: 29.0, drag: 0.56, friction: 1.0 };
   }
+}
+
+interface SegmentRapierRef {
+  body: RAPIER.RigidBody;
+  colliders: RAPIER.Collider[];
+  baseQuat: { x: number; y: number; z: number; w: number };
+}
+
+interface ObstacleRapierRef {
+  body: RAPIER.RigidBody;
+  colliders: RAPIER.Collider[];
 }
 
 export class MarblePhysicsEngine {
@@ -229,8 +241,47 @@ export class MarblePhysicsEngine {
   public powerups: PowerupRuntime[] = [];
   public state: MarbleState;
 
+  private rapierWorld: RAPIER.World | null = null;
+  private marbleBody: RAPIER.RigidBody | null = null;
+  private marbleCollider: RAPIER.Collider | null = null;
+  private segRapier = new Map<number, SegmentRapierRef>();
+  private obsRapier = new Map<number, ObstacleRapierRef>();
+  private colliderHandleToSegIdx = new Map<number, number>();
+  private gemSensors = new Map<number, RAPIER.Collider>();
+  private powerupSensors = new Map<number, RAPIER.Collider>();
+
+  private lastSyncedPos = { x: 0, y: 0, z: 0 };
+  private lastSyncedVel = { vx: 0, vy: 0, vz: 0 };
+  private lastShieldMode = false;
+  private shieldCooldown = 0;
+
   private simTime = 0;
   private hitFinish = false;
+
+  public static async initRapier(): Promise<boolean> {
+    if (rapierReady) return true;
+    if (!rapierInitPromise) {
+      rapierInitPromise = RAPIER.init()
+        .then(() => {
+          rapierReady = true;
+          return true;
+        })
+        .catch(() => false);
+    }
+    return rapierInitPromise;
+  }
+
+  public static async create(
+    segments: TrackSegmentSpec[],
+    obstacles: MarbleObstacleSpec[],
+    gems: CollectibleGemSpec[],
+    fallFloorY: number,
+    worldStyle: MarbleWorldTheme['style'] = 'sky',
+    powerups: MarblePowerupSpec[] = []
+  ): Promise<MarblePhysicsEngine> {
+    await MarblePhysicsEngine.initRapier();
+    return new MarblePhysicsEngine(segments, obstacles, gems, fallFloorY, worldStyle, powerups);
+  }
 
   constructor(
     segments: TrackSegmentSpec[],
@@ -258,6 +309,7 @@ export class MarblePhysicsEngine {
       fallOffset: 0,
       disappearState: 'solid',
     }));
+
     this.obstacles = obstacles.map((o) => ({
       spec: o,
       x: o.x,
@@ -270,15 +322,19 @@ export class MarblePhysicsEngine {
       bobY: o.y,
       bobZ: o.z,
     }));
+
     this.gems = gems.map((g) => ({ spec: g, x: g.x, y: g.y, z: g.z, collected: false }));
     this.powerups = powerups.map((p) => ({ spec: p, collected: false }));
 
     const s0 = segments[0];
-    const startY = s0.y + s0.thickness * 0.5 + MARBLE_RADIUS + 0.04;
+    const startY = s0.y + s0.thickness * 0.5 + MARBLE_RADIUS + 0.01;
     this.state = {
       x: s0.x,
       y: startY,
       z: s0.z,
+      prevRenderX: s0.x,
+      prevRenderY: startY,
+      prevRenderZ: s0.z,
       vx: 0,
       vy: 0,
       vz: 0,
@@ -308,37 +364,286 @@ export class MarblePhysicsEngine {
       hasShield: false,
       furthestSegIdx: 0,
     };
+
+    if (rapierReady) {
+      this.initRapierWorld();
+    }
+  }
+
+  private initRapierWorld(): void {
+    const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
+    world.timestep = FIXED_DT;
+    this.rapierWorld = world;
+
+    const s0 = this.segments[0].spec;
+    const initProf = getSurfaceProfile(s0, this.worldStyle);
+
+    // Dynamic Marble RigidBody with real inertia, rolling friction, CCD, and air damping
+    const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(this.state.x, this.state.y, this.state.z)
+      .setLinearDamping(initProf.drag)
+      .setAngularDamping(0.28)
+      .setCcdEnabled(true);
+    this.marbleBody = world.createRigidBody(bodyDesc);
+
+    const colDesc = RAPIER.ColliderDesc.ball(MARBLE_RADIUS)
+      .setDensity(1.4)
+      .setFriction(initProf.friction)
+      .setRestitution(0.2)
+      .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+    this.marbleCollider = world.createCollider(colDesc, this.marbleBody);
+
+    // Static / Kinematic Track Segment Colliders matching 3D meshes 1:1
+    for (let idx = 0; idx < this.segments.length; idx++) {
+      const seg = this.segments[idx];
+      const sp = seg.spec;
+      const isKinematic = Boolean((sp.moveAmp && sp.moveFreq) || sp.isRotatingDisc);
+      const q = eulerToRapierQuat(sp.yawRad, sp.pitchRad, sp.rollRad);
+      const bDesc = (isKinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.fixed())
+        .setTranslation(seg.x, seg.y, seg.z)
+        .setRotation(q);
+      const rBody = world.createRigidBody(bDesc);
+      const prof = getSurfaceProfile(sp, this.worldStyle);
+      const cols: RAPIER.Collider[] = [];
+
+      if (sp.isRotatingDisc) {
+        const c = world.createCollider(
+          RAPIER.ColliderDesc.cylinder(sp.thickness * 0.5, sp.width * 0.5)
+            .setFriction(prof.friction)
+            .setRestitution(0.08)
+            .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL),
+          rBody
+        );
+        cols.push(c);
+        this.colliderHandleToSegIdx.set(c.handle, idx);
+      } else if (sp.isHalfPipe) {
+        const strips = 9;
+        const halfW = sp.width * 0.5;
+        for (let sIdx = 0; sIdx < strips; sIdx++) {
+          const uMid = -1 + ((sIdx + 0.5) / strips) * 2;
+          const xMid = uMid * halfW;
+          const yMid = uMid * uMid * 1.5;
+          const stripW = (sp.width / strips) * 1.15;
+          const tilt = Math.atan((3.0 * uMid) / Math.max(0.5, halfW));
+          const rq = eulerToRapierQuat(0, 0, tilt);
+          const c = world.createCollider(
+            RAPIER.ColliderDesc.cuboid(stripW * 0.5, sp.thickness * 0.5, sp.length * 0.5)
+              .setTranslation(xMid, yMid, 0)
+              .setRotation(rq)
+              .setFriction(prof.friction)
+              .setRestitution(0.08)
+              .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL),
+            rBody
+          );
+          cols.push(c);
+          this.colliderHandleToSegIdx.set(c.handle, idx);
+        }
+      } else {
+        const rest = sp.kind === 'bounce_pad' ? 1.15 : 0.08;
+        const mainC = world.createCollider(
+          RAPIER.ColliderDesc.cuboid(sp.width * 0.5, sp.thickness * 0.5, sp.length * 0.5)
+            .setFriction(prof.friction)
+            .setRestitution(rest)
+            .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL),
+          rBody
+        );
+        cols.push(mainC);
+        this.colliderHandleToSegIdx.set(mainC.handle, idx);
+
+        if (sp.isTunnel) {
+          const wallH = 3.1;
+          for (const side of [-1, 1]) {
+            const wc = world.createCollider(
+              RAPIER.ColliderDesc.cuboid(0.18, wallH * 0.5, sp.length * 0.5)
+                .setTranslation(side * (sp.width * 0.5 - 0.18), sp.thickness * 0.5 + wallH * 0.5, 0)
+                .setFriction(0.4)
+                .setRestitution(0.25),
+              rBody
+            );
+            cols.push(wc);
+          }
+          const roof = world.createCollider(
+            RAPIER.ColliderDesc.cuboid(sp.width * 0.5, 0.14, sp.length * 0.5).setTranslation(
+              0,
+              sp.thickness * 0.5 + wallH,
+              0
+            ),
+            rBody
+          );
+          cols.push(roof);
+        }
+      }
+
+      this.segRapier.set(idx, { body: rBody, colliders: cols, baseQuat: q });
+    }
+
+    // Dynamic / Kinematic Obstacles
+    for (let i = 0; i < this.obstacles.length; i++) {
+      const ob = this.obstacles[i];
+      const sp = ob.spec;
+      if (sp.kind === 'magnet_node') continue;
+
+      const rBody = world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(ob.x, ob.y, ob.z)
+      );
+      const cols: RAPIER.Collider[] = [];
+
+      if (sp.kind === 'bouncer') {
+        cols.push(
+          world.createCollider(
+            RAPIER.ColliderDesc.ball(sp.radius)
+              .setRestitution(1.35)
+              .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+              .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+            rBody
+          )
+        );
+      } else if (sp.kind === 'moving_wall') {
+        const rq = eulerToRapierQuat(sp.yawRad, 0, 0);
+        rBody.setRotation(rq, true);
+        cols.push(
+          world.createCollider(
+            RAPIER.ColliderDesc.cuboid(sp.length * 0.5, 1.25, sp.radius)
+              .setRestitution(0.65)
+              .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+              .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+            rBody
+          )
+        );
+      } else if (sp.kind === 'spinning_wheel') {
+        const rq = eulerToRapierQuat(sp.yawRad, 0, 0);
+        rBody.setRotation(rq, true);
+        for (let k = 0; k < 2; k++) {
+          const sq = eulerToRapierQuat(0, 0, k === 0 ? 0 : Math.PI * 0.5);
+          cols.push(
+            world.createCollider(
+              RAPIER.ColliderDesc.capsule(sp.length * 0.42, sp.radius)
+                .setRotation(sq)
+                .setRestitution(0.68)
+                .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+                .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+              rBody
+            )
+          );
+        }
+      } else if (
+        sp.kind === 'pendulum' ||
+        sp.kind === 'sliding_block' ||
+        sp.kind === 'rolling_boulder' ||
+        sp.kind === 'falling_rock'
+      ) {
+        const col =
+          sp.kind === 'sliding_block'
+            ? RAPIER.ColliderDesc.cuboid(sp.radius * 1.15, sp.radius * 1.15, sp.radius * 1.15)
+            : RAPIER.ColliderDesc.ball(sp.radius);
+        cols.push(
+          world.createCollider(
+            col
+              .setRestitution(0.7)
+              .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+              .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+            rBody
+          )
+        );
+      } else {
+        // rotating_bar / spinning_hammer / rotating_gate
+        const count = sp.kind === 'rotating_gate' ? 2 : 1;
+        for (let b = 0; b < count; b++) {
+          const sq = eulerToRapierQuat(b === 1 ? Math.PI * 0.5 : 0, 0, Math.PI * 0.5);
+          cols.push(
+            world.createCollider(
+              RAPIER.ColliderDesc.capsule(Math.max(0.2, sp.length * 0.5 - sp.radius * 0.5), sp.radius)
+                .setRotation(sq)
+                .setRestitution(0.65)
+                .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+                .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+              rBody
+            )
+          );
+        }
+      }
+
+      this.obsRapier.set(i, { body: rBody, colliders: cols });
+    }
+
+    // Collectible Gem & Power-up Sensors
+    for (let i = 0; i < this.gems.length; i++) {
+      const g = this.gems[i];
+      const gb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(g.x, g.y, g.z));
+      const gc = world.createCollider(
+        RAPIER.ColliderDesc.ball(0.72)
+          .setSensor(true)
+          .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL),
+        gb
+      );
+      this.gemSensors.set(i, gc);
+    }
+
+    for (let i = 0; i < this.powerups.length; i++) {
+      const p = this.powerups[i];
+      const pb = world.createRigidBody(
+        RAPIER.RigidBodyDesc.fixed().setTranslation(p.spec.x, p.spec.y, p.spec.z)
+      );
+      const pc = world.createCollider(
+        RAPIER.ColliderDesc.ball(0.8)
+          .setSensor(true)
+          .setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL),
+        pb
+      );
+      this.powerupSensors.set(i, pc);
+    }
+
+    this.lastSyncedPos = { x: this.state.x, y: this.state.y, z: this.state.z };
+    this.lastSyncedVel = { vx: 0, vy: 0, vz: 0 };
   }
 
   public respawnAtCheckpoint(): void {
-    this.state.x = this.state.checkpointX;
-    this.state.y = this.state.checkpointY;
-    this.state.z = this.state.checkpointZ;
-    this.state.vx = 0;
-    this.state.vy = 0;
-    this.state.vz = 0;
-    this.state.angVelX = 0;
-    this.state.angVelY = 0;
-    this.state.angVelZ = 0;
-    this.state.speed = 0;
-    this.state.grounded = false;
-    this.state.courseYawRad = this.state.checkpointYaw;
-    this.state.coyoteTimer = 0.08;
-    this.state.speedBoostRemaining = 0;
-    this.state.magnetRemaining = 0;
+    const st = this.state;
+    st.x = st.checkpointX;
+    st.y = st.checkpointY;
+    st.z = st.checkpointZ;
+    st.prevRenderX = st.checkpointX;
+    st.prevRenderY = st.checkpointY;
+    st.prevRenderZ = st.checkpointZ;
+    st.vx = 0;
+    st.vy = 0;
+    st.vz = 0;
+    st.angVelX = 0;
+    st.angVelY = 0;
+    st.angVelZ = 0;
+    st.speed = 0;
+    st.grounded = false;
+    st.courseYawRad = st.checkpointYaw;
+    st.coyoteTimer = 0.08;
+    st.speedBoostRemaining = 0;
+    st.magnetRemaining = 0;
+    this.shieldCooldown = 0;
 
-    for (const seg of this.segments) {
+    if (this.marbleBody) {
+      this.marbleBody.setTranslation({ x: st.x, y: st.y, z: st.z }, true);
+      this.marbleBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      this.marbleBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
+
+    for (let i = 0; i < this.segments.length; i++) {
+      const seg = this.segments[i];
       seg.breakTriggered = false;
       seg.breakTimer = 0;
       seg.broken = false;
       seg.fallOffset = 0;
       seg.disappearState = 'solid';
+      const sr = this.segRapier.get(i);
+      if (sr) sr.colliders.forEach((c) => c.setEnabled(true));
     }
+
+    this.lastSyncedPos = { x: st.x, y: st.y, z: st.z };
+    this.lastSyncedVel = { vx: 0, vy: 0, vz: 0 };
   }
 
   public resetLevel(): void {
     const s0 = this.segments[0].spec;
-    const startY = s0.y + s0.thickness * 0.5 + MARBLE_RADIUS + 0.04;
+    const startY = s0.y + s0.thickness * 0.5 + MARBLE_RADIUS + 0.01;
     this.simTime = 0;
     this.hitFinish = false;
     this.state.checkpointIdx = 0;
@@ -352,50 +657,22 @@ export class MarblePhysicsEngine {
     this.state.qy = 0;
     this.state.qz = 0;
     this.state.qw = 1;
-    for (const g of this.gems) {
+    if (this.marbleBody) {
+      this.marbleBody.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    }
+    for (let i = 0; i < this.gems.length; i++) {
+      const g = this.gems[i];
       g.collected = false;
       g.x = g.spec.x;
       g.y = g.spec.y;
       g.z = g.spec.z;
+      this.gemSensors.get(i)?.setEnabled(true);
     }
-    for (const p of this.powerups) p.collected = false;
+    for (let i = 0; i < this.powerups.length; i++) {
+      this.powerups[i].collected = false;
+      this.powerupSensors.get(i)?.setEnabled(true);
+    }
     this.respawnAtCheckpoint();
-  }
-
-  private resolveObstacleDamage(
-    nx: number,
-    ny: number,
-    nz: number,
-    vn: number,
-    impulse: number,
-    events: PhysicsStepEvents
-  ): void {
-    const st = this.state;
-    if (st.hasShield) {
-      st.hasShield = false;
-      events.shieldAbsorbed = true;
-      events.collidedIntensity = 0.35;
-      // Clean soft rebound without throwing marble off track
-      if (vn < 0) {
-        st.vx -= vn * nx;
-        st.vy -= vn * ny;
-        st.vz -= vn * nz;
-      }
-      st.vx += nx * 2.1;
-      st.vz += nz * 2.1;
-      events.impactPos = { x: st.x, y: st.y, z: st.z };
-      return;
-    }
-
-    if (vn < 0) {
-      st.vx -= 1.62 * vn * nx;
-      st.vy -= 1.62 * vn * ny;
-      st.vz -= 1.62 * vn * nz;
-    }
-    st.vx += nx * impulse;
-    st.vz += nz * impulse;
-    events.collidedIntensity = 0.85;
-    events.impactPos = { x: st.x, y: st.y, z: st.z };
   }
 
   public stepFixed(dt: number, input: PhysicsInput): PhysicsStepEvents {
@@ -416,16 +693,43 @@ export class MarblePhysicsEngine {
       impactPos: null,
     };
 
-    this.simTime += dt;
     const st = this.state;
+    st.prevRenderX = st.x;
+    st.prevRenderY = st.y;
+    st.prevRenderZ = st.z;
+
+    if (!this.rapierWorld || !this.marbleBody || !this.marbleCollider) {
+      return events;
+    }
+
+    // Sync back any external test-harness state overrides (position / velocity) into Rapier body
+    if (
+      st.x !== this.lastSyncedPos.x ||
+      st.y !== this.lastSyncedPos.y ||
+      st.z !== this.lastSyncedPos.z
+    ) {
+      this.marbleBody.setTranslation({ x: st.x, y: st.y, z: st.z }, true);
+    }
+    if (
+      st.vx !== this.lastSyncedVel.vx ||
+      st.vy !== this.lastSyncedVel.vy ||
+      st.vz !== this.lastSyncedVel.vz
+    ) {
+      this.marbleBody.setLinvel({ x: st.vx, y: st.vy, z: st.vz }, true);
+    }
+
+    this.simTime += dt;
     const wasGrounded = st.grounded;
-    const preLandingVy = st.vy;
+    const preVel = this.marbleBody.linvel();
+    const preLandingVy = preVel.y;
 
     if (st.speedBoostRemaining > 0) st.speedBoostRemaining = Math.max(0, st.speedBoostRemaining - dt);
     if (st.magnetRemaining > 0) st.magnetRemaining = Math.max(0, st.magnetRemaining - dt);
+    if (this.shieldCooldown > 0) this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
 
-    // 1. Update kinematic moving bridges, elevators, discs, breakables & disappearing slabs
-    for (const seg of this.segments) {
+    // 1. Update kinematic moving bridges, elevators, rotating discs, breakables & disappearing slabs
+    for (let i = 0; i < this.segments.length; i++) {
+      const seg = this.segments[i];
       seg.prevX = seg.x;
       seg.prevY = seg.y;
       seg.prevZ = seg.z;
@@ -460,33 +764,70 @@ export class MarblePhysicsEngine {
       seg.dx = seg.x - seg.prevX;
       seg.dy = seg.y - seg.prevY;
       seg.dz = seg.z - seg.prevZ;
-    }
 
-    // 2. Carry marble cleanly on moving bridges, vertical elevators & rotating turntable discs
-    if (st.grounded && st.standingSegIdx >= 0) {
-      const standing = this.segments[st.standingSegIdx];
-      if (standing && !standing.broken && standing.disappearState !== 'gone') {
-        st.x += standing.dx;
-        st.y += standing.dy;
-        st.z += standing.dz;
-        if (standing.dy < 0 && st.vy <= 0.1) {
-          st.vy = Math.min(st.vy, standing.dy / dt);
+      const sr = this.segRapier.get(i);
+      if (sr) {
+        const active = !seg.broken && seg.disappearState !== 'gone';
+        for (const c of sr.colliders) {
+          if (c.isEnabled() !== active) c.setEnabled(active);
         }
-        if (standing.spec.isRotatingDisc) {
-          const w = standing.spec.discSpinSpeed ?? 1.2;
-          const rx = st.x - standing.x;
-          const rz = st.z - standing.z;
-          st.x += -w * rz * dt;
-          st.z += w * rx * dt;
+        if (seg.spec.moveAmp && seg.spec.moveFreq) {
+          sr.body.setNextKinematicTranslation({ x: seg.x, y: seg.y, z: seg.z });
+        }
+        if (seg.spec.isRotatingDisc) {
+          sr.body.setNextKinematicRotation(eulerToRapierQuat(seg.discAngle, 0, 0));
         }
       }
     }
 
-    // 3. Update animated 3D obstacles
-    for (const ob of this.obstacles) {
+    // Carry marble cleanly on moving/rotating kinematic track pieces
+    if (st.grounded && st.standingSegIdx >= 0) {
+      const standing = this.segments[st.standingSegIdx];
+      if (standing && !standing.broken && standing.disappearState !== 'gone') {
+        if (standing.dx !== 0 || standing.dy !== 0 || standing.dz !== 0) {
+          const curP = this.marbleBody.translation();
+          this.marbleBody.setTranslation(
+            { x: curP.x + standing.dx, y: curP.y + standing.dy, z: curP.z + standing.dz },
+            true
+          );
+        }
+        if (standing.spec.isRotatingDisc) {
+          const w = standing.spec.discSpinSpeed ?? 1.2;
+          const curP = this.marbleBody.translation();
+          const rx = curP.x - standing.x;
+          const rz = curP.z - standing.z;
+          this.marbleBody.setTranslation(
+            { x: curP.x - w * rz * dt, y: curP.y, z: curP.z + w * rx * dt },
+            true
+          );
+        }
+      }
+    }
+
+    // 2. Update Kinematic Obstacles & Sync Rapier Colliders
+    const useShieldSensor = st.hasShield || this.shieldCooldown > 0;
+    if (useShieldSensor !== this.lastShieldMode) {
+      this.lastShieldMode = useShieldSensor;
+      for (const or of this.obsRapier.values()) {
+        for (const c of or.colliders) c.setSensor(useShieldSensor);
+      }
+    }
+
+    for (let i = 0; i < this.obstacles.length; i++) {
+      const ob = this.obstacles[i];
       const k = ob.spec.kind;
+      const or = this.obsRapier.get(i);
+
       if (k === 'rotating_bar' || k === 'spinning_hammer' || k === 'spinning_wheel' || k === 'rotating_gate') {
         ob.angle = (ob.spec.phase + this.simTime * ob.spec.speed) % (Math.PI * 2);
+        if (or) {
+          if (k === 'spinning_wheel') {
+            const rq = eulerToRapierQuat(ob.spec.yawRad, 0, ob.angle);
+            or.body.setNextKinematicRotation(rq);
+          } else {
+            or.body.setNextKinematicRotation(eulerToRapierQuat(-ob.angle, 0, 0));
+          }
+        }
       } else if (k === 'pendulum') {
         ob.pendulumAngle = Math.sin(this.simTime * ob.spec.speed + ob.spec.phase) * 1.05;
         const rodLen = ob.spec.length;
@@ -497,6 +838,7 @@ export class MarblePhysicsEngine {
         ob.bobX = ob.spec.x + rX * lateral;
         ob.bobY = ob.spec.y - drop;
         ob.bobZ = ob.spec.z + rZ * lateral;
+        or?.body.setNextKinematicTranslation({ x: ob.bobX, y: ob.bobY, z: ob.bobZ });
       } else if (k === 'sliding_block' || k === 'rolling_boulder' || k === 'moving_wall') {
         const amp = ob.spec.amp ?? 2.4;
         ob.slideOffset = Math.sin(this.simTime * ob.spec.speed + ob.spec.phase) * amp;
@@ -508,16 +850,18 @@ export class MarblePhysicsEngine {
         if (k === 'rolling_boulder') {
           ob.angle = (ob.slideOffset / Math.max(0.5, ob.spec.radius)) * 1.2;
         }
+        or?.body.setNextKinematicTranslation({ x: ob.bobX, y: ob.bobY, z: ob.bobZ });
       } else if (k === 'falling_rock') {
         const cycle = ((this.simTime * ob.spec.speed + ob.spec.phase) % 3.2) / 3.2;
         const dropHeight = cycle < 0.65 ? (1 - cycle / 0.65) * 12 : 0;
         ob.bobX = ob.spec.x;
         ob.bobY = ob.spec.y + dropHeight;
         ob.bobZ = ob.spec.z;
+        or?.body.setNextKinematicTranslation({ x: ob.bobX, y: ob.bobY, z: ob.bobZ });
       }
     }
 
-    // 4. Camera-relative drive acceleration & continuous gravity
+    // 3. Camera-Relative Rolling Torque + Traction Drive on Dynamic Rapier RigidBody
     const camYaw = input.cameraYawRad ?? st.courseYawRad;
     const fwdX = Math.sin(camYaw);
     const fwdZ = Math.cos(camYaw);
@@ -533,231 +877,169 @@ export class MarblePhysicsEngine {
       driveZ = (driveZ / driveMag) * clampMag;
     }
 
-    st.vy += GRAVITY * dt;
-
-    for (const ob of this.obstacles) {
-      if (ob.spec.kind !== 'magnet_node') continue;
-      const dx = ob.x - st.x;
-      const dz = ob.z - st.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > 0.3 && dist < 7.5 && Math.abs(ob.y - st.y) < 3.5) {
-        const pull = ((7.5 - dist) / 7.5) * 12.5 * dt;
-        st.vx += (dx / dist) * pull;
-        st.vz += (dz / dist) * pull;
-      }
-    }
-
     const activeSegSpec =
       st.standingSegIdx >= 0 ? this.segments[st.standingSegIdx]?.spec : this.segments[0].spec;
     const surfProfile = getSurfaceProfile(activeSegSpec, this.worldStyle);
+
+    // Apply physical linear damping & friction matching current track surface (ice vs stone vs wood)
+    this.marbleBody.setLinearDamping(st.grounded ? surfProfile.drag : 0.12);
+    this.marbleCollider.setFriction(st.grounded ? surfProfile.friction : 0.25);
+
+    const mass = this.marbleBody.mass();
     const boostMult = st.speedBoostRemaining > 0 ? 1.42 : 1.0;
     const accel = (st.grounded ? surfProfile.accel : 11.8) * boostMult;
 
-    if (st.grounded) {
-      const n = st.surfaceNormal;
-      const dotN = driveX * n.x + driveZ * n.z;
-      const tx = driveX - dotN * n.x;
-      const ty = -dotN * n.y;
-      const tz = driveZ - dotN * n.z;
-      const tLen = Math.hypot(tx, ty, tz);
-      if (tLen > 1e-4 && driveMag > 1e-4) {
-        const s = (accel * driveMag * dt) / tLen;
-        st.vx += tx * s;
-        st.vy += ty * s;
-        st.vz += tz * s;
+    if (driveMag > 1e-4) {
+      let ix = driveX;
+      let iy = 0;
+      let iz = driveZ;
+      if (st.grounded) {
+        const n = st.surfaceNormal;
+        const dotN = driveX * n.x + driveZ * n.z;
+        ix = driveX - dotN * n.x;
+        iy = -dotN * n.y;
+        iz = driveZ - dotN * n.z;
       }
-    } else {
-      st.vx += driveX * accel * dt;
-      st.vz += driveZ * accel * dt;
+      const len = Math.hypot(ix, iy, iz) || 1;
+      const impScale = (accel * driveMag * dt * mass) / len;
+      this.marbleBody.applyImpulse({ x: ix * impScale, y: iy * impScale, z: iz * impScale }, true);
+
+      // Apply authentic rolling torque around tangent axis perpendicular to drive direction
+      const torqueScale = accel * driveMag * dt * mass * MARBLE_RADIUS * 0.72;
+      this.marbleBody.applyTorqueImpulse(
+        { x: (iz / len) * torqueScale, y: 0, z: (-ix / len) * torqueScale },
+        true
+      );
     }
 
+    // Magnet obstacle magnetic pull field
+    const posNow = this.marbleBody.translation();
+    for (const ob of this.obstacles) {
+      if (ob.spec.kind !== 'magnet_node') continue;
+      const dx = ob.x - posNow.x;
+      const dz = ob.z - posNow.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.3 && dist < 7.5 && Math.abs(ob.y - posNow.y) < 3.5) {
+        const pull = ((7.5 - dist) / 7.5) * 12.5 * dt * mass;
+        this.marbleBody.applyImpulse({ x: (dx / dist) * pull, y: 0, z: (dz / dist) * pull }, true);
+      }
+    }
+
+    // Jump impulse
     if (st.grounded) st.coyoteTimer = 0.1;
     else st.coyoteTimer = Math.max(0, st.coyoteTimer - dt);
 
     if (input.jumpRequested && (st.grounded || st.coyoteTimer > 0)) {
-      st.vy = 11.8;
+      const vNow = this.marbleBody.linvel();
+      this.marbleBody.setLinvel({ x: vNow.x, y: 11.8, z: vNow.z }, true);
       st.grounded = false;
       st.coyoteTimer = 0;
       events.jumped = true;
     }
 
-    const drag = st.grounded ? surfProfile.drag : 0.12;
-    const dampFactor = Math.max(0, 1 - drag * dt);
-    st.vx *= dampFactor;
-    st.vz *= dampFactor;
+    // 4. Advance Rapier Fixed Physics Step
+    this.rapierWorld.step();
 
-    if (st.grounded && driveMag < 0.05 && Math.hypot(st.vx, st.vz) < 0.08 && Math.abs(st.surfaceNormal.y) > 0.996) {
-      st.vx = 0;
-      st.vz = 0;
+    // 5. Read Simulated RigidBody Pose & Velocity + Detect Ground Contact & Track Events
+    const rPos = this.marbleBody.translation();
+    const rRot = this.marbleBody.rotation();
+    let rVel = this.marbleBody.linvel();
+    let rAng = this.marbleBody.angvel();
+
+    // Stop micro-jitter when resting motionless on flat ground
+    if (driveMag < 0.05 && Math.hypot(rVel.x, rVel.z) < 0.05 && Math.abs(rVel.y) < 0.12 && st.grounded && Math.abs(st.surfaceNormal.y) > 0.996) {
+      rVel = { x: 0, y: 0, z: 0 };
+      rAng = { x: 0, y: 0, z: 0 };
+      this.marbleBody.setLinvel(rVel, true);
+      this.marbleBody.setAngvel(rAng, true);
     }
 
-    st.x += st.vx * dt;
-    st.y += st.vy * dt;
-    st.z += st.vz * dt;
+    st.x = rPos.x;
+    st.y = rPos.y;
+    st.z = rPos.z;
+    st.vx = rVel.x;
+    st.vy = rVel.y;
+    st.vz = rVel.z;
+    st.qx = rRot.x;
+    st.qy = rRot.y;
+    st.qz = rRot.z;
+    st.qw = rRot.w;
+    st.angVelX = rAng.x;
+    st.angVelY = rAng.y;
+    st.angVelZ = rAng.z;
+    st.speed = Math.hypot(rVel.x, rVel.y, rVel.z);
 
-    // 5. Open-Edge Sphere-vs-Track-Segments Collision Resolution
+    // Downward Raycast against Track Colliders for ground contact, surface telemetry, shadow, checkpoints & pads
+    const downRay = new RAPIER.Ray({ x: rPos.x, y: rPos.y, z: rPos.z }, { x: 0, y: -1, z: 0 });
+    const rayHit = this.rapierWorld.castRayAndGetNormal(
+      downRay,
+      MARBLE_RADIUS + 4.5,
+      true,
+      undefined,
+      undefined,
+      this.marbleCollider
+    );
+
     st.grounded = false;
     st.standingSegIdx = -1;
     st.surfaceKind = null;
     st.surfaceMaterial = null;
     st.groundShadowY = null;
-    let bestGroundPen = -1;
-    let bestShadowBelow = -Infinity;
 
-    for (let idx = 0; idx < this.segments.length; idx++) {
-      const seg = this.segments[idx];
-      if (seg.broken || seg.disappearState === 'gone') continue;
+    if (rayHit) {
+      const segIdx = this.colliderHandleToSegIdx.get(rayHit.collider.handle);
+      if (segIdx !== undefined) {
+        const hitDist = rayHit.timeOfImpact;
+        st.groundShadowY = rPos.y - hitDist + 0.03;
 
-      const s = seg.spec;
-      const boundR = Math.max(s.length, s.width) * 0.7 + 2.5;
-      if (Math.abs(st.x - seg.x) > boundR || Math.abs(st.z - seg.z) > boundR) continue;
+        if (hitDist <= MARBLE_RADIUS + 0.12 && rVel.y <= 3.5) {
+          const seg = this.segments[segIdx];
+          const sp = seg.spec;
+          const prof = getSurfaceProfile(sp, this.worldStyle);
 
-      const [lx, ly, lz] = worldToLocalVec(st.x - seg.x, st.y - seg.y, st.z - seg.z, s.yawRad, s.pitchRad, s.rollRad);
-      const halfW = s.width * 0.5;
-      const halfT = s.thickness * 0.5;
-      const halfL = s.length * 0.5;
+          st.surfaceNormal = { x: rayHit.normal.x, y: rayHit.normal.y, z: rayHit.normal.z };
 
-      // Narrow tunnel interior side-wall & ceiling containment (open at entry & exit)
-      if (s.isTunnel && Math.abs(lz) <= halfL && ly > -halfT && ly < halfT + 3.4) {
-        const innerW = Math.max(0.9, halfW - 0.35);
-        if (Math.abs(lx) > innerW - MARBLE_RADIUS && Math.abs(lx) < halfW + 0.5) {
-          const wallSign = lx >= 0 ? 1 : -1;
-          const penWall = Math.abs(lx) - (innerW - MARBLE_RADIUS);
-          if (penWall > 0) {
-            const [wnx, wny, wnz] = localToWorldVec(-wallSign, 0, 0, s.yawRad, s.pitchRad, s.rollRad);
-            st.x += wnx * penWall;
-            st.y += wny * penWall;
-            st.z += wnz * penWall;
-            const vn = st.vx * wnx + st.vy * wny + st.vz * wnz;
-            if (vn < 0) {
-              st.vx -= 1.25 * vn * wnx;
-              st.vy -= 1.25 * vn * wny;
-              st.vz -= 1.25 * vn * wnz;
+          if (sp.kind === 'bounce_pad') {
+            this.marbleBody.setLinvel({ x: rVel.x, y: Math.max(rVel.y, 14.8), z: rVel.z }, true);
+            events.bounced = true;
+          } else {
+            st.grounded = true;
+            st.standingSegIdx = segIdx;
+            st.furthestSegIdx = Math.max(st.furthestSegIdx, segIdx);
+            st.surfaceKind = sp.kind;
+            st.surfaceMaterial = prof.mat;
+            st.courseYawRad = sp.yawRad;
+
+            if (!wasGrounded && preLandingVy < -4.2) {
+              events.collidedIntensity = Math.max(events.collidedIntensity, Math.min(1, Math.abs(preLandingVy) / 15));
+              events.impactPos = { x: rPos.x, y: rPos.y - MARBLE_RADIUS, z: rPos.z };
             }
-          }
-        }
-        const ceilY = halfT + 3.1 - MARBLE_RADIUS;
-        if (ly > ceilY && ly < halfT + 3.5) {
-          const penCeil = ly - ceilY;
-          const [wnx, wny, wnz] = localToWorldVec(0, -1, 0, s.yawRad, s.pitchRad, s.rollRad);
-          st.x += wnx * penCeil;
-          st.y += wny * penCeil;
-          st.z += wnz * penCeil;
-          if (st.vy > 0) st.vy *= -0.3;
-        }
-      }
-
-      const withinPlanar = s.isRotatingDisc
-        ? Math.hypot(lx, lz) <= halfW + 0.04
-        : Math.abs(lx) <= halfW + 0.04 && Math.abs(lz) <= halfL + 0.12;
-
-      if (withinPlanar) {
-        let surfaceTopY = halfT;
-        let lnX = 0;
-        let lnY = 1;
-        let lnZ = 0;
-
-        if (s.isHalfPipe) {
-          const u = Math.max(-1, Math.min(1, lx / halfW));
-          surfaceTopY = halfT + u * u * 1.5;
-          const slope = (3.0 * u) / Math.max(0.5, halfW);
-          const nLen = Math.hypot(slope, 1);
-          lnX = -slope / nLen;
-          lnY = 1 / nLen;
-        }
-
-        const worldDeckY = seg.y + surfaceTopY + Math.sin(s.pitchRad) * lz;
-        if (st.y >= worldDeckY - 0.5 && worldDeckY > bestShadowBelow) {
-          bestShadowBelow = worldDeckY;
-          st.groundShadowY = worldDeckY + 0.03;
-        }
-
-        const dySurface = ly - surfaceTopY;
-        if (ly >= -halfT * 0.4 && dySurface < MARBLE_RADIUS) {
-          const pen = MARBLE_RADIUS - dySurface;
-          if (pen > 0 && pen < MARBLE_RADIUS * 1.85) {
-            const [wnx, wny, wnz] = localToWorldVec(lnX, lnY, lnZ, s.yawRad, s.pitchRad, s.rollRad);
-            st.x += wnx * pen;
-            st.y += wny * pen;
-            st.z += wnz * pen;
-
-            const vn = st.vx * wnx + st.vy * wny + st.vz * wnz;
-            if (vn < 0) {
-              const restitution = s.kind === 'bounce_pad' ? 1.2 : Math.abs(vn) > 6.5 ? 0.28 : 0;
-              const impact = Math.abs(vn);
-              st.vx -= (1 + restitution) * vn * wnx;
-              st.vy -= (1 + restitution) * vn * wny;
-              st.vz -= (1 + restitution) * vn * wnz;
-              if (s.kind === 'bounce_pad') {
-                st.vy = Math.max(st.vy, 14.8);
-                events.bounced = true;
-              } else if (impact > 4.2) {
-                events.collidedIntensity = Math.max(events.collidedIntensity, Math.min(1, impact / 15));
-                events.impactPos = { x: st.x, y: st.y - MARBLE_RADIUS, z: st.z };
+            if (sp.isBreakable) seg.breakTriggered = true;
+            if (prof.mat === 'lava' && sp.kind !== 'boost_pad' && !st.hasShield) {
+              this.marbleBody.setLinvel({ x: rVel.x, y: Math.max(rVel.y, 7.2), z: rVel.z }, true);
+              events.bounced = true;
+            }
+            if (sp.kind === 'boost_pad') {
+              const [bx, by, bz] = localToWorldVec(0, 0, 1, sp.yawRad, sp.pitchRad, sp.rollRad);
+              const speedFwd = rVel.x * bx + rVel.y * by + rVel.z * bz;
+              if (speedFwd < 24) {
+                const bImp = 42 * dt * mass;
+                this.marbleBody.applyImpulse({ x: bx * bImp, y: by * bImp, z: bz * bImp }, true);
+                events.boosted = true;
               }
             }
-
-            if (pen > bestGroundPen && s.kind !== 'bounce_pad') {
-              bestGroundPen = pen;
-              st.grounded = true;
-              st.standingSegIdx = idx;
-              st.furthestSegIdx = Math.max(st.furthestSegIdx, idx);
-              st.surfaceKind = s.kind;
-              st.surfaceMaterial = getSurfaceProfile(s, this.worldStyle).mat;
-              st.surfaceNormal = { x: wnx, y: wny, z: wnz };
-              st.courseYawRad = s.yawRad;
-              st.groundShadowY = st.y - MARBLE_RADIUS + 0.03;
-
-              if (s.isBreakable) seg.breakTriggered = true;
-              if (s.surfaceMaterial === 'lava' && s.kind !== 'boost_pad') {
-                // Molten hazard scorch push unless shield absorbs
-                if (!st.hasShield) {
-                  st.vy = Math.max(st.vy, 7.2);
-                  events.bounced = true;
-                }
-              }
-              if (s.kind === 'boost_pad') {
-                const [bx, by, bz] = localToWorldVec(0, 0, 1, s.yawRad, s.pitchRad, s.rollRad);
-                const speedFwd = st.vx * bx + st.vy * by + st.vz * bz;
-                if (speedFwd < 24) {
-                  st.vx += bx * 40 * dt;
-                  st.vy += by * 40 * dt;
-                  st.vz += bz * 40 * dt;
-                  events.boosted = true;
-                }
-              }
-              if (s.isCheckpoint && st.checkpointIdx < idx) {
-                st.checkpointIdx = idx;
-                st.checkpointX = seg.x;
-                st.checkpointY = seg.y + s.thickness * 0.5 + MARBLE_RADIUS + 0.08;
-                st.checkpointZ = seg.z;
-                st.checkpointYaw = s.yawRad;
-                events.activatedCheckpoint = idx;
-              }
-              if (s.isFinish && !this.hitFinish) {
-                this.hitFinish = true;
-                events.reachedFinish = true;
-              }
+            if (sp.isCheckpoint && st.checkpointIdx < segIdx) {
+              st.checkpointIdx = segIdx;
+              st.checkpointX = seg.x;
+              st.checkpointY = seg.y + sp.thickness * 0.5 + MARBLE_RADIUS + 0.08;
+              st.checkpointZ = seg.z;
+              st.checkpointYaw = sp.yawRad;
+              events.activatedCheckpoint = segIdx;
             }
-          }
-        }
-      } else if (!s.isRotatingDisc && Math.abs(lz) <= halfL && Math.abs(lx) <= halfW + MARBLE_RADIUS && ly < halfT && ly > halfT - MARBLE_RADIUS * 0.85) {
-        const sign = lx > 0 ? 1 : -1;
-        const clampedX = sign * halfW;
-        const edgeDx = lx - clampedX;
-        const edgeDy = ly - halfT;
-        const edgeDist = Math.hypot(edgeDx, edgeDy);
-        if (edgeDist > 1e-4 && edgeDist < MARBLE_RADIUS) {
-          const pen = MARBLE_RADIUS - edgeDist;
-          const [wnx, wny, wnz] = localToWorldVec(edgeDx / edgeDist, edgeDy / edgeDist, 0, s.yawRad, s.pitchRad, s.rollRad);
-          st.x += wnx * pen;
-          st.y += wny * pen;
-          st.z += wnz * pen;
-          const vn = st.vx * wnx + st.vy * wny + st.vz * wnz;
-          if (vn < 0) {
-            st.vx -= vn * wnx;
-            st.vy -= vn * wny;
-            st.vz -= vn * wnz;
+            if (sp.isFinish && !this.hitFinish) {
+              this.hitFinish = true;
+              events.reachedFinish = true;
+            }
           }
         }
       }
@@ -766,174 +1048,79 @@ export class MarblePhysicsEngine {
     if (st.grounded && !wasGrounded) {
       events.landed = true;
       events.landingSpeed = Math.abs(preLandingVy);
-      events.impactPos = { x: st.x, y: st.y - MARBLE_RADIUS, z: st.z };
+      events.impactPos = { x: rPos.x, y: rPos.y - MARBLE_RADIUS, z: rPos.z };
     }
 
-    // 6. Dynamic Obstacle Collisions
-    for (const ob of this.obstacles) {
-      const sp = ob.spec;
-      if (sp.kind === 'magnet_node') continue;
+    // 6. Inspect Rapier Obstacle Collisions / Shield Absorbs
+    for (const [i, or] of this.obsRapier.entries()) {
+      const ob = this.obstacles[i];
+      let hit = false;
+      for (const col of or.colliders) {
+        if (useShieldSensor) {
+          if (this.rapierWorld.intersectionPair(this.marbleCollider, col)) {
+            hit = true;
+            break;
+          }
+        } else {
+          this.rapierWorld.contactPair(this.marbleCollider, col, () => {
+            hit = true;
+          });
+          if (hit) break;
+        }
+      }
 
-      if (sp.kind === 'bouncer') {
-        const dx = st.x - ob.x;
-        const dy = st.y - ob.y;
-        const dz = st.z - ob.z;
-        const minR = MARBLE_RADIUS + sp.radius;
-        const d = Math.hypot(dx, dy, dz);
-        if (d > 1e-4 && d < minR) {
-          const nx = dx / d;
-          const ny = dy / d;
-          const nz = dz / d;
-          const pen = minR - d;
-          st.x += nx * pen;
-          st.y += ny * pen;
-          st.z += nz * pen;
-          st.vx = nx * 13.5;
-          st.vy = Math.max(st.vy, ny * 8 + 4.5);
-          st.vz = nz * 13.5;
-          events.bounced = true;
-          events.collidedIntensity = 0.9;
+      if (hit) {
+        if (st.hasShield) {
+          st.hasShield = false;
+          this.shieldCooldown = 0.6;
+          events.shieldAbsorbed = true;
+          events.collidedIntensity = 0.35;
           events.impactPos = { x: st.x, y: st.y, z: st.z };
-        }
-      } else if (sp.kind === 'moving_wall') {
-        // Sweeping barrier oriented across track
-        const [lx, ly, lz] = worldToLocalVec(
-          st.x - ob.bobX,
-          st.y - ob.bobY,
-          st.z - ob.bobZ,
-          sp.yawRad,
-          0,
-          0
-        );
-        const halfWallW = sp.length * 0.5;
-        const halfWallH = 1.25;
-        const halfWallD = sp.radius;
-        const cx = Math.max(-halfWallW, Math.min(halfWallW, lx));
-        const cy = Math.max(-halfWallH, Math.min(halfWallH, ly));
-        const cz = Math.max(-halfWallD, Math.min(halfWallD, lz));
-        const dx = lx - cx;
-        const dy = ly - cy;
-        const dz = lz - cz;
-        const d = Math.hypot(dx, dy, dz);
-        if (d > 1e-4 && d < MARBLE_RADIUS) {
-          const pen = MARBLE_RADIUS - d;
-          const [wnx, wny, wnz] = localToWorldVec(dx / d, dy / d, dz / d, sp.yawRad, 0, 0);
-          st.x += wnx * pen;
-          st.y += wny * pen;
-          st.z += wnz * pen;
-          const vn = st.vx * wnx + st.vy * wny + st.vz * wnz;
-          this.resolveObstacleDamage(wnx, wny, wnz, vn, 4.5, events);
-        }
-      } else if (sp.kind === 'spinning_wheel') {
-        // Vertical 4-spoke wheel rotating around track forward Z-axis
-        const [lx, ly, lz] = worldToLocalVec(st.x - ob.x, st.y - ob.y, st.z - ob.z, sp.yawRad, 0, 0);
-        if (Math.abs(lz) < MARBLE_RADIUS + sp.radius) {
-          const halfLen = sp.length * 0.5;
-          for (let spoke = 0; spoke < 2; spoke++) {
-            const ang = ob.angle + spoke * (Math.PI * 0.5);
-            const sx = Math.cos(ang);
-            const sy = Math.sin(ang);
-            const proj = Math.max(-halfLen, Math.min(halfLen, lx * sx + ly * sy));
-            const dx = lx - sx * proj;
-            const dy = ly - sy * proj;
-            const dz = lz;
-            const d = Math.hypot(dx, dy, dz);
-            const minR = MARBLE_RADIUS + sp.radius;
-            if (d > 1e-4 && d < minR) {
-              const pen = minR - d;
-              const [wnx, wny, wnz] = localToWorldVec(dx / d, dy / d, dz / d, sp.yawRad, 0, 0);
-              st.x += wnx * pen;
-              st.y += wny * pen;
-              st.z += wnz * pen;
-              const vn = st.vx * wnx + st.vy * wny + st.vz * wnz;
-              this.resolveObstacleDamage(wnx, wny, wnz, vn, 5.2, events);
-            }
+        } else if (this.shieldCooldown <= 0) {
+          if (ob.spec.kind === 'bouncer') {
+            events.bounced = true;
           }
-        }
-      } else if (
-        sp.kind === 'pendulum' ||
-        sp.kind === 'sliding_block' ||
-        sp.kind === 'rolling_boulder' ||
-        sp.kind === 'falling_rock'
-      ) {
-        const dx = st.x - ob.bobX;
-        const dy = st.y - ob.bobY;
-        const dz = st.z - ob.bobZ;
-        const minR = MARBLE_RADIUS + sp.radius;
-        const d = Math.hypot(dx, dy, dz);
-        if (d > 1e-4 && d < minR) {
-          const nx = dx / d;
-          const ny = dy / d;
-          const nz = dz / d;
-          const pen = minR - d;
-          st.x += nx * pen;
-          st.y += ny * pen;
-          st.z += nz * pen;
-          const vn = st.vx * nx + st.vy * ny + st.vz * nz;
-          this.resolveObstacleDamage(nx, ny, nz, vn, 5.4, events);
-        }
-      } else if (sp.kind === 'rotating_bar' || sp.kind === 'spinning_hammer' || sp.kind === 'rotating_gate') {
-        const barCount = sp.kind === 'rotating_gate' ? 2 : 1;
-        for (let b = 0; b < barCount; b++) {
-          const ang = ob.angle + b * (Math.PI * 0.5);
-          const dirX = Math.cos(ang);
-          const dirZ = Math.sin(ang);
-          const relX = st.x - ob.x;
-          const relY = st.y - ob.y;
-          const relZ = st.z - ob.z;
-          const halfBar = sp.length * 0.5;
-          const proj = Math.max(-halfBar, Math.min(halfBar, relX * dirX + relZ * dirZ));
-          const cx = ob.x + dirX * proj;
-          const cz = ob.z + dirZ * proj;
-          const dx = st.x - cx;
-          const dy = relY;
-          const dz = st.z - cz;
-          const d = Math.hypot(dx, dy, dz);
-          const minR = MARBLE_RADIUS + sp.radius;
-          if (d > 1e-4 && d < minR) {
-            const nx = dx / d;
-            const ny = dy / d;
-            const nz = dz / d;
-            const pen = minR - d;
-            st.x += nx * pen;
-            st.y += ny * pen;
-            st.z += nz * pen;
-            const tanX = -dirZ * proj * sp.speed;
-            const tanZ = dirX * proj * sp.speed;
-            const relVx = st.vx - tanX;
-            const relVz = st.vz - tanZ;
-            const vn = relVx * nx + st.vy * ny + relVz * nz;
-            this.resolveObstacleDamage(nx, ny, nz, vn, 4.0, events);
-          }
+          events.collidedIntensity = Math.max(events.collidedIntensity, 0.85);
+          events.impactPos = { x: st.x, y: st.y, z: st.z };
         }
       }
     }
 
-    // 7. Collectible Gem Pickups & Magnetic Attraction
-    for (const g of this.gems) {
+    // 7. Collectible Gem Pickups & Magnet Attraction
+    for (let i = 0; i < this.gems.length; i++) {
+      const g = this.gems[i];
       if (g.collected) continue;
       const dx = st.x - g.x;
       const dy = st.y - g.y;
       const dz = st.z - g.z;
       const d = Math.hypot(dx, dy, dz);
+      const gc = this.gemSensors.get(i);
+
       if (st.magnetRemaining > 0 && d > 0.1 && d < 9.5) {
         const pullStep = Math.min(d, (16.5 - d * 0.8) * dt);
         g.x += (dx / d) * pullStep;
         g.y += (dy / d) * pullStep;
         g.z += (dz / d) * pullStep;
+        gc?.parent()?.setTranslation({ x: g.x, y: g.y, z: g.z }, true);
       }
-      if (Math.hypot(st.x - g.x, st.y - g.y, st.z - g.z) < MARBLE_RADIUS + 0.72) {
+
+      if ((gc && this.rapierWorld.intersectionPair(this.marbleCollider, gc)) || d < MARBLE_RADIUS + 0.72) {
         g.collected = true;
+        gc?.setEnabled(false);
         events.collectedGems += g.spec.value;
         if (g.spec.isSecret) events.collectedSecret = true;
       }
     }
 
-    // 7b. Power-Up Orbs (Speed Boost, Magnet, Shield)
-    for (const p of this.powerups) {
+    // 8. Power-Up Orbs (Speed Boost, Magnet, Shield) via Rapier Sensors
+    for (let i = 0; i < this.powerups.length; i++) {
+      const p = this.powerups[i];
       if (p.collected) continue;
-      if (Math.hypot(st.x - p.spec.x, st.y - p.spec.y, st.z - p.spec.z) < MARBLE_RADIUS + 0.8) {
+      const pc = this.powerupSensors.get(i);
+      const dist = Math.hypot(st.x - p.spec.x, st.y - p.spec.y, st.z - p.spec.z);
+      if ((pc && this.rapierWorld.intersectionPair(this.marbleCollider, pc)) || dist < MARBLE_RADIUS + 0.8) {
         p.collected = true;
+        pc?.setEnabled(false);
         events.activatedPowerup = p.spec.kind;
         if (p.spec.kind === 'speed') {
           st.speedBoostRemaining = 6.5;
@@ -945,40 +1132,17 @@ export class MarblePhysicsEngine {
       }
     }
 
-    // 8. Angular Rolling Rotation Without Slipping (omega = n x v / R; angle = dist / R)
-    st.speed = Math.hypot(st.vx, st.vy, st.vz);
-    if (st.grounded) {
-      if (st.speed < 0.001) {
-        st.angVelX = 0;
-        st.angVelY = 0;
-        st.angVelZ = 0;
-      } else {
-        const n = st.surfaceNormal;
-        st.angVelX = (n.y * st.vz - n.z * st.vy) / MARBLE_RADIUS;
-        st.angVelY = (n.z * st.vx - n.x * st.vz) / MARBLE_RADIUS;
-        st.angVelZ = (n.x * st.vy - n.y * st.vx) / MARBLE_RADIUS;
-      }
-    } else {
-      st.angVelX *= 0.994;
-      st.angVelY *= 0.994;
-      st.angVelZ *= 0.994;
-    }
-
-    const angSpeed = Math.hypot(st.angVelX, st.angVelY, st.angVelZ);
-    if (angSpeed > 1e-4) {
-      const theta = angSpeed * dt;
-      const half = theta * 0.5;
-      const s = Math.sin(half) / angSpeed;
-      const dqX = st.angVelX * s;
-      const dqY = st.angVelY * s;
-      const dqZ = st.angVelZ * s;
-      const dqW = Math.cos(half);
-      const [nx, ny, nz, nw] = normQuat(...mulQuat(dqX, dqY, dqZ, dqW, st.qx, st.qy, st.qz, st.qw));
-      st.qx = nx;
-      st.qy = ny;
-      st.qz = nz;
-      st.qw = nw;
-    }
+    // Sync final simulated values back for external inspection & next step delta detection
+    const fPos = this.marbleBody.translation();
+    const fVel = this.marbleBody.linvel();
+    st.x = fPos.x;
+    st.y = fPos.y;
+    st.z = fPos.z;
+    st.vx = fVel.x;
+    st.vy = fVel.y;
+    st.vz = fVel.z;
+    this.lastSyncedPos = { x: st.x, y: st.y, z: st.z };
+    this.lastSyncedVel = { vx: st.vx, vy: st.vy, vz: st.vz };
 
     if (st.y < this.fallFloorY) {
       events.fell = true;
@@ -996,5 +1160,27 @@ export class MarblePhysicsEngine {
     const fin = this.segments[this.segments.length - 1];
     if (!fin) return 0;
     return Math.max(0, Math.round(Math.hypot(fin.x - this.state.x, fin.z - this.state.z)));
+  }
+
+  public getDistanceCovered(): number {
+    const fin = this.segments[this.segments.length - 1];
+    if (!fin) return 0;
+    const total = Math.max(1, Math.hypot(fin.x - this.segments[0].spec.x, fin.z - this.segments[0].spec.z));
+    const rem = this.getDistanceRemaining();
+    return Math.max(0, Math.round(total - rem));
+  }
+
+  public dispose(): void {
+    this.segRapier.clear();
+    this.obsRapier.clear();
+    this.colliderHandleToSegIdx.clear();
+    this.gemSensors.clear();
+    this.powerupSensors.clear();
+    if (this.rapierWorld) {
+      this.rapierWorld.free();
+      this.rapierWorld = null;
+    }
+    this.marbleBody = null;
+    this.marbleCollider = null;
   }
 }

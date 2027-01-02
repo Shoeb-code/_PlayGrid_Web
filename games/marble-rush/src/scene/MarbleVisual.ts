@@ -27,6 +27,8 @@ interface ParticleOrb {
 export class MarbleVisual {
   public readonly root: TransformNode;
   public readonly sphere: Mesh;
+  private innerCore: Mesh;
+  private innerCoreMat: PBRMaterial;
 
   private pbrMat: PBRMaterial;
   private tex: DynamicTexture;
@@ -58,11 +60,20 @@ export class MarbleVisual {
     this.tex = new DynamicTexture('marble-skin-tex', { width: 512, height: 256 }, scene, true);
     this.pbrMat.albedoTexture = this.tex;
 
-    this.sphere = MeshBuilder.CreateSphere('marble-sphere', { diameter: MARBLE_RADIUS * 2, segments: 48 }, scene);
+    this.sphere = MeshBuilder.CreateSphere('marble-sphere', { diameter: MARBLE_RADIUS * 2, segments: 64 }, scene);
     this.sphere.parent = this.root;
     this.sphere.rotationQuaternion = Quaternion.Identity();
     this.sphere.material = this.pbrMat;
     if (shadowGen) shadowGen.addShadowCaster(this.sphere);
+
+    // Inner glowing faceted core visible inside translucent glass & crystal marbles
+    this.innerCoreMat = new PBRMaterial('marble-core-mat', scene);
+    this.innerCoreMat.metallic = 0.65;
+    this.innerCoreMat.roughness = 0.12;
+    this.innerCore = MeshBuilder.CreatePolyhedron('marble-inner-core', { type: 1, size: MARBLE_RADIUS * 0.48 }, scene);
+    this.innerCore.parent = this.sphere;
+    this.innerCore.material = this.innerCoreMat;
+    this.innerCore.isPickable = false;
 
     // Translucent energy shield bubble shown while shield protection is active
     this.shieldMat = new StandardMaterial('mr-shield-mat', scene);
@@ -159,8 +170,11 @@ export class MarbleVisual {
     this.pbrMat.roughness = skin.roughness;
     this.pbrMat.alpha = skin.alpha;
     this.pbrMat.emissiveColor = acc.scale(skin.emissiveScale * 0.42);
-    this.pbrMat.clearCoat.intensity = skin.pattern === 'crystal' ? 1.0 : 0.88;
+    this.pbrMat.clearCoat.intensity = skin.pattern === 'crystal' ? 1.0 : 0.92;
     this.pbrMat.subSurface.isRefractionEnabled = false;
+    this.innerCoreMat.albedoColor = Color3.FromHexString(skin.baseHex);
+    this.innerCoreMat.emissiveColor = acc.scale(Math.max(0.45, skin.emissiveScale));
+    this.innerCore.isVisible = skin.alpha < 0.98 || skin.pattern === 'crystal' || skin.pattern === 'gem' || skin.pattern === 'plasma';
     this.glowLight.diffuse = acc;
     this.glowLight.intensity = skin.emissiveScale > 0.25 ? 0.78 : 0.28;
 
@@ -253,14 +267,22 @@ export class MarbleVisual {
     this.tex.update();
   }
 
-  public sync(dt: number, state: MarbleState, particleDensity = 1): void {
+  public sync(dt: number, state: MarbleState, particleDensity = 1, interpAlpha = 1): void {
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
     this.fxTime += safeDt;
-    this.root.position.set(state.x, state.y, state.z);
+    const t = Math.max(0, Math.min(1, interpAlpha));
+    const ix = state.prevRenderX + (state.x - state.prevRenderX) * t;
+    const iy = state.prevRenderY + (state.y - state.prevRenderY) * t;
+    const iz = state.prevRenderZ + (state.z - state.prevRenderZ) * t;
+    this.root.position.set(ix, iy, iz);
     if (!this.sphere.rotationQuaternion) {
       this.sphere.rotationQuaternion = new Quaternion();
     }
     this.sphere.rotationQuaternion.set(state.qx, state.qy, state.qz, state.qw);
+    if (this.innerCore.isVisible) {
+      this.innerCore.rotation.y = this.fxTime * 1.1;
+      this.innerCore.rotation.x = this.fxTime * 0.65;
+    }
 
     this.shieldMesh.isVisible = state.hasShield;
     if (state.hasShield) {
@@ -276,10 +298,10 @@ export class MarbleVisual {
     }
 
     if (state.groundShadowY !== null) {
-      const airGap = Math.max(0, state.y - MARBLE_RADIUS - state.groundShadowY);
+      const airGap = Math.max(0, iy - MARBLE_RADIUS - state.groundShadowY);
       const scale = Math.max(0.35, 1.05 - airGap * 0.14);
       this.contactShadow.isVisible = true;
-      this.contactShadow.position.set(state.x, state.groundShadowY, state.z);
+      this.contactShadow.position.set(ix, state.groundShadowY, iz);
       this.contactShadow.scaling.setAll(scale);
     } else {
       this.contactShadow.isVisible = false;
@@ -336,6 +358,8 @@ export class MarbleVisual {
     this.shadowTex.dispose();
     this.tex.dispose();
     this.pbrMat.dispose();
+    this.innerCoreMat.dispose();
+    this.innerCore.dispose();
     this.sphere.dispose();
     this.glowLight.dispose();
     this.root.dispose();

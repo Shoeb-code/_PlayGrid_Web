@@ -178,14 +178,15 @@ export class ProgressManager {
     this.state.xp += xpEarned;
 
     const prev = this.state.levels[input.level.id];
+    const bestTime =
+      prev?.bestTimeSec && prev.bestTimeSec > 0
+        ? Math.min(prev.bestTimeSec, Number(input.elapsedSec.toFixed(2)))
+        : Number(input.elapsedSec.toFixed(2));
     this.state.levels[input.level.id] = {
       levelId: input.level.id,
       completed: true,
       stars: Math.max(prev?.stars ?? 0, starsEarned) as 0 | 1 | 2 | 3,
-      bestTimeSec:
-        prev?.bestTimeSec && prev.bestTimeSec > 0
-          ? Math.min(prev.bestTimeSec, Number(input.elapsedSec.toFixed(2)))
-          : Number(input.elapsedSec.toFixed(2)),
+      bestTimeSec: bestTime,
       bestGems: Math.max(prev?.bestGems ?? 0, input.gemsCollected),
     };
 
@@ -202,10 +203,13 @@ export class ProgressManager {
       world: input.world,
       score: computedScore,
       elapsedSec: Number(input.elapsedSec.toFixed(2)),
+      bestTimeSec: bestTime,
       gemsCollected: input.gemsCollected,
       totalGems: input.level.gems.length,
       secretsCollected,
       falls: input.falls,
+      distanceCoveredM: input.level.totalCourseLength,
+      totalCourseLength: input.level.totalCourseLength,
       starsEarned,
       xpEarned,
       nextLevelUnlocked,

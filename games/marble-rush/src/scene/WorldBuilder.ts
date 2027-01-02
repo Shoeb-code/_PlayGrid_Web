@@ -227,7 +227,7 @@ export class WorldBuilder {
       accentHex: string,
       metallic: number,
       roughness: number,
-      pattern: 'stone' | 'metal' | 'wood' | 'ice' | 'crystal' | 'lava',
+      pattern: 'stone' | 'metal' | 'wood' | 'ice' | 'crystal' | 'lava' | 'glass',
       alpha = 1
     ): PBRMaterial => {
       const tex = new DynamicTexture(`mr-tex-${id}`, { width: 256, height: 256 }, this.scene, true);
@@ -236,25 +236,53 @@ export class WorldBuilder {
       ctx.fillRect(0, 0, 256, 256);
 
       if (pattern === 'wood') {
-        ctx.fillStyle = '#5C3A21';
+        ctx.fillStyle = '#B87235';
         ctx.fillRect(0, 0, 256, 256);
-        ctx.fillStyle = '#734B2B';
         for (let x = 0; x < 256; x += 32) {
+          ctx.fillStyle = x % 64 === 0 ? '#CE8745' : '#A9642A';
           ctx.fillRect(x + 2, 0, 28, 256);
         }
-        ctx.fillStyle = 'rgba(20,10,4,0.35)';
-        for (let y = 0; y < 256; y += 48) ctx.fillRect(0, y, 256, 2);
+        ctx.fillStyle = 'rgba(58,28,8,0.42)';
+        for (let y = 0; y < 256; y += 64) ctx.fillRect(0, y, 256, 4);
+      } else if (pattern === 'glass') {
+        const gGrad = ctx.createLinearGradient(0, 0, 256, 256);
+        gGrad.addColorStop(0, '#A5F3FC');
+        gGrad.addColorStop(0.5, '#67E8F9');
+        gGrad.addColorStop(1, '#38BDF8');
+        ctx.fillStyle = gGrad;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(6, 6, 244, 244);
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.fillRect(24, 0, 18, 256);
+        ctx.fillRect(214, 0, 18, 256);
       } else if (pattern === 'metal') {
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 2);
+        const mGrad = ctx.createLinearGradient(0, 0, 256, 0);
+        mGrad.addColorStop(0, '#1E293B');
+        mGrad.addColorStop(0.5, '#334155');
+        mGrad.addColorStop(1, '#1E293B');
+        ctx.fillStyle = mGrad;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 3);
         ctx.strokeStyle = accentHex;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 6;
         ctx.strokeRect(4, 4, 248, 248);
       } else if (pattern === 'lava') {
-        ctx.fillStyle = '#241412';
+        ctx.fillStyle = '#311510';
         ctx.fillRect(0, 0, 256, 256);
         ctx.strokeStyle = '#F97316';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 8;
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, i * 44);
+          ctx.lineTo(128, i * 44 + 20);
+          ctx.lineTo(256, i * 44 - 10);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = 3;
         for (let i = 0; i < 6; i++) {
           ctx.beginPath();
           ctx.moveTo(0, i * 44);
@@ -263,17 +291,25 @@ export class WorldBuilder {
           ctx.stroke();
         }
       } else if (pattern === 'ice' || pattern === 'crystal') {
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
         for (let i = 0; i < 10; i++) {
-          ctx.fillRect((i * 41) % 240, 0, 6, 256);
+          ctx.fillRect((i * 41) % 240, 0, 8, 256);
         }
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(4, 4, 248, 248);
       } else {
-        // stone pavers
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 256, 2);
+        // Stylized colorful Super Monkey Ball style track tiles
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 4; col++) {
+            const alt = (row + col) % 2 === 0;
+            ctx.fillStyle = alt ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.16)';
+            ctx.fillRect(col * 64 + 2, row * 64 + 2, 60, 60);
+          }
+        }
         ctx.fillStyle = accentHex;
-        ctx.globalAlpha = 0.22;
-        ctx.fillRect(124, 0, 8, 256);
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(122, 0, 12, 256);
         ctx.globalAlpha = 1;
       }
 
@@ -286,23 +322,27 @@ export class WorldBuilder {
       mat.roughness = roughness;
       mat.alpha = alpha;
       if (pattern === 'lava') {
-        mat.emissiveColor = new Color3(0.55, 0.18, 0.04);
-      } else if (pattern === 'crystal' || pattern === 'ice') {
+        mat.emissiveColor = new Color3(0.55, 0.2, 0.04);
+      } else if (pattern === 'crystal' || pattern === 'ice' || pattern === 'glass') {
         mat.clearCoat.isEnabled = true;
-        mat.clearCoat.intensity = 0.85;
-        mat.clearCoat.roughness = 0.06;
+        mat.clearCoat.intensity = 0.94;
+        mat.clearCoat.roughness = 0.05;
+        if (pattern === 'glass') {
+          mat.emissiveColor = new Color3(0.08, 0.38, 0.52);
+        }
       }
       this.mats.push(mat);
       return mat;
     };
 
     return {
-      stone: makeTexMat('stone', world.trackColor, world.accentHex, 0.14, 0.62, 'stone'),
-      metal: makeTexMat('metal', [0.16, 0.2, 0.3], world.accentHex, 0.84, 0.24, 'metal'),
-      wood: makeTexMat('wood', [0.42, 0.26, 0.14], '#F59E0B', 0.04, 0.78, 'wood'),
+      stone: makeTexMat('stone', world.trackColor, world.accentHex, 0.12, 0.52, 'stone'),
+      metal: makeTexMat('metal', [0.16, 0.22, 0.34], world.accentHex, 0.84, 0.22, 'metal'),
+      wood: makeTexMat('wood', [0.72, 0.45, 0.2], '#FACC15', 0.04, 0.72, 'wood'),
+      glass: makeTexMat('glass', [0.55, 0.92, 1.0], '#E0F2FE', 0.16, 0.05, 'glass', 0.54),
       ice: makeTexMat('ice', [0.68, 0.92, 1.0], '#E0F2FE', 0.18, 0.06, 'ice', 0.92),
-      crystal: makeTexMat('crystal', [0.34, 0.26, 0.56], '#C084FC', 0.25, 0.08, 'crystal', 0.88),
-      lava: makeTexMat('lava', [0.2, 0.1, 0.08], '#F97316', 0.22, 0.45, 'lava'),
+      crystal: makeTexMat('crystal', [0.46, 0.3, 0.78], '#C084FC', 0.25, 0.08, 'crystal', 0.88),
+      lava: makeTexMat('lava', [0.24, 0.12, 0.08], '#F97316', 0.22, 0.45, 'lava'),
     };
   }
 
@@ -454,6 +494,30 @@ export class WorldBuilder {
         }
         deck.receiveShadows = true;
         deckMesh = deck;
+
+        // Smooth cylindrical joint collar at entry of connected curved/banked/spiral segments so transitions never look blocky
+        if (i > 0) {
+          const prevSp = segments[i - 1].spec;
+          const distCenter = Math.hypot(sp.x - prevSp.x, sp.y - prevSp.y, sp.z - prevSp.z);
+          if (
+            !sp.isShortcut &&
+            !prevSp.isShortcut &&
+            !prevSp.isRotatingDisc &&
+            !prevSp.isHalfPipe &&
+            distCenter <= (sp.length + prevSp.length) * 0.5 + 0.6
+          ) {
+            const jointDia = Math.min(sp.width, prevSp.width);
+            const joint = MeshBuilder.CreateCylinder(
+              `mr-joint-${i}`,
+              { height: sp.thickness * 0.98, diameter: jointDia, tessellation: 20 },
+              this.scene
+            );
+            joint.parent = node;
+            joint.position.set(0, 0, -sp.length * 0.5);
+            joint.material = baseSurfaceMat;
+            joint.receiveShadows = true;
+          }
+        }
 
         const underKeel = MeshBuilder.CreateBox(
           `mr-keel-${i}`,
@@ -778,54 +842,103 @@ export class WorldBuilder {
     const grassMat = new PBRMaterial('mr-grass-mat', this.scene);
     grassMat.albedoColor =
       world.style === 'sky'
-        ? new Color3(0.24, 0.72, 0.38)
+        ? Color3.FromHexString('#10B981')
         : world.style === 'jungle'
-          ? new Color3(0.14, 0.45, 0.2)
+          ? Color3.FromHexString('#059669')
           : world.style === 'arctic'
             ? new Color3(0.92, 0.97, 1.0)
-            : new Color3(...world.trackColor);
-    grassMat.roughness = 0.75;
-    grassMat.metallic = 0.05;
+            : Color3.FromHexString(world.accentHex).scale(0.8);
+    grassMat.roughness = 0.68;
+    grassMat.metallic = 0.04;
     this.mats.push(grassMat);
+
+    const leafBrightMat = new PBRMaterial('mr-leaf-bright', this.scene);
+    leafBrightMat.albedoColor =
+      world.style === 'arctic'
+        ? Color3.FromHexString('#38BDF8')
+        : world.style === 'crystal'
+          ? Color3.FromHexString('#A855F7')
+          : Color3.FromHexString('#34D399');
+    leafBrightMat.roughness = 0.62;
+    this.mats.push(leafBrightMat);
+
+    const barkMat = new PBRMaterial('mr-bark-mat', this.scene);
+    barkMat.albedoColor = Color3.FromHexString('#854D27');
+    barkMat.roughness = 0.85;
+    this.mats.push(barkMat);
 
     const rockMat = new PBRMaterial('mr-rock-mat', this.scene);
     rockMat.albedoColor =
       world.style === 'lava'
-        ? new Color3(0.16, 0.11, 0.1)
+        ? Color3.FromHexString('#4A231B')
         : world.style === 'arctic'
-          ? new Color3(0.45, 0.62, 0.78)
-          : new Color3(0.38, 0.35, 0.36);
-    rockMat.roughness = 0.85;
-    rockMat.metallic = 0.08;
+          ? Color3.FromHexString('#5A94C8')
+          : world.style === 'crystal'
+            ? Color3.FromHexString('#4A2E7B')
+            : Color3.FromHexString('#965D3B');
+    rockMat.roughness = 0.84;
+    rockMat.metallic = 0.06;
     this.mats.push(rockMat);
 
     const cloudMat = new PBRMaterial('mr-cloud-mat', this.scene);
-    cloudMat.albedoColor = new Color3(0.98, 0.99, 1.0);
-    cloudMat.emissiveColor = new Color3(0.22, 0.26, 0.34);
-    cloudMat.roughness = 0.9;
-    cloudMat.alpha = 0.9;
+    cloudMat.albedoColor = new Color3(1.0, 1.0, 1.0);
+    cloudMat.emissiveColor = new Color3(0.46, 0.54, 0.64);
+    cloudMat.roughness = 0.88;
+    cloudMat.alpha = 0.94;
     this.mats.push(cloudMat);
 
     const mountainMat = new PBRMaterial('mr-mtn-mat', this.scene);
     mountainMat.albedoColor = new Color3(
-      world.fogColor[0] * 0.75,
-      world.fogColor[1] * 0.78,
-      world.fogColor[2] * 0.88
+      Math.min(1, world.fogColor[0] * 0.88 + 0.06),
+      Math.min(1, world.fogColor[1] * 0.88 + 0.06),
+      Math.min(1, world.fogColor[2] * 0.94 + 0.06)
     );
-    mountainMat.roughness = 0.9;
+    mountainMat.roughness = 0.86;
     this.mats.push(mountainMat);
 
-    // Horizon ring of distant towering mountains / skyline silhouettes
+    // InstancedMesh Prototypes for zero-overhead rich island foliage, colorful flowers & rounded rocks
+    const treeTrunkProto = MeshBuilder.CreateCylinder('mr-proto-trk', { height: 2.6, diameterTop: 0.48, diameterBottom: 0.72, tessellation: 10 }, this.scene);
+    treeTrunkProto.isVisible = false;
+    treeTrunkProto.material = barkMat;
+    treeTrunkProto.parent = this.worldRoot;
+    this.sceneryNodes.push(treeTrunkProto);
+
+    const treeCrownProto = MeshBuilder.CreateSphere('mr-proto-crn', { diameter: 3.1, segments: 12 }, this.scene);
+    treeCrownProto.isVisible = false;
+    treeCrownProto.material = grassMat;
+    treeCrownProto.parent = this.worldRoot;
+    this.sceneryNodes.push(treeCrownProto);
+
+    const rockBoulderProto = MeshBuilder.CreateSphere('mr-proto-rk', { diameter: 2.0, segments: 10 }, this.scene);
+    rockBoulderProto.isVisible = false;
+    rockBoulderProto.material = rockMat;
+    rockBoulderProto.parent = this.worldRoot;
+    this.sceneryNodes.push(rockBoulderProto);
+
+    const flowerColors = ['#FB7185', '#FACC15', '#38BDF8'];
+    const flowerProtos: Mesh[] = flowerColors.map((hex, fi) => {
+      const fm = new StandardMaterial(`mr-flw-mat-${fi}`, this.scene);
+      fm.diffuseColor = Color3.FromHexString(hex);
+      fm.emissiveColor = Color3.FromHexString(hex).scale(0.35);
+      this.mats.push(fm);
+      const flw = MeshBuilder.CreatePolyhedron(`mr-proto-flw-${fi}`, { type: 1, size: 0.42 }, this.scene);
+      flw.isVisible = false;
+      flw.material = fm;
+      flw.parent = this.worldRoot;
+      this.sceneryNodes.push(flw);
+      return flw;
+    });
+
+    // Horizon ring of soft rounded cartoon mountains / stylized skyline towers
     for (let m = 0; m < 18; m++) {
       const ang = (m / 18) * Math.PI * 2;
       const dist = 250 + (m % 3) * 38;
-      const h = 95 + (m % 5) * 28;
-      const mtn = MeshBuilder.CreateCylinder(
-        `mr-mtn-${m}`,
-        { height: h, diameterTop: world.style === 'neon' ? 18 : 2.5, diameterBottom: 72, tessellation: 5 },
-        this.scene
-      );
-      mtn.position.set(Math.cos(ang) * dist, -42 + h * 0.35, Math.sin(ang) * dist + 60);
+      const h = 95 + (m % 5) * 26;
+      const mtn =
+        world.style === 'neon'
+          ? MeshBuilder.CreateBox(`mr-mtn-${m}`, { width: 32, height: h, depth: 32 }, this.scene)
+          : MeshBuilder.CreateSphere(`mr-mtn-${m}`, { diameterX: 98, diameterY: h * 1.45, diameterZ: 92, segments: 12 }, this.scene);
+      mtn.position.set(Math.cos(ang) * dist, -44 + h * 0.28, Math.sin(ang) * dist + 60);
       mtn.parent = this.worldRoot;
       mtn.material = mountainMat;
       this.sceneryNodes.push(mtn);
@@ -837,12 +950,12 @@ export class WorldBuilder {
       const wTex = new DynamicTexture('mr-wf-tex', { width: 128, height: 256 }, this.scene, true);
       const wCtx = wTex.getContext() as unknown as CanvasRenderingContext2D;
       const wGrad = wCtx.createLinearGradient(0, 0, 128, 0);
-      wGrad.addColorStop(0, '#0EA5E9');
+      wGrad.addColorStop(0, '#0284C7');
       wGrad.addColorStop(0.5, '#E0F2FE');
-      wGrad.addColorStop(1, '#38BDF8');
+      wGrad.addColorStop(1, '#06B6D4');
       wCtx.fillStyle = wGrad;
       wCtx.fillRect(0, 0, 128, 256);
-      wCtx.fillStyle = 'rgba(255,255,255,0.5)';
+      wCtx.fillStyle = 'rgba(255,255,255,0.58)';
       for (let y = 0; y < 256; y += 32) {
         wCtx.fillRect(20, y, 16, 18);
         wCtx.fillRect(84, (y + 16) % 256, 18, 18);
@@ -852,7 +965,7 @@ export class WorldBuilder {
       waterMat = new StandardMaterial('mr-wf-mat', this.scene);
       waterMat.diffuseTexture = wTex;
       waterMat.emissiveTexture = wTex;
-      waterMat.alpha = 0.86;
+      waterMat.alpha = 0.88;
       this.mats.push(waterMat);
       this.waterFalls.push({ tex: wTex });
     } else if (world.style === 'lava') {
@@ -862,7 +975,7 @@ export class WorldBuilder {
       lCtx.fillRect(0, 0, 256, 256);
       lCtx.fillStyle = '#F97316';
       for (let i = 0; i < 8; i++) lCtx.fillRect(0, i * 32, 256, 12);
-      lCtx.fillStyle = '#FDE047';
+      lCtx.fillStyle = '#FACC15';
       for (let i = 0; i < 12; i++) lCtx.fillRect((i * 43) % 230, (i * 29) % 230, 18, 8);
       lTex.update();
       this.texs.push(lTex);
@@ -884,85 +997,98 @@ export class WorldBuilder {
     secPropMat.emissiveColor = secondary.scale(0.45);
     this.mats.push(secPropMat);
 
-    // Distinct landmarks placed cleanly along the extended track corridor
-    const stride = Math.max(4, Math.floor(segments.length / 26));
+    // Distinct landmarks placed cleanly along the extended track corridor using InstancedMesh flora
+    const stride = Math.max(4, Math.floor(segments.length / 24));
     for (let i = 0; i < segments.length; i += stride) {
       const s = segments[i];
       const side = (Math.floor(i / stride) % 2 === 0 ? 1 : -1);
       const rightX = Math.cos(s.spec.yawRad);
       const rightZ = -Math.sin(s.spec.yawRad);
-      const px = s.x + rightX * side * (19 + (i % 11));
-      const pz = s.z + rightZ * side * (19 + (i % 11));
-      const py = s.y - 2 + ((i % 5) - 2) * 2.5;
+      const px = s.x + rightX * side * (19 + (i % 10));
+      const pz = s.z + rightZ * side * (19 + (i % 10));
+      const py = s.y - 2 + ((i % 5) - 2) * 2.2;
 
-      if (world.style === 'sky') {
+      if (world.style === 'sky' || world.style === 'jungle') {
         const islandRoot = new TransformNode(`mr-isl-${i}`, this.scene);
         islandRoot.position.set(px, py, pz);
         islandRoot.parent = this.worldRoot;
         this.sceneryNodes.push(islandRoot);
 
-        const diameter = 12 + (i % 6);
-        const cone = MeshBuilder.CreateCylinder(
+        const diameter = 13 + (i % 6);
+        // Tapered stylized terracotta floating island underbelly + plump emerald grass top mound
+        const rockBase = MeshBuilder.CreateCylinder(
           `mr-isl-body-${i}`,
-          { height: 15, diameterTop: diameter, diameterBottom: 1.5, tessellation: 7 },
+          { diameterTop: diameter * 0.96, diameterBottom: diameter * 0.18, height: 10.5, tessellation: 8 },
           this.scene
         );
-        cone.parent = islandRoot;
-        cone.position.y = -7.5;
-        cone.material = rockMat;
+        rockBase.parent = islandRoot;
+        rockBase.position.y = -5.1;
+        rockBase.material = rockMat;
 
-        const cap = MeshBuilder.CreateCylinder(
+        const grassCap = MeshBuilder.CreateSphere(
           `mr-isl-cap-${i}`,
-          { height: 1.5, diameter: diameter * 1.05, tessellation: 7 },
+          { diameterX: diameter * 1.12, diameterY: 3.6, diameterZ: diameter * 1.12, segments: 14 },
           this.scene
         );
-        cap.parent = islandRoot;
-        cap.position.y = 0.5;
-        cap.material = grassMat;
+        grassCap.parent = islandRoot;
+        grassCap.position.y = 0.6;
+        grassCap.material = grassMat;
 
+        // Instanced stylized rounded puff trees & colorful flowers atop island
         for (let t = 0; t < 2; t++) {
           const tx = (t === 0 ? -1 : 1) * diameter * 0.22;
           const tz = (t === 0 ? 1 : -1) * diameter * 0.18;
-          const trunk = MeshBuilder.CreateCylinder(`mr-itrk-${i}-${t}`, { height: 2.2, diameter: 0.55, tessellation: 6 }, this.scene);
+          const trunk = treeTrunkProto.createInstance(`mr-itrk-${i}-${t}`);
           trunk.parent = islandRoot;
-          trunk.position.set(tx, 2.2, tz);
-          trunk.material = baseMat;
-          const crown = MeshBuilder.CreateCylinder(`mr-icrn-${i}-${t}`, { height: 3.4, diameterTop: 0.2, diameterBottom: 2.8, tessellation: 7 }, this.scene);
+          trunk.position.set(tx, 2.8, tz);
+
+          const crown = treeCrownProto.createInstance(`mr-icrn-${i}-${t}`);
           crown.parent = islandRoot;
-          crown.position.set(tx, 4.2, tz);
-          crown.material = grassMat;
+          crown.position.set(tx, 4.9, tz);
+          crown.scaling.set(1.0 + (t % 2) * 0.18, 0.92, 1.0);
         }
 
+        for (let fl = 0; fl < 3; fl++) {
+          const fAng = (fl / 3) * Math.PI * 2 + i;
+          const flower = flowerProtos[(i + fl) % flowerProtos.length].createInstance(`mr-iflw-${i}-${fl}`);
+          flower.parent = islandRoot;
+          flower.position.set(Math.cos(fAng) * diameter * 0.34, 2.35, Math.sin(fAng) * diameter * 0.34);
+        }
+
+        const sideStone = rockBoulderProto.createInstance(`mr-istone-${i}`);
+        sideStone.parent = islandRoot;
+        sideStone.position.set(-side * diameter * 0.28, 2.1, 0.8);
+        sideStone.scaling.set(0.9, 0.55, 0.8);
+
         if (waterMat && (i / stride) % 2 === 0) {
-          const wf = MeshBuilder.CreateBox(`mr-wf-${i}`, { width: 2.4, height: 26, depth: 0.45 }, this.scene);
+          const wf = MeshBuilder.CreateBox(`mr-wf-${i}`, { width: 2.6, height: 26, depth: 0.48 }, this.scene);
           wf.parent = islandRoot;
-          wf.position.set(-side * diameter * 0.46, -12, 0);
+          wf.position.set(-side * diameter * 0.45, -12, 0);
           wf.material = waterMat;
 
-          const mist = MeshBuilder.CreateSphere(`mr-wmist-${i}`, { diameterX: 4.8, diameterY: 1.8, diameterZ: 4.8, segments: 10 }, this.scene);
+          const mist = MeshBuilder.CreateSphere(`mr-wmist-${i}`, { diameterX: 5.2, diameterY: 2.0, diameterZ: 5.2, segments: 10 }, this.scene);
           mist.parent = islandRoot;
-          mist.position.set(-side * diameter * 0.46, -24.5, 0);
+          mist.position.set(-side * diameter * 0.45, -24.5, 0);
           mist.material = cloudMat;
         }
       } else if (world.style === 'neon') {
         const h = 38 + (i % 22);
-        const tw = MeshBuilder.CreateBox(`mr-skysc-${i}`, { width: 8.0, height: h, depth: 8.0 }, this.scene);
+        const tw = MeshBuilder.CreateBox(`mr-skysc-${i}`, { width: 8.2, height: h, depth: 8.2 }, this.scene);
         tw.position.set(px, s.y - 12, pz);
         tw.parent = this.worldRoot;
         tw.material = baseMat;
         this.sceneryNodes.push(tw);
 
-        const crown = MeshBuilder.CreateBox(`mr-skyt-${i}`, { width: 8.4, height: 0.9, depth: 8.4 }, this.scene);
+        const crown = MeshBuilder.CreateBox(`mr-skyt-${i}`, { width: 8.8, height: 1.1, depth: 8.8 }, this.scene);
         crown.position.set(px, s.y - 12 + h * 0.46, pz);
         crown.parent = this.worldRoot;
         crown.material = i % 2 === 0 ? glowMat : secPropMat;
         this.sceneryNodes.push(crown);
 
-        // Animated hovering cyber drone above skyline
         const drone = new TransformNode(`mr-drone-${i}`, this.scene);
         drone.position.set(px, s.y + 9 + (i % 5), pz);
         drone.parent = this.worldRoot;
-        const hull = MeshBuilder.CreateBox(`mr-drh-${i}`, { width: 3.4, height: 0.65, depth: 1.4 }, this.scene);
+        const hull = MeshBuilder.CreateSphere(`mr-drh-${i}`, { diameterX: 3.8, diameterY: 1.1, diameterZ: 2.2, segments: 10 }, this.scene);
         hull.parent = drone;
         hull.material = secPropMat;
         this.sceneryNodes.push(drone);
@@ -970,7 +1096,7 @@ export class WorldBuilder {
       } else if (world.style === 'lava') {
         const spire = MeshBuilder.CreateCylinder(
           `mr-vol-${i}`,
-          { height: 28, diameterTop: 1.2, diameterBottom: 10.5, tessellation: 6 },
+          { height: 28, diameterTop: 2.4, diameterBottom: 11.5, tessellation: 10 },
           this.scene
         );
         spire.position.set(px, s.y - 13, pz);
@@ -980,7 +1106,7 @@ export class WorldBuilder {
 
         const crystal = MeshBuilder.CreateCylinder(
           `mr-lcrys-${i}`,
-          { height: 6.5, diameterTop: 0.2, diameterBottom: 2.2, tessellation: 5 },
+          { height: 6.5, diameterTop: 0.2, diameterBottom: 2.2, tessellation: 6 },
           this.scene
         );
         crystal.position.set(px - side * 4.5, s.y - 2, pz);
@@ -991,10 +1117,10 @@ export class WorldBuilder {
       } else if (world.style === 'crystal') {
         const mesa = MeshBuilder.CreateCylinder(
           `mr-cmesa-${i}`,
-          { height: 18, diameterTop: 11, diameterBottom: 5, tessellation: 6 },
+          { diameterTop: 12.6, diameterBottom: 2.8, height: 9.8, tessellation: 7 },
           this.scene
         );
-        mesa.position.set(px, py - 9, pz);
+        mesa.position.set(px, py - 4, pz);
         mesa.parent = this.worldRoot;
         mesa.material = rockMat;
         this.sceneryNodes.push(mesa);
@@ -1020,43 +1146,26 @@ export class WorldBuilder {
         shard.material = glowMat;
         this.sceneryNodes.push(floater);
         this.hoveringProps.push({ node: floater, baseY: floater.position.y, speed: 0.9, spin: 0.85 });
-      } else if (world.style === 'jungle') {
-        // Stepped Mayan stone pyramid & canopy trees
-        const temple = MeshBuilder.CreateBox(`mr-jtmp-${i}`, { width: 12, height: 12, depth: 12 }, this.scene);
-        temple.position.set(px, py - 6, pz);
-        temple.parent = this.worldRoot;
-        temple.material = rockMat;
-        this.sceneryNodes.push(temple);
-
-        const topTier = MeshBuilder.CreateBox(`mr-jtmpt-${i}`, { width: 7.5, height: 4.5, depth: 7.5 }, this.scene);
-        topTier.position.set(px, py + 2.2, pz);
-        topTier.parent = this.worldRoot;
-        topTier.material = rockMat;
-        this.sceneryNodes.push(topTier);
-
-        const canopy = MeshBuilder.CreateSphere(
-          `mr-jcan-${i}`,
-          { diameterX: 9, diameterY: 5, diameterZ: 9, segments: 8 },
-          this.scene
-        );
-        canopy.position.set(px - side * 4.5, py + 4, pz + 3.2);
-        canopy.parent = this.worldRoot;
-        canopy.material = grassMat;
-        this.sceneryNodes.push(canopy);
       } else {
-        // Arctic Peaks: Icebergs + Snow Flakes
-        const berg = MeshBuilder.CreateCylinder(
+        // Arctic Peaks: Rounded Alpine Snow Mounds + Pine Trees
+        const berg = MeshBuilder.CreateSphere(
           `mr-aberg-${i}`,
-          { height: 24, diameterTop: 2.2, diameterBottom: 12, tessellation: 6 },
+          { diameterX: 14, diameterY: 12, diameterZ: 14, segments: 12 },
           this.scene
         );
-        berg.position.set(px, py - 4, pz);
+        berg.position.set(px, py - 3.5, pz);
         berg.parent = this.worldRoot;
         berg.material = grassMat;
         this.sceneryNodes.push(berg);
+
+        const pine = treeCrownProto.createInstance(`mr-apn-${i}`);
+        pine.parent = this.worldRoot;
+        pine.position.set(px, py + 3.4, pz);
+        pine.scaling.set(0.95, 1.45, 0.95);
       }
 
-      if (world.style === 'sky' || world.style === 'arctic' || world.style === 'jungle') {
+      // Soft puffy clouds framing all daytime/vibrant worlds + floating star orbs
+      if (world.style === 'sky' || world.style === 'arctic' || world.style === 'jungle' || world.style === 'crystal') {
         const cloudRoot = new TransformNode(`mr-cld-${i}`, this.scene);
         const cx = s.x - rightX * side * (28 + (i % 14));
         const cz = s.z - rightZ * side * (28 + (i % 14));
@@ -1074,7 +1183,7 @@ export class WorldBuilder {
           const [ox, oy, oz, dia] = puffs[p];
           const puff = MeshBuilder.CreateSphere(
             `mr-cpuf-${i}-${p}`,
-            { diameterX: dia * 1.45, diameterY: dia * 0.9, diameterZ: dia * 1.25, segments: 10 },
+            { diameterX: dia * 1.45, diameterY: dia * 0.92, diameterZ: dia * 1.25, segments: 10 },
             this.scene
           );
           puff.parent = cloudRoot;

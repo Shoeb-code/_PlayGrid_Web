@@ -307,16 +307,18 @@ export class TrackBuilder {
     stepLen: number,
     opts: { width?: number; pitchDeg?: number; bankDeg?: number; gemsEach?: number; isIce?: boolean; surfaceMaterial?: TrackSurfaceMaterial } = {}
   ): this {
-    const turnStep = totalDeg / steps;
-    const bank = opts.bankDeg ?? (totalDeg > 0 ? 7 : -7);
-    for (let i = 0; i < steps; i++) {
+    const smoothSteps = Math.max(steps, 7);
+    const turnStep = totalDeg / smoothSteps;
+    const adjLen = (steps * stepLen) / smoothSteps;
+    const bank = opts.bankDeg ?? (totalDeg > 0 ? 8 : -8);
+    for (let i = 0; i < smoothSteps; i++) {
       this.addSeg({
-        kind: opts.isIce ? 'ice' : 'flat',
-        length: stepLen,
+        kind: opts.isIce ? 'ice' : 'curved_bank',
+        length: adjLen,
         turnDeg: turnStep,
         pitchDeg: opts.pitchDeg ?? 0,
         rollDeg: bank,
-        width: opts.width ?? 7.0,
+        width: opts.width ?? 7.2,
         gems: i % 2 === 0 ? (opts.gemsEach ?? 1) : 0,
         isIce: opts.isIce,
         surfaceMaterial: opts.surfaceMaterial,
@@ -325,21 +327,55 @@ export class TrackBuilder {
     return this;
   }
 
-  public spiral(totalDeg: number, pitchDeg: number, steps = 10, width = 6.8, isIce = false): this {
+  public spiral(totalDeg: number, pitchDeg: number, steps = 11, width = 6.8, isIce = false): this {
     const turnStep = totalDeg / steps;
     const bank = totalDeg > 0 ? 9 : -9;
     for (let i = 0; i < steps; i++) {
       this.addSeg({
-        kind: isIce ? 'ice' : pitchDeg >= 0 ? 'slope_up' : 'slope_down',
-        length: 8.0,
+        kind: isIce ? 'ice' : 'spiral_ramp',
+        length: 7.2,
         turnDeg: turnStep,
         pitchDeg,
         rollDeg: bank,
         width,
         gems: i % 2 === 0 ? 2 : 0,
         isIce,
+        surfaceMaterial: isIce ? 'ice' : i % 3 === 0 ? 'metal' : 'glass',
       });
     }
+    return this;
+  }
+
+  public glassBridge(
+    length: number,
+    opts: { width?: number; turnDeg?: number; pitchDeg?: number; gems?: number; powerup?: MarblePowerupKind } = {}
+  ): this {
+    this.addSeg({
+      kind: 'glass_bridge',
+      surfaceMaterial: 'glass',
+      length,
+      width: opts.width ?? 6.4,
+      turnDeg: opts.turnDeg ?? 0,
+      pitchDeg: opts.pitchDeg ?? 0,
+      gems: opts.gems ?? 3,
+      powerup: opts.powerup,
+    });
+    return this;
+  }
+
+  public woodBridge(
+    length: number,
+    opts: { width?: number; turnDeg?: number; gems?: number; secretDiamond?: boolean } = {}
+  ): this {
+    this.addSeg({
+      kind: 'wood_bridge',
+      surfaceMaterial: 'wood',
+      length,
+      width: opts.width ?? 4.2,
+      turnDeg: opts.turnDeg ?? 0,
+      gems: opts.gems ?? 3,
+      secretDiamond: opts.secretDiamond,
+    });
     return this;
   }
 
@@ -593,19 +629,21 @@ function appendMultiSectionCourse(
   const spd = 1.6 + worldId * 0.25 + (lvl % 5) * 0.14;
   const isIce = Boolean(opts.isIce);
 
-  // SECTION 1: Starting descent, sweeping turns & initial speed/shield orb
-  tb.flat(16, { width: 8.2, gems: 3, isIce, powerup: 'speed' })
-    .curve(55, 5, 9.0, { width: 7.6, bankDeg: 7, gemsEach: 2, isIce })
-    .slope(-11, 24, { width: 7.4, gems: 3, isIce })
-    .flat(16, { width: 7.4, gems: 2, isIce, obstacle: { kind: 'rotating_bar', speed: spd * 0.9 } })
+  // SECTION 1: Starting speed orb, smooth banked curve, transparent glass bridge & downhill sprint
+  tb.flat(15, { width: 8.4, gems: 3, isIce, powerup: 'speed' })
+    .curve(55, 7, 6.6, { width: 7.6, bankDeg: 8, gemsEach: 2, isIce })
+    .glassBridge(16, { pitchDeg: -7, gems: 3 })
+    .slope(-10, 18, { width: 7.4, gems: 3, isIce, surfaceMaterial: isIce ? 'ice' : 'metal' })
+    .flat(15, { width: 7.4, gems: 2, isIce, obstacle: { kind: 'rotating_bar', speed: spd * 0.9 } })
     .checkpoint();
 
-  // SECTION 2: Narrow wooden/ice bridge, hidden shortcut branch, moving bridges & speed challenge
+  // SECTION 2: Narrow wooden plank bridge, hidden shortcut branch, moving bridges & speed challenge
   tb.hiddenShortcutBranch(22, lvl % 2 === 0 ? 1 : -1)
-    .narrow(20, { gems: 4, isIce })
-    .movingBridge('x', 2.6 + worldId * 0.18, 1.3 + worldId * 0.1, 11.5, 2.2)
+    .woodBridge(16, { width: isIce ? 4.4 : 4.0, gems: 3 })
+    .narrow(14, { gems: 3, isIce })
+    .movingBridge('x', 2.5 + worldId * 0.16, 1.3 + worldId * 0.1, 11.5, 2.0)
     .flat(16, { width: 7.2, gems: 3, isIce, powerup: 'magnet' })
-    .slope(9, 18, { width: 7.2, gems: 2, isIce })
+    .slope(8, 17, { width: 7.2, gems: 2, isIce })
     .flat(16, {
       width: 7.2,
       kind: 'boost_pad',
@@ -615,9 +653,9 @@ function appendMultiSectionCourse(
     })
     .checkpoint();
 
-  // SECTION 3: Elevated ramp, large jump gap, tunnel & rotating wheel/gates
-  tb.jumpGap(4.6 + worldId * 0.28, lvl % 2 === 1, isIce)
-    .tunnel(22, { turnDeg: lvl % 2 === 0 ? 15 : -15, gems: 3 })
+  // SECTION 3: Elevated jump ramp, arched loop tunnel, spiral & rotating wheel/gates
+  tb.jumpGap(4.4 + worldId * 0.25, lvl % 2 === 1, isIce)
+    .tunnel(22, { turnDeg: lvl % 2 === 0 ? 12 : -12, gems: 3, surfaceMaterial: 'metal' })
     .flat(18, {
       width: 7.4,
       gems: 3,
@@ -656,10 +694,8 @@ function appendMultiSectionCourse(
   }
   tb.checkpoint();
 
-  // SECTION 5: Multi-stage finale with pendulum, moving wall, big bounce/jump & finish
-  if (worldId >= 3) {
-    tb.spiral(worldId >= 5 ? 270 : 180, -7, 9, isIce ? 6.0 : 6.4, isIce);
-  }
+  // SECTION 5: Spiral helix ramp, pendulum, moving wall, big bounce/jump & finish
+  tb.spiral(worldId >= 4 ? 220 : 140, -6, 10, isIce ? 6.2 : 6.8, isIce);
   if (worldId === 3) {
     tb.flat(16, { width: 7.0, surfaceMaterial: 'lava', gems: 3, obstacle: { kind: 'pendulum', speed: spd * 1.1 } });
   } else {

@@ -16,7 +16,13 @@ export function MarbleRushExperience({
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-[#060C18] text-slate-100">
+    <div
+      className="min-h-screen text-slate-100"
+      style={{
+        background:
+          'radial-gradient(ellipse 80% 45% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 70%), #050C1B',
+      }}
+    >
       <div className="mx-auto max-w-[1440px] px-2 py-3 sm:px-5 sm:py-5 space-y-8">
         <section aria-label="Marble Rush 3D Arena">
           <GamePlayerClient game={game} onExit={() => router.push('/games')} />

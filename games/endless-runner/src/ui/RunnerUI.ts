@@ -1,10 +1,4 @@
-import {
-  injectGameUiKitStyles,
-  renderConfirmModalHtml,
-  renderFailShieldSvg,
-  renderInstructionsModalHtml,
-  type GameInstructionSpec,
-} from '@playgrid/game-sdk';
+import gsap from 'gsap';
 import { ROBOT_SKINS, RUNNER_LEVELS, RUNNER_WORLDS, getLevelsByWorld } from '../config/levels.js';
 import type {
   LevelDifficulty,
@@ -24,6 +18,7 @@ export interface RunnerHudState {
   world: WorldDefinition;
   score: number;
   distance: number;
+  speed?: number;
   coins: number;
   bestScore: number;
   missionLabel: string;
@@ -57,32 +52,7 @@ export interface RunnerUICallbacks {
   onUserInteract(): void;
 }
 
-const STYLE_ID = 'stratos-futuristic-robot-ui-v3';
-
-const RUNNER_INSTRUCTIONS: GameInstructionSpec = {
-  gameTitle: 'Stratos Runner 3D',
-  subtitle: 'Orbital Sky-Lane Runner',
-  objective: 'Dash through 30 orbital levels across 6 worlds, clear target distances and stage missions, and unlock all 6 robot chassis skins.',
-  controls: [
-    { action: 'Switch Lane', keys: ['A', 'D', '←', '→'] },
-    { action: 'Jump', keys: ['Space', 'W', '↑'] },
-    { action: 'Slide', keys: ['S', '↓'] },
-    { action: 'Pause', keys: ['P', 'Esc'] },
-  ],
-  howToPlay: [
-    'Switch between the 3 orbital lanes to dodge barriers and grab energy cores.',
-    'Jump over low walls, gears, and boulders; slide under overhead laser gates.',
-    'Pick up Shields, Magnets, Turbo Boosts, and 2x Coin power-ups.',
-  ],
-  scoringRules: [
-    'Score rises continuously with distance traveled, cores collected, and cleared obstacles.',
-    'Complete target distance and mission objectives to earn up to 3 stars.',
-  ],
-  specialMechanics: [
-    'Turbo Boost smashes straight through obstacles safely.',
-    'Shield absorbs one impact collision automatically.',
-  ],
-};
+const STYLE_ID = 'stratos-adventure-atelier-ui-v4';
 
 function injectStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
@@ -91,127 +61,224 @@ function injectStyles(): void {
   s.textContent = `
     .sr-overlay {
       position: absolute; inset: 0; pointer-events: none; z-index: 15;
-      font-family: "Inter", "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
-      color: #F8FAFC; display: flex; flex-direction: column; overflow: hidden;
+      font-family: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      color: #F6F8F7; display: flex; flex-direction: column; overflow: hidden;
       user-select: none; -webkit-user-select: none;
     }
     .sr-pe { pointer-events: auto; }
     .sr-glass {
-      background: rgba(8, 14, 28, 0.84);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      background: linear-gradient(160deg, rgba(23, 77, 53, 0.34) 0%, rgba(17, 26, 25, 0.94) 44%, rgba(18, 60, 67, 0.86) 100%);
+      border: 1px solid rgba(232, 180, 79, 0.24);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 22px 48px -16px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
+
+    /* Premium Dark-Forest Adventure Modal Shell */
+    .sr-backdrop {
+      position: absolute; inset: 0; pointer-events: auto; z-index: 40;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 18%, rgba(24, 168, 117, 0.16), transparent 72%),
+        rgba(10, 16, 15, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow-y: auto;
+    }
+    .sr-backdrop--fail {
+      background:
+        radial-gradient(ellipse 65% 45% at 50% 20%, rgba(128, 80, 46, 0.22), transparent 70%),
+        rgba(12, 14, 15, 0.84);
+    }
+    .sr-atelier-modal {
+      position: relative; width: 100%; border-radius: 22px; overflow: hidden;
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 34%),
+        linear-gradient(165deg, rgba(23, 77, 53, 0.44) 0%, #111A19 40%, #123C43 100%);
+      border: 1px solid rgba(232, 180, 79, 0.34);
+      box-shadow:
+        0 30px 72px -18px rgba(0, 0, 0, 0.9),
+        0 0 0 1px rgba(17, 26, 25, 0.85),
+        inset 0 1px 0 rgba(232, 180, 79, 0.32),
+        inset 0 -1px 0 rgba(24, 168, 117, 0.16);
+      max-height: calc(100% - 8px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(119, 125, 131, 0.35) transparent;
+    }
+    .sr-atelier-modal--fail {
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 34%),
+        linear-gradient(165deg, rgba(128, 80, 46, 0.28) 0%, #111A19 42%, #132226 100%);
+      border-color: rgba(232, 180, 79, 0.26);
+    }
+    .sr-atelier-top-sheen {
+      position: absolute; top: 0; left: 12%; right: 12%; height: 2px; pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(232, 180, 79, 0.82), rgba(24, 168, 117, 0.72), transparent);
+    }
+
+    /* Sculpted Buttons */
     .sr-btn {
       pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.28);
-      font-weight: 800; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase;
-      cursor: pointer; transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(119, 125, 131, 0.32);
+      font-weight: 800; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase;
+      cursor: pointer; transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .sr-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
-    .sr-btn:active:not(:disabled) { transform: translateY(1px); }
+    .sr-btn:hover:not(:disabled) { transform: translateY(-1.5px); filter: brightness(1.07); }
+    .sr-btn:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.97); }
     .sr-btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .sr-btn-primary {
-      background: linear-gradient(180deg, #0EA5E9 0%, #0284C7 100%);
-      color: #FFFFFF; border-color: rgba(125, 211, 252, 0.65);
-      box-shadow: 0 6px 20px -6px rgba(14, 165, 233, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      background: linear-gradient(180deg, #18A875 0%, #174D35 100%);
+      color: #FFFFFF; border-color: rgba(232, 180, 79, 0.55);
+      box-shadow: 0 8px 22px -6px rgba(24, 168, 117, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     }
-    .sr-btn-success {
-      background: linear-gradient(180deg, #10B981 0%, #059669 100%);
-      color: #FFFFFF; border-color: rgba(110, 231, 183, 0.65);
-      box-shadow: 0 6px 20px -6px rgba(16, 185, 129, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    .sr-btn-victory {
+      background: linear-gradient(115deg, #18A875 0%, #174D35 45%, #E8B44F 132%);
+      color: #FFFFFF; border-color: rgba(232, 180, 79, 0.78);
+      box-shadow: 0 10px 26px -6px rgba(24, 168, 117, 0.55), 0 4px 12px -4px rgba(232, 180, 79, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.34);
     }
-    .sr-btn-danger {
-      background: linear-gradient(180deg, #EF4444 0%, #B91C1C 100%);
-      color: #FFFFFF; border-color: rgba(252, 165, 165, 0.55);
-      box-shadow: 0 6px 20px -6px rgba(239, 68, 68, 0.55);
+    .sr-btn-amber {
+      background: linear-gradient(180deg, #E8B44F 0%, #80502E 100%);
+      color: #111A19; border-color: rgba(246, 224, 174, 0.72);
+      box-shadow: 0 8px 22px -6px rgba(232, 180, 79, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
     }
+    .sr-btn-teal {
+      background: rgba(18, 60, 67, 0.78); color: #E8F1EE;
+      border-color: rgba(72, 185, 232, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .sr-btn-teal:hover:not(:disabled) { border-color: rgba(72, 185, 232, 0.65); background: rgba(18, 60, 67, 0.96); }
     .sr-btn-slate {
-      background: rgba(15, 23, 42, 0.9); color: #E2E8F0;
-      border-color: rgba(148, 163, 184, 0.3);
+      background: rgba(17, 26, 25, 0.88); color: #DDE8E5;
+      border-color: rgba(119, 125, 131, 0.34);
     }
-    .sr-btn-slate:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.55); }
+    .sr-btn-slate:hover:not(:disabled) { border-color: rgba(232, 180, 79, 0.55); }
+    .sr-btn-ghost-link {
+      background: transparent; color: #9DB2AE; border-color: transparent;
+      padding: 8px 12px; font-size: 12px; letter-spacing: 0.08em;
+    }
+    .sr-btn-ghost-link:hover:not(:disabled) { color: #E8B44F; filter: none; }
+    .sr-btn-danger {
+      background: rgba(128, 80, 46, 0.26); color: #F2CFA0;
+      border-color: rgba(232, 180, 79, 0.36);
+    }
+    .sr-btn-danger:hover:not(:disabled) { background: rgba(128, 80, 46, 0.45); border-color: #E8B44F; }
     .sr-btn-icon {
-      padding: 8px 11px; min-width: 38px; border-radius: 10px;
-      background: rgba(15, 23, 42, 0.85); color: #E2E8F0;
-      border: 1px solid rgba(148, 163, 184, 0.28); font-size: 13px;
+      padding: 7px 10px; min-width: 36px; border-radius: 10px;
+      background: rgba(17, 26, 25, 0.9); color: #E8F1EE;
+      border: 1px solid rgba(24, 168, 117, 0.32); font-size: 12px;
     }
-    .sr-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.3) transparent; }
+    .sr-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(119,125,131,0.3) transparent; }
     .sr-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
-    .sr-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 99px; }
+    .sr-scroll::-webkit-scrollbar-thumb { background: rgba(119,125,131,0.3); border-radius: 99px; }
+
+    /* Integrated Atelier Score Ledger (zero repetitive boxed card grid) */
+    .sr-score-ledger {
+      border-radius: 16px;
+      background: rgba(17, 26, 25, 0.78);
+      border: 1px solid rgba(232, 180, 79, 0.2);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.04);
+      overflow: hidden;
+    }
+    .sr-ledger-top {
+      display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; align-items: center;
+      padding: 14px 16px;
+    }
+    .sr-ledger-sub {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid rgba(119, 125, 131, 0.2);
+      background: rgba(18, 60, 67, 0.24);
+    }
+    .sr-ledger-cell {
+      padding: 10px 12px; text-align: center;
+      border-right: 1px solid rgba(119, 125, 131, 0.16);
+    }
+    .sr-ledger-cell:last-child { border-right: none; }
+
+    .sr-obj-strip {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    }
+    .sr-obj-pill {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px;
+      background: rgba(18, 60, 67, 0.42); border: 1px solid rgba(24, 168, 117, 0.26);
+      text-align: left;
+    }
+    .sr-obj-pill.is-pending {
+      background: rgba(17, 26, 25, 0.65); border-color: rgba(119, 125, 131, 0.2); opacity: 0.78;
+    }
 
     .sr-topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      padding: 12px 16px; background: linear-gradient(180deg, rgba(6,11,22,0.92) 0%, rgba(6,11,22,0.52) 70%, transparent 100%);
+      padding: 10px 14px; background: linear-gradient(180deg, rgba(17,26,25,0.84) 0%, rgba(17,26,25,0.34) 72%, transparent 100%);
     }
     .sr-stat-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px;
-      background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.22);
-      font-size: 12px; font-weight: 700; color: #E2E8F0;
+      background: rgba(17, 26, 25, 0.9); border: 1px solid rgba(24, 168, 117, 0.28);
+      font-size: 12px; font-weight: 700; color: #F6F8F7;
     }
     .sr-world-card {
       text-align: left; padding: 10px 12px; border-radius: 12px; cursor: pointer;
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(17, 26, 25, 0.82); border: 1px solid rgba(24, 168, 117, 0.2);
       transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
     }
-    .sr-world-card:hover:not(:disabled) { background: rgba(20, 31, 52, 0.88); transform: translateY(-1px); }
-    .sr-world-card.is-active { background: rgba(14, 28, 52, 0.94); box-shadow: 0 0 0 1px var(--accent), 0 10px 24px -10px var(--accent); border-color: var(--accent); }
-    .sr-world-card.is-locked { opacity: 0.52; cursor: not-allowed; }
+    .sr-world-card:hover:not(:disabled) { background: rgba(23, 77, 53, 0.42); transform: translateY(-1px); }
+    .sr-world-card.is-active { background: rgba(23, 77, 53, 0.9); box-shadow: 0 0 0 1px #E8B44F, 0 10px 24px -10px rgba(24,168,117,0.45); border-color: #E8B44F; }
+    .sr-world-card.is-locked { opacity: 0.5; cursor: not-allowed; }
     .sr-lvl-node {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
       padding: 10px 6px; border-radius: 12px; cursor: pointer; min-width: 68px;
-      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(17, 26, 25, 0.88); border: 1px solid rgba(24, 168, 117, 0.22);
       transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     }
-    .sr-lvl-node:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); }
-    .sr-lvl-node.is-selected { border-color: var(--accent); background: rgba(14, 28, 52, 0.96); box-shadow: 0 0 0 1px var(--accent), 0 10px 24px -10px var(--accent); }
-    .sr-lvl-node.is-done { border-color: rgba(16, 185, 129, 0.55); }
-    .sr-lvl-node.is-locked { opacity: 0.45; cursor: not-allowed; }
+    .sr-lvl-node:hover:not(:disabled) { transform: translateY(-2px); border-color: #E8B44F; }
+    .sr-lvl-node.is-selected { border-color: #E8B44F; background: rgba(23, 77, 53, 0.94); box-shadow: 0 0 0 1px #E8B44F, 0 10px 24px -10px rgba(232,180,79,0.35); }
+    .sr-lvl-node.is-done { border-color: rgba(24, 168, 117, 0.65); }
+    .sr-lvl-node.is-locked { opacity: 0.44; cursor: not-allowed; }
     .sr-skin-card {
       text-align: left; width: 100%; padding: 10px 12px; border-radius: 12px;
-      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(17, 26, 25, 0.88); border: 1px solid rgba(24, 168, 117, 0.22);
       cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
     }
-    .sr-skin-card.is-selected { border-color: #38BDF8; background: rgba(14, 42, 71, 0.72); }
-    .sr-skin-card:hover:not(.is-locked) { border-color: rgba(125, 211, 252, 0.6); }
-    .sr-skin-card.is-locked { opacity: 0.68; cursor: not-allowed; }
+    .sr-skin-card.is-selected { border-color: #E8B44F; background: rgba(23, 77, 53, 0.62); }
+    .sr-skin-card:hover:not(.is-locked) { border-color: rgba(232, 180, 79, 0.6); }
+    .sr-skin-card.is-locked { opacity: 0.66; cursor: not-allowed; }
     .sr-badge {
-      display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
       font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
     }
     .sr-touch-btn {
-      pointer-events: auto; width: 52px; height: 52px; border-radius: 14px;
-      background: rgba(8, 14, 28, 0.78); border: 1px solid rgba(148, 163, 184, 0.35);
-      color: #F8FAFC; font-weight: 800; font-size: 13px; cursor: pointer;
+      pointer-events: auto; width: 48px; height: 48px; border-radius: 14px;
+      background: rgba(17, 26, 25, 0.86); border: 1px solid rgba(24, 168, 117, 0.36);
+      color: #F6F8F7; font-weight: 800; font-size: 13px; cursor: pointer;
+      backdrop-filter: blur(8px);
       display: inline-flex; align-items: center; justify-content: center;
     }
-    .sr-touch-btn:active { background: rgba(14, 165, 233, 0.55); border-color: #7DD3FC; }
-    @keyframes srPopIn {
-      from { opacity: 0; transform: scale(0.92) translateY(10px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    @keyframes srStarPop {
-      0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
-      70% { transform: scale(1.22) rotate(6deg); opacity: 1; }
-      100% { transform: scale(1) rotate(0deg); opacity: 1; }
-    }
-    @keyframes srToast {
-      0% { opacity: 0; transform: translate(-50%, -8px); }
-      15% { opacity: 1; transform: translate(-50%, 0); }
-      85% { opacity: 1; transform: translate(-50%, 0); }
-      100% { opacity: 0; transform: translate(-50%, -8px); }
-    }
-    .sr-modal-anim { animation: srPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    .sr-star-anim { animation: srStarPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .sr-touch-btn:active { background: rgba(24, 168, 117, 0.65); border-color: #E8B44F; }
+
+    /* Achievement / Level-Unlocked Toast Banner */
     .sr-toast {
-      position: absolute; top: 72px; left: 50%; transform: translateX(-50%); z-index: 30;
-      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 800;
-      letter-spacing: 0.05em; text-transform: uppercase;
-      background: rgba(14, 165, 233, 0.92); color: #FFFFFF; border: 1px solid #BAE6FD;
-      box-shadow: 0 10px 26px -8px rgba(14, 165, 233, 0.7);
-      animation: srToast 2.4s ease forwards;
+      position: absolute; bottom: 84px; right: 16px; z-index: 35;
+      padding: 9px 14px; border-radius: 12px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      background: linear-gradient(135deg, rgba(17,26,25,0.96), rgba(18,60,67,0.94));
+      color: #E8B44F; border: 1px solid rgba(232, 180, 79, 0.5);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.78);
       pointer-events: none;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .sr-coin-float {
+      position: absolute; top: 54px; right: 98px; z-index: 29;
+      font-size: 12px; font-weight: 900; color: #E8B44F;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+      pointer-events: none;
+    }
+    @media (max-width: 640px) {
+      .sr-touch-btn { width: 42px; height: 42px; font-size: 11px; }
+      .sr-topbar { padding: 8px 10px; gap: 6px; }
+      .sr-hud-world-col { display: none; }
+      .sr-ledger-top { grid-template-columns: 1fr; text-align: center; }
+      .sr-obj-strip { grid-template-columns: 1fr; }
     }
     @media (max-width: 760px) {
       .sr-map-grid { grid-template-columns: 1fr !important; }
@@ -224,44 +291,100 @@ function injectStyles(): void {
 function difficultyMeta(diff: LevelDifficulty): { label: string; bg: string; color: string } {
   switch (diff) {
     case 'beginner':
-      return { label: 'Beginner', bg: 'rgba(16,185,129,0.2)', color: '#6EE7B7' };
+      return { label: 'Beginner', bg: 'rgba(24,168,117,0.2)', color: '#18A875' };
     case 'easy':
-      return { label: 'Easy', bg: 'rgba(56,189,248,0.2)', color: '#7DD3FC' };
+      return { label: 'Easy', bg: 'rgba(72,185,232,0.2)', color: '#48B9E8' };
     case 'normal':
-      return { label: 'Normal', bg: 'rgba(245,158,11,0.2)', color: '#FCD34D' };
+      return { label: 'Normal', bg: 'rgba(232,180,79,0.2)', color: '#E8B44F' };
     case 'hard':
-      return { label: 'Hard', bg: 'rgba(249,115,22,0.22)', color: '#FDBA74' };
+      return { label: 'Hard', bg: 'rgba(128,80,46,0.38)', color: '#E8B44F' };
     case 'very-hard':
-      return { label: 'Very Hard', bg: 'rgba(168,85,247,0.22)', color: '#D8B4FE' };
+      return { label: 'Very Hard', bg: 'rgba(152,117,232,0.24)', color: '#9875E8' };
     case 'extreme':
-      return { label: 'Extreme', bg: 'rgba(236,72,153,0.24)', color: '#F9A8D4' };
+      return { label: 'Extreme', bg: 'rgba(152,117,232,0.32)', color: '#E8B44F' };
   }
 }
 
 function starSvg(filled: boolean, size = 14): string {
-  const fill = filled ? '#FACC15' : 'rgba(148,163,184,0.28)';
-  const stroke = filled ? '#FEF08A' : 'rgba(148,163,184,0.45)';
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>`;
+  const fill = filled ? '#E8B44F' : 'rgba(119, 125, 131, 0.22)';
+  const stroke = filled ? '#F7DDA0' : 'rgba(119, 125, 131, 0.45)';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.4l2.92 6.02 6.62.92-4.82 4.62 1.18 6.54L12 17.34 6.1 20.5l1.18-6.54-4.82-4.62 6.62-.92z"/></svg>`;
 }
 
 function lockSvg(size = 14): string {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
 }
 
-function trophySvg(accentHex: string): string {
-  return `<svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+function trophy3DSvg(): string {
+  return `<svg width="78" height="78" viewBox="0 0 80 80" fill="none" aria-hidden="true">
     <defs>
-      <linearGradient id="srTrophyGrad" x1="16" y1="8" x2="48" y2="44" gradientUnits="userSpaceOnUse">
-        <stop stop-color="#FEF08A"/>
-        <stop offset="0.5" stop-color="#F59E0B"/>
-        <stop offset="1" stop-color="#B45309"/>
+      <radialGradient id="srAura" cx="50%" cy="42%" r="50%">
+        <stop offset="0%" stop-color="#E8B44F" stop-opacity="0.34"/>
+        <stop offset="65%" stop-color="#18A875" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#111A19" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="srGoldCup" x1="22" y1="12" x2="58" y2="54" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FCE4A6"/>
+        <stop offset="45%" stop-color="#E8B44F"/>
+        <stop offset="100%" stop-color="#80502E"/>
+      </linearGradient>
+      <linearGradient id="srPlinth" x1="22" y1="58" x2="58" y2="70" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#174D35"/>
+        <stop offset="100%" stop-color="#111A19"/>
       </linearGradient>
     </defs>
-    <path d="M20 14h24v16c0 7.73-5.37 14-12 14s-12-6.27-12-14V14z" fill="url(#srTrophyGrad)" stroke="#FEF08A" stroke-width="1.6"/>
-    <path d="M20 18h-7c0 9 3.5 13 7 13M44 18h7c0 9-3.5 13-7 13" stroke="${accentHex}" stroke-width="3" stroke-linecap="round"/>
-    <rect x="28" y="44" width="8" height="8" rx="1" fill="#D97706"/>
-    <rect x="19" y="52" width="26" height="6" rx="2" fill="#334155" stroke="${accentHex}" stroke-width="1.5"/>
+    <circle cx="40" cy="36" r="36" fill="url(#srAura)"/>
+    <!-- Sculpted Bronze Handles -->
+    <path d="M24 20h-8c0 12 4.5 17 10 17" stroke="#E8B44F" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M56 20h8c0 12-4.5 17-10 17" stroke="#E8B44F" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- Cup Silhouette with Rim Highlight -->
+    <path d="M24 14h32v18c0 9.4-7.16 17-16 17s-16-7.6-16-17V14z" fill="url(#srGoldCup)" stroke="#FCE4A6" stroke-width="1.4"/>
+    <ellipse cx="40" cy="14" rx="16" ry="3.2" fill="#FCE4A6" fill-opacity="0.42" stroke="#E8B44F" stroke-width="1.2"/>
+    <!-- Emerald Jewel Crest Inlay -->
+    <polygon points="40,22 46,30 40,38 34,30" fill="#18A875" stroke="#F6F8F7" stroke-opacity="0.7" stroke-width="1.1"/>
+    <polygon points="40,24 43,30 40,35 37,30" fill="#48B9E8" fill-opacity="0.45"/>
+    <!-- Stem & Tiered Atelier Base -->
+    <rect x="35.5" y="49" width="9" height="9" rx="1.5" fill="#80502E" stroke="#E8B44F" stroke-width="1"/>
+    <rect x="26" y="57" width="28" height="5" rx="2" fill="#80502E" stroke="#E8B44F" stroke-width="1.1"/>
+    <rect x="21" y="62" width="38" height="8" rx="3" fill="url(#srPlinth)" stroke="#E8B44F" stroke-opacity="0.75" stroke-width="1.2"/>
   </svg>`;
+}
+
+function failCrestSvg(): string {
+  return `<svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="srShieldFail" x1="16" y1="8" x2="48" y2="56" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#80502E"/>
+        <stop offset="1" stop-color="#111A19"/>
+      </linearGradient>
+    </defs>
+    <path d="M32 7L52 15v15c0 12.8-8.6 22.8-20 27-11.4-4.2-20-14.2-20-27V15L32 7z" fill="url(#srShieldFail)" stroke="#E8B44F" stroke-width="1.8"/>
+    <path d="M24 24l16 16M40 24L24 40" stroke="#E8B44F" stroke-width="3.2" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function iconCoinSvg(size = 15): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#E8B44F" stroke="#80502E" stroke-width="1.8"/><polygon points="12,6.5 15.8,12 12,17.5 8.2,12" fill="#FFF3C4" fill-opacity="0.7"/></svg>`;
+}
+
+function iconXpSvg(size = 15): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6L12 2z" fill="#18A875" stroke="#A7F3D0" stroke-width="1.2"/></svg>`;
+}
+
+function iconCompassSvg(size = 16): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6" fill="currentColor" fill-opacity="0.3"/></svg>`;
+}
+
+function iconGemSvg(size = 16): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><polygon points="6,4 18,4 22,9.5 12,20 2,9.5" fill="currentColor" fill-opacity="0.22"/><path d="M2 9.5h20M12 4l-3 5.5 3 10.5 3-10.5L12 4z"/></svg>`;
+}
+
+function iconHurdleSvg(size = 16): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V8h16v11M4 12h16M8 8V5M16 8V5"/></svg>`;
+}
+
+function iconCrystalCrownSvg(size = 18): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="12,3 17,11 12,21 7,11" fill="#9875E8" stroke="#F6F8F7" stroke-opacity="0.7" stroke-width="1.3"/><polygon points="12,3 17,11 12,13" fill="#48B9E8" fill-opacity="0.35"/></svg>`;
 }
 
 function escapeHtml(raw: string): string {
@@ -272,9 +395,10 @@ export class RunnerUI {
   private root: HTMLDivElement;
   private cb: RunnerUICallbacks;
   private toastTimer: number | null = null;
-  private countRafId: number | null = null;
+  private countTween: gsap.core.Tween | null = null;
   private confettiRafId: number | null = null;
   private pauseSubModal: null | 'settings' | 'instructions' | 'confirm_restart' | 'confirm_exit' = null;
+  private lastPauseCtx: { level?: RunnerLevel; world?: WorldDefinition; distance?: number } = {};
   private hudRefs: {
     score?: HTMLElement | null;
     distance?: HTMLElement | null;
@@ -294,7 +418,6 @@ export class RunnerUI {
 
   constructor(parent: HTMLElement, callbacks: RunnerUICallbacks) {
     injectStyles();
-    injectGameUiKitStyles();
     this.cb = callbacks;
     this.root = document.createElement('div');
     this.root.className = 'sr-overlay';
@@ -306,9 +429,9 @@ export class RunnerUI {
       window.clearTimeout(this.toastTimer);
       this.toastTimer = null;
     }
-    if (this.countRafId !== null) {
-      cancelAnimationFrame(this.countRafId);
-      this.countRafId = null;
+    if (this.countTween) {
+      this.countTween.kill();
+      this.countTween = null;
     }
     if (this.confettiRafId !== null) {
       cancelAnimationFrame(this.confettiRafId);
@@ -410,15 +533,15 @@ export class RunnerUI {
           <div style="width:10px;height:10px;border-radius:99px;background:${selectedWorld.accentHex};box-shadow:0 0 12px ${selectedWorld.accentHex};"></div>
           <div>
             <div style="font-size:14px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;">Stratos Runner 3D</div>
-            <div style="font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:0.08em;text-transform:uppercase;">30-Level Robot Campaign</div>
+            <div style="font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:0.08em;text-transform:uppercase;">30-Trail Nature Expedition</div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="sr-stat-pill">LV ${progress.playerLevel} <span style="color:#38BDF8;">${progress.xp} XP</span></span>
-          <span class="sr-stat-pill" style="color:#FDE047;">${starSvg(true, 13)} ${totalStars}/${maxStars}</span>
-          <span class="sr-stat-pill" style="color:#FCD34D;">${progress.walletCoins} COINS</span>
+          <span class="sr-stat-pill">LV ${progress.playerLevel} <span style="color:#65A843;">${progress.xp} XP</span></span>
+          <span class="sr-stat-pill" style="color:#FFD580;">${starSvg(true, 13)} ${totalStars}/${maxStars}</span>
+          <span class="sr-stat-pill" style="color:#FFD580;">${progress.walletCoins} COINS</span>
           <span class="sr-stat-pill" style="color:#94A3B8;">${completedTotal}/30 CLEARED</span>
-          <button type="button" id="sr-open-garage" class="sr-btn sr-btn-slate" style="padding:7px 13px;font-size:11px;">Robot Garage</button>
+          <button type="button" id="sr-open-garage" class="sr-btn sr-btn-slate" style="padding:7px 13px;font-size:11px;">Runner Outfits</button>
           <button type="button" id="sr-mute-btn" class="sr-btn sr-btn-icon" aria-label="Toggle Sound">${muted ? 'MUTE' : 'SFX'}</button>
         </div>
       </div>
@@ -428,7 +551,7 @@ export class RunnerUI {
           <!-- Left: 6 Worlds Selector -->
           <div class="sr-glass" style="border-radius:16px;padding:14px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-              <span style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#94A3B8;">Select Sector (6 Worlds)</span>
+              <span style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#94A3B8;">Select World (6 Biomes)</span>
               <span style="font-size:11px;font-weight:700;color:${selectedWorld.accentHex};">${escapeHtml(selectedWorld.themeLabel)}</span>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;">
@@ -465,9 +588,9 @@ export class RunnerUI {
                 <span>REWARD <strong style="color:#FCD34D;">+${selectedLevel.rewards.bonusCoins}c</strong></span>
               </div>
               <button type="button" id="sr-launch-btn" class="sr-btn sr-btn-primary"
-                style="background:linear-gradient(180deg, ${selectedWorld.accentHex}, #0284C7);border-color:${selectedWorld.accentHex};"
+                style="background:linear-gradient(180deg, ${selectedWorld.accentHex}, #14532D);border-color:${selectedWorld.accentHex};"
                 ${!canLaunch ? 'disabled' : ''}>
-                ${canLaunch ? `Launch Mission ${selectedLevel.id}` : 'Locked'}
+                ${canLaunch ? `Run Trail ${selectedLevel.id}` : 'Locked'}
               </button>
             </div>
           </div>
@@ -532,7 +655,7 @@ export class RunnerUI {
             <div style="flex:1;min-width:0;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                 <span style="font-size:13px;font-weight:800;color:#F8FAFC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(sk.name)}</span>
-                <span style="font-size:10px;font-weight:800;letter-spacing:0.06em;color:${selected ? '#38BDF8' : unlocked ? '#6EE7B7' : check.canBuy ? '#FCD34D' : '#94A3B8'};flex-shrink:0;">
+                <span style="font-size:10px;font-weight:800;letter-spacing:0.06em;color:${selected ? '#65A843' : unlocked ? '#A3D977' : check.canBuy ? '#FFD580' : '#94A3B8'};flex-shrink:0;">
                   ${escapeHtml(statusText)}
                 </span>
               </div>
@@ -567,8 +690,8 @@ export class RunnerUI {
         <!-- Right side drawer with 6 Robot Skins -->
         <div class="sr-glass sr-garage-drawer sr-scroll sr-pe" style="width:356px;max-height:calc(100% - 12px);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;">
           <div style="padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,0.16);">
-            <div style="font-size:10px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#38BDF8;">Customization Bay</div>
-            <div style="font-size:18px;font-weight:900;">Robot Chassis Skins</div>
+            <div style="font-size:10px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#A3D977;">Runner Locker</div>
+            <div style="font-size:18px;font-weight:900;">Athlete Trail Outfits</div>
           </div>
           ${cardsHtml}
         </div>
@@ -607,15 +730,20 @@ export class RunnerUI {
             </div>
             <div id="sr-hud-score" style="font-size:22px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;">${initial.score.toLocaleString()}</div>
           </div>
-          <div style="width:1px;height:28px;background:rgba(148,163,184,0.2);"></div>
+          <div class="sr-hud-world-col" style="width:1px;height:28px;background:rgba(163,217,119,0.2);"></div>
+          <div class="sr-hud-world-col">
+            <div style="font-size:9px;font-weight:800;letter-spacing:0.1em;color:#A3D977;text-transform:uppercase;">World</div>
+            <div style="font-size:13px;font-weight:800;color:#F8FAFC;white-space:nowrap;">${escapeHtml(initial.world.name)}</div>
+          </div>
+          <div style="width:1px;height:28px;background:rgba(163,217,119,0.2);"></div>
           <div>
-            <div style="font-size:9px;font-weight:800;letter-spacing:0.1em;color:#94A3B8;text-transform:uppercase;">Best</div>
-            <div id="sr-hud-best" style="font-size:14px;font-weight:800;color:#CBD5E1;font-variant-numeric:tabular-nums;">${initial.bestScore.toLocaleString()}</div>
+            <div style="font-size:9px;font-weight:800;letter-spacing:0.1em;color:#39BDEB;text-transform:uppercase;">Speed</div>
+            <div id="sr-hud-best" style="font-size:14px;font-weight:800;color:#39BDEB;font-variant-numeric:tabular-nums;">${Math.round((initial.speed ?? 23) * 1.4)} km/h</div>
           </div>
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;">
-          <span id="sr-hud-shield" class="sr-badge" style="display:none;background:rgba(14,165,233,0.25);color:#7DD3FC;border:1px solid #38BDF8;">SHIELD</span>
+          <span id="sr-hud-shield" class="sr-badge" style="display:none;background:rgba(8,126,186,0.28);color:#39BDEB;border:1px solid #39BDEB;">SHIELD</span>
           <span id="sr-hud-double" class="sr-badge" style="display:none;background:rgba(16,185,129,0.25);color:#6EE7B7;border:1px solid #34D399;">2X COINS</span>
           <div class="sr-stat-pill" style="color:#FCD34D;padding:8px 12px;">
             <span id="sr-hud-coins" style="font-variant-numeric:tabular-nums;">${initial.coins}</span> ${escapeHtml(initial.world.coinLabel.toUpperCase())}
@@ -720,7 +848,7 @@ export class RunnerUI {
     if (r.score) r.score.textContent = data.score.toLocaleString();
     if (r.distance) r.distance.textContent = `${Math.floor(data.distance)}m`;
     if (r.coins) r.coins.textContent = String(data.coins);
-    if (r.best) r.best.textContent = data.bestScore.toLocaleString();
+    if (r.best) r.best.textContent = `${Math.round((data.speed ?? 23) * 1.4)} km/h`;
     if (r.missionLabel) r.missionLabel.textContent = data.missionLabel;
     if (r.missionBar) r.missionBar.style.width = `${Math.max(0, Math.min(100, data.missionPct * 100))}%`;
     if (r.objLabel) {
@@ -745,51 +873,129 @@ export class RunnerUI {
     }
   }
 
+  public flashCoinGain(amount: number): void {
+    const tag = document.createElement('span');
+    tag.className = 'sr-coin-float';
+    tag.textContent = `+${amount} COIN`;
+    this.root.appendChild(tag);
+    gsap.fromTo(
+      tag,
+      { opacity: 0, y: 6, scale: 0.8 },
+      {
+        opacity: 1,
+        y: -16,
+        scale: 1.08,
+        duration: 0.55,
+        ease: 'power2.out',
+        onComplete: () => tag.remove(),
+      }
+    );
+    if (this.hudRefs.coins) {
+      gsap.fromTo(this.hudRefs.coins, { scale: 1.25 }, { scale: 1, duration: 0.22, ease: 'back.out(2)' });
+    }
+  }
+
   public showToast(msg: string): void {
     const old = this.root.querySelector('.sr-toast');
     if (old) old.remove();
     const el = document.createElement('div');
     el.className = 'sr-toast';
-    el.textContent = msg;
+    el.innerHTML = `${iconCrystalCrownSvg(15)}<span>${escapeHtml(msg)}</span>`;
     this.root.appendChild(el);
+    gsap.fromTo(el, { opacity: 0, x: 18, scale: 0.96 }, { opacity: 1, x: 0, scale: 1, duration: 0.24, ease: 'power2.out' });
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => {
-      el.remove();
+      gsap.to(el, { opacity: 0, y: -6, duration: 0.22, onComplete: () => el.remove() });
       this.toastTimer = null;
-    }, 2400);
+    }, 2100);
   }
 
-  public renderPause(muted: boolean): void {
+  public renderPause(
+    muted: boolean,
+    ctx?: { level?: RunnerLevel; world?: WorldDefinition; distance?: number }
+  ): void {
     this.clearHudRefs();
+    if (ctx) this.lastPauseCtx = ctx;
     const audio = this.cb.onGetAudioState?.() ?? { muted, volume: 0.75 };
+    const activeCtx = this.lastPauseCtx;
 
     if (this.pauseSubModal === 'instructions') {
-      this.root.innerHTML = renderInstructionsModalHtml(RUNNER_INSTRUCTIONS, {
-        accentHex: '#38BDF8',
-        secondaryHex: '#818CF8',
-        radiusPx: 20,
-      });
-      this.root.querySelector('[data-inst-close]')?.addEventListener('click', () => {
+      this.root.innerHTML = `
+        <div class="sr-backdrop" role="dialog" aria-modal="true" aria-label="Trail Field Guide">
+          <div class="sr-atelier-modal" style="max-width:520px;padding:22px 24px;">
+            <div class="sr-atelier-top-sheen"></div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
+              <div>
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:#18A875;">Trail Field Guide</div>
+                <h2 style="margin:3px 0 0;font-size:21px;font-weight:900;color:#F6F8F7;">How To Conquer Stratos Trails</h2>
+              </div>
+              <button type="button" id="sr-inst-close" class="sr-btn sr-btn-slate" style="padding:7px 13px;font-size:11px;">Back</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+              <div style="padding:12px 14px;border-radius:14px;background:rgba(17,26,25,0.72);border:1px solid rgba(232,180,79,0.2);">
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#E8B44F;margin-bottom:8px;">Controls</div>
+                <div style="display:flex;flex-direction:column;gap:7px;font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><span>Switch Lane</span><span style="font-family:monospace;color:#48B9E8;font-weight:800;">A / D · ← / →</span></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><span>Jump Hazard</span><span style="font-family:monospace;color:#18A875;font-weight:800;">W / ↑ / Space</span></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><span>Slide Under</span><span style="font-family:monospace;color:#E8B44F;font-weight:800;">S / ↓</span></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><span>Pause</span><span style="font-family:monospace;color:#9FB5B0;font-weight:800;">P / Esc</span></div>
+                </div>
+              </div>
+              <div style="padding:12px 14px;border-radius:14px;background:rgba(18,60,67,0.4);border:1px solid rgba(72,185,232,0.22);">
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#48B9E8;margin-bottom:8px;">Trail Obstacles</div>
+                <ul style="margin:0;padding-left:15px;font-size:11.5px;line-height:1.5;color:#D8E4E0;">
+                  <li><strong style="color:#E8B44F;">Jump</strong> over mossy fallen logs, river boulders, wheels &amp; bridge gaps.</li>
+                  <li><strong style="color:#18A875;">Slide</strong> cleanly beneath carved wooden barriers &amp; arches.</li>
+                  <li><strong style="color:#9875E8;">Dodge</strong> glowing energy gates, crystal spires &amp; ancient trunks.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div style="padding:11px 14px;border-radius:14px;background:rgba(23,77,53,0.28);border:1px solid rgba(24,168,117,0.28);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+              <span style="font-size:11.5px;color:#D8E4E0;">Collect <strong style="color:#48B9E8;">Shield</strong>, <strong style="color:#E8B44F;">Sprint Orb</strong>, <strong style="color:#18A875;">Magnet</strong> &amp; <strong style="color:#9875E8;">2x Gems</strong> along safe lanes.</span>
+            </div>
+
+            <button type="button" id="sr-inst-resume" class="sr-btn sr-btn-primary" style="width:100%;">Return to Pause Menu</button>
+          </div>
+        </div>
+      `;
+      const card = this.root.querySelector('.sr-atelier-modal');
+      if (card) gsap.fromTo(card, { opacity: 0, y: 12, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power3.out' });
+      const back = () => {
         this.pauseSubModal = null;
         this.renderPause(audio.muted);
-      });
+      };
+      this.root.querySelector('#sr-inst-close')?.addEventListener('click', back);
+      this.root.querySelector('#sr-inst-resume')?.addEventListener('click', back);
       return;
     }
 
     if (this.pauseSubModal === 'confirm_restart' || this.pauseSubModal === 'confirm_exit') {
       const isRestart = this.pauseSubModal === 'confirm_restart';
-      this.root.innerHTML = renderConfirmModalHtml({
-        title: isRestart ? 'Restart Mission?' : 'Exit to Level Select?',
-        message: 'Your current progress in this round will be lost.',
-        confirmLabel: isRestart ? 'Restart' : 'Exit Game',
-        danger: !isRestart,
-        accentHex: '#38BDF8',
-      });
-      this.root.querySelector('[data-confirm-cancel]')?.addEventListener('click', () => {
+      this.root.innerHTML = `
+        <div class="sr-backdrop" role="dialog" aria-modal="true" aria-label="${isRestart ? 'Restart Trail?' : 'Exit to Trail Map?'}">
+          <div class="sr-atelier-modal" style="max-width:390px;padding:24px;text-align:center;">
+            <div class="sr-atelier-top-sheen"></div>
+            <div style="width:48px;height:48px;margin:0 auto 10px;border-radius:14px;background:rgba(128,80,46,0.28);border:1px solid rgba(232,180,79,0.45);display:flex;align-items:center;justify-content:center;color:#E8B44F;">
+              ${iconCompassSvg(22)}
+            </div>
+            <h2 style="margin:0 0 6px;font-size:21px;font-weight:900;color:#F6F8F7;">${isRestart ? 'Restart This Trail?' : 'Return to Trail Map?'}</h2>
+            <p style="margin:0 0 18px;font-size:12.5px;line-height:1.5;color:#9FB5B0;">Your current run distance and unbanked trail coins in this attempt will reset.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <button type="button" id="sr-c-cancel" class="sr-btn sr-btn-slate">Cancel</button>
+              <button type="button" id="sr-c-ok" class="sr-btn ${isRestart ? 'sr-btn-amber' : 'sr-btn-danger'}">${isRestart ? 'Restart Trail' : 'Exit Trail'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const card = this.root.querySelector('.sr-atelier-modal');
+      if (card) gsap.fromTo(card, { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.2, ease: 'power3.out' });
+      this.root.querySelector('#sr-c-cancel')?.addEventListener('click', () => {
         this.pauseSubModal = null;
         this.renderPause(audio.muted);
       });
-      this.root.querySelector('[data-confirm-ok]')?.addEventListener('click', () => {
+      this.root.querySelector('#sr-c-ok')?.addEventListener('click', () => {
         const act = this.pauseSubModal;
         this.pauseSubModal = null;
         this.cb.onUserInteract();
@@ -801,35 +1007,40 @@ export class RunnerUI {
 
     if (this.pauseSubModal === 'settings') {
       this.root.innerHTML = `
-        <div class="pg-backdrop" role="dialog" aria-modal="true" aria-label="Stratos Runner Sound Settings">
-          <div class="pg-modal" style="max-width:410px;--pg-accent:#38BDF8;--pg-accent-dark:#0284C7;border-color:rgba(56,189,248,0.45);display:flex;flex-direction:column;gap:14px;">
+        <div class="sr-backdrop" role="dialog" aria-modal="true" aria-label="Trail Sound Settings">
+          <div class="sr-atelier-modal" style="max-width:420px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;">
+            <div class="sr-atelier-top-sheen"></div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <div>
-                <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;color:#38BDF8;text-transform:uppercase;">Stratos Runner 3D</div>
-                <div style="font-size:19px;font-weight:900;">Sound &amp; Audio Settings</div>
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;color:#48B9E8;text-transform:uppercase;">Atelier Audio</div>
+                <div style="font-size:20px;font-weight:900;color:#F6F8F7;">Sound &amp; Effects</div>
               </div>
-              <button type="button" id="sr-s-back" class="pg-btn pg-btn-secondary" style="padding:6px 12px;font-size:12px;">Back</button>
+              <button type="button" id="sr-s-back" class="sr-btn sr-btn-slate" style="padding:7px 13px;font-size:11px;">Back</button>
             </div>
-            <div style="padding:12px;border-radius:12px;background:rgba(15,23,42,0.84);border:1px solid rgba(148,163,184,0.18);display:flex;flex-direction:column;gap:12px;">
-              <label style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;">
-                <span>Sound Effects</span>
-                <button type="button" id="sr-s-mute" class="pg-btn ${audio.muted ? 'pg-btn-secondary' : 'pg-btn-primary'}" style="padding:5px 12px;font-size:11px;">${audio.muted ? 'Muted' : 'Active'}</button>
-              </label>
+
+            <div style="padding:14px;border-radius:14px;background:rgba(17,26,25,0.78);border:1px solid rgba(72,185,232,0.22);display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;">
+                <span>Sound Effects &amp; Ambience</span>
+                <button type="button" id="sr-s-mute" class="sr-btn ${audio.muted ? 'sr-btn-slate' : 'sr-btn-primary'}" style="padding:6px 14px;font-size:11px;">${audio.muted ? 'Muted' : 'Active'}</button>
+              </div>
               <div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:5px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#9FB5B0;margin-bottom:7px;">
                   <span>Master Volume</span>
-                  <span id="sr-vol-lbl">${Math.round(audio.volume * 100)}%</span>
+                  <span id="sr-vol-lbl" style="color:#E8B44F;font-variant-numeric:tabular-nums;">${Math.round(audio.volume * 100)}%</span>
                 </div>
-                <input id="sr-vol-range" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" style="width:100%;accent-color:#38BDF8;" />
+                <input id="sr-vol-range" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" style="width:100%;accent-color:#18A875;cursor:pointer;" />
               </div>
             </div>
-            <div style="display:flex;justify-content:space-between;gap:10px;">
-              <button type="button" id="sr-s-reset" class="pg-btn pg-btn-ghost" style="font-size:12px;">Reset Audio</button>
-              <button type="button" id="sr-s-done" class="pg-btn pg-btn-primary">Done</button>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <button type="button" id="sr-s-reset" class="sr-btn sr-btn-ghost-link">Reset Default</button>
+              <button type="button" id="sr-s-done" class="sr-btn sr-btn-primary">Done</button>
             </div>
           </div>
         </div>
       `;
+      const card = this.root.querySelector('.sr-atelier-modal');
+      if (card) gsap.fromTo(card, { opacity: 0, scale: 0.95, y: 10 }, { opacity: 1, scale: 1, y: 0, duration: 0.22, ease: 'power3.out' });
       const closeSettings = () => {
         this.pauseSubModal = null;
         this.renderPause(this.cb.onGetAudioState?.().muted ?? audio.muted);
@@ -855,22 +1066,29 @@ export class RunnerUI {
       return;
     }
 
+    const trailSub = activeCtx.world && activeCtx.level
+      ? `World ${activeCtx.world.id} · ${escapeHtml(activeCtx.level.name)} · ${Math.floor(activeCtx.distance ?? 0)}m`
+      : 'Trail Run & Power-Up Timers Paused';
+
     this.root.innerHTML = `
-      <div class="pg-backdrop" role="dialog" aria-modal="true" aria-label="Game Paused">
-        <div class="pg-modal" style="max-width:370px;text-align:center;--pg-accent:#38BDF8;--pg-accent-dark:#0284C7;border-color:rgba(56,189,248,0.45);display:flex;flex-direction:column;gap:10px;">
-          <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;color:#38BDF8;text-transform:uppercase;">Stratos Runner 3D</div>
-          <h2 style="margin:0;font-size:24px;font-weight:900;color:#FFFFFF;">Game Paused</h2>
-          <p style="margin:0 0 4px;font-size:12px;color:#94A3B8;">Orbital run &amp; power-up timers are paused.</p>
-          <button type="button" id="sr-p-resume" class="pg-btn pg-btn-primary">Resume Game</button>
-          <button type="button" id="sr-p-restart" class="pg-btn pg-btn-secondary">Restart Game</button>
+      <div class="sr-backdrop" role="dialog" aria-modal="true" aria-label="Trail Paused">
+        <div class="sr-atelier-modal" style="max-width:390px;padding:24px;text-align:center;display:flex;flex-direction:column;gap:10px;">
+          <div class="sr-atelier-top-sheen"></div>
+          <div style="font-size:10px;font-weight:800;letter-spacing:0.16em;color:#18A875;text-transform:uppercase;">Stratos Runner 3D</div>
+          <h2 style="margin:0;font-size:25px;font-weight:900;letter-spacing:-0.02em;color:#F6F8F7;">Trail Paused</h2>
+          <p style="margin:0 0 6px;font-size:12px;color:#9FB5B0;">${trailSub}</p>
+          <button type="button" id="sr-p-resume" class="sr-btn sr-btn-primary">Resume Run</button>
+          <button type="button" id="sr-p-restart" class="sr-btn sr-btn-amber">Restart Trail</button>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button type="button" id="sr-p-settings" class="pg-btn pg-btn-secondary" style="font-size:12px;">Sound Settings</button>
-            <button type="button" id="sr-p-help" class="pg-btn pg-btn-secondary" style="font-size:12px;">Instructions</button>
+            <button type="button" id="sr-p-settings" class="sr-btn sr-btn-teal" style="font-size:12px;">Settings</button>
+            <button type="button" id="sr-p-help" class="sr-btn sr-btn-teal" style="font-size:12px;">How To Play</button>
           </div>
-          <button type="button" id="sr-p-map" class="pg-btn pg-btn-danger" style="background:rgba(244,63,94,0.14);border-color:rgba(251,113,133,0.4);color:#FDA4AF;">Exit to Levels</button>
+          <button type="button" id="sr-p-map" class="sr-btn sr-btn-ghost-link" style="margin-top:2px;">Back to Levels</button>
         </div>
       </div>
     `;
+    const pm = this.root.querySelector('.sr-atelier-modal');
+    if (pm) gsap.fromTo(pm, { opacity: 0, scale: 0.94, y: 12 }, { opacity: 1, scale: 1, y: 0, duration: 0.24, ease: 'power3.out' });
     this.root.querySelector('#sr-p-resume')?.addEventListener('click', () => {
       this.cb.onUserInteract();
       this.cb.onTogglePause();
@@ -901,7 +1119,8 @@ export class RunnerUI {
     coins: number,
     evalRes: RunEvaluationResult,
     crashReason?: string,
-    nextCountdownSec?: number
+    nextCountdownSec?: number,
+    obstaclesCrossed = 0
   ): void {
     this.clearAnimTimers();
     this.clearHudRefs();
@@ -909,122 +1128,286 @@ export class RunnerUI {
     const victory = evalRes.completedTarget;
     const nextLvl = evalRes.unlockedNextLevel;
     const bestShown = Math.max(score, evalRes.previousBestScore);
+    const distPct = Math.max(0, Math.min(100, Math.round((distance / Math.max(1, level.targetDistance)) * 100)));
 
-    const starsHtml = [1, 2, 3]
-      .map(
-        (n, i) => `
-        <span class="sr-star-anim" style="animation-delay:${i * 140}ms;display:inline-flex;filter:${evalRes.starsEarned >= n ? 'drop-shadow(0 0 10px rgba(250,204,21,0.65))' : 'none'};">
-          ${starSvg(evalRes.starsEarned >= n, 38)}
-        </span>`
-      )
-      .join('');
+    if (!victory) {
+      this.root.innerHTML = `
+        <div class="sr-backdrop sr-backdrop--fail" role="dialog" aria-modal="true" aria-label="Trail Run Ended">
+          <div class="sr-atelier-modal sr-atelier-modal--fail" style="max-width:460px;padding:24px;text-align:center;">
+            <div class="sr-atelier-top-sheen" style="background:linear-gradient(90deg, transparent, rgba(232,180,79,0.72), rgba(128,80,46,0.6), transparent);"></div>
+            <div id="sr-res-emblem" style="display:flex;justify-content:center;margin-bottom:6px;">${failCrestSvg()}</div>
+            <div style="font-size:10px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#E8B44F;">
+              World ${world.id} &middot; ${escapeHtml(world.name)} &middot; Trail ${level.id}
+            </div>
+            <h2 style="font-size:25px;font-weight:900;letter-spacing:-0.02em;margin:4px 0 4px;color:#F6F8F7;">
+              ${escapeHtml(level.name)} Halted
+            </h2>
+            <p style="font-size:12.5px;color:#D6C4B0;margin:0 0 14px;">
+              ${escapeHtml(crashReason ?? 'Keep your stride steady through the valley. Ready for another run?')}
+            </p>
 
-    const missionsHtml =
-      evalRes.newlyCompletedMissions.length > 0
-        ? `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;">
-            ${evalRes.newlyCompletedMissions
-              .map(
-                (m) => `<span class="sr-badge" style="background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(16,185,129,0.45);">+${escapeHtml(m.label)}</span>`
-              )
-              .join('')}
+            <!-- Trail Distance Progress -->
+            <div style="padding:10px 14px;border-radius:12px;background:rgba(17,26,25,0.75);border:1px solid rgba(119,125,131,0.22);margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#9FB5B0;margin-bottom:6px;">
+                <span>TRAIL DISTANCE PROGRESS</span>
+                <span style="color:#48B9E8;font-variant-numeric:tabular-nums;">${Math.floor(distance)}m / ${level.targetDistance}m (${distPct}%)</span>
+              </div>
+              <div style="height:6px;border-radius:999px;background:rgba(119,125,131,0.22);overflow:hidden;">
+                <div style="height:100%;width:${distPct}%;background:linear-gradient(90deg, #48B9E8, #E8B44F);"></div>
+              </div>
+            </div>
+
+            <!-- Integrated Ledger -->
+            <div class="sr-score-ledger" style="margin-bottom:16px;">
+              <div class="sr-ledger-top" style="grid-template-columns:1fr 1fr;">
+                <div style="text-align:left;">
+                  <div style="font-size:10px;font-weight:800;letter-spacing:0.1em;color:#9FB5B0;">FINAL SCORE</div>
+                  <div id="sr-res-score" style="font-size:30px;font-weight:900;color:#F6F8F7;font-variant-numeric:tabular-nums;">0</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:10px;font-weight:800;letter-spacing:0.1em;color:#9FB5B0;">BEST SCORE</div>
+                  <div style="font-size:20px;font-weight:800;color:#E8B44F;font-variant-numeric:tabular-nums;">${bestShown.toLocaleString()}</div>
+                </div>
+              </div>
+              <div class="sr-ledger-sub">
+                <div class="sr-ledger-cell">
+                  <div style="font-size:9.5px;font-weight:800;color:#9FB5B0;letter-spacing:0.08em;">COINS</div>
+                  <div style="font-size:14px;font-weight:800;color:#E8B44F;display:inline-flex;align-items:center;gap:4px;margin-top:2px;">${iconCoinSvg(14)} +${evalRes.coinsEarnedTotal}</div>
+                </div>
+                <div class="sr-ledger-cell">
+                  <div style="font-size:9.5px;font-weight:800;color:#9FB5B0;letter-spacing:0.08em;">XP EARNED</div>
+                  <div style="font-size:14px;font-weight:800;color:#18A875;display:inline-flex;align-items:center;gap:4px;margin-top:2px;">${iconXpSvg(14)} +${evalRes.xpAwarded}</div>
+                </div>
+                <div class="sr-ledger-cell">
+                  <div style="font-size:9.5px;font-weight:800;color:#9FB5B0;letter-spacing:0.08em;">CROSSED</div>
+                  <div style="font-size:14px;font-weight:800;color:#48B9E8;margin-top:2px;">${obstaclesCrossed}</div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="sr-res-replay" class="sr-btn sr-btn-amber" style="flex:1;min-width:160px;">Retry Trail</button>
+              <button type="button" id="sr-res-map" class="sr-btn sr-btn-slate">Back to Levels</button>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      // PREMIUM TRAIL COMPLETE POPUP REDESIGN
+      const starOffsets = [
+        { n: 1, size: 36, dy: 4 },
+        { n: 2, size: 46, dy: -6 },
+        { n: 3, size: 36, dy: 4 },
+      ];
+      const starsHtml = starOffsets
+        .map(
+          ({ n, size, dy }) => `
+          <span class="sr-v-star" style="display:inline-flex;transform:translateY(${dy}px);filter:${
+            evalRes.starsEarned >= n ? 'drop-shadow(0 4px 12px rgba(232,180,79,0.55))' : 'none'
+          };">
+            ${starSvg(evalRes.starsEarned >= n, size)}
+          </span>`
+        )
+        .join('');
+
+      const nextWorldObj = nextLvl ? RUNNER_WORLDS.find((w) => w.id === nextLvl.worldId) ?? world : world;
+      const nextImg = nextLvl
+        ? `/images/games/stratos-runner-3d/worlds/world-0${nextWorldObj.id}-${nextWorldObj.slug}.webp`
+        : '';
+
+      const unlockBannerHtml =
+        evalRes.didUnlockNextLevel && nextLvl
+          ? `<div style="margin-bottom:10px;padding:7px 12px;border-radius:10px;background:rgba(24,168,117,0.16);border:1px solid rgba(24,168,117,0.42);display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;letter-spacing:0.08em;color:#18A875;text-transform:uppercase;">
+               ${iconCompassSvg(14)} Trail Unlocked: Level ${nextLvl.id} · ${escapeHtml(nextLvl.name)}
+             </div>`
+          : '';
+
+      const achHtml = evalRes.unlockedAchievement
+        ? `<div style="margin-top:10px;padding:9px 12px;border-radius:12px;background:linear-gradient(120deg, rgba(152,117,232,0.18), rgba(232,180,79,0.14));border:1px solid rgba(152,117,232,0.48);display:flex;align-items:center;justify-content:center;gap:8px;font-size:11.5px;font-weight:800;color:#F6F8F7;">
+             ${iconCrystalCrownSvg(16)} <span><span style="color:#9875E8;">ACHIEVEMENT UNLOCKED:</span> ${escapeHtml(evalRes.unlockedAchievement.title)}</span>
            </div>`
         : '';
 
-    const achHtml = evalRes.unlockedAchievement
-      ? `<div style="margin-top:10px;padding:7px 12px;border-radius:10px;background:rgba(245,158,11,0.16);border:1px solid rgba(251,191,36,0.45);font-size:11px;font-weight:800;color:#FDE047;">
-           ACHIEVEMENT UNLOCKED: ${escapeHtml(evalRes.unlockedAchievement.title)}
-         </div>`
-      : '';
+      const coinsGoal = level.missions.find((m) => m.type === 'coins')?.target ?? 10;
 
-    this.root.innerHTML = `
-      <div class="sr-pe" style="position:absolute;inset:0;background:rgba(4,8,18,0.72);backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:16px;">
-        <canvas id="sr-confetti-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
-        <div class="sr-glass sr-modal-anim ${victory ? '' : 'pg-fail-enter'}" style="position:relative;width:100%;max-width:460px;border-radius:20px;padding:22px 24px;text-align:center;border-color:${victory ? `${world.accentHex}77` : 'rgba(239,68,68,0.45)'};">
-          <div style="display:flex;justify-content:center;margin-bottom:6px;">
-            ${victory ? `<span class="pg-trophy-float">${trophySvg(world.accentHex)}</span>` : renderFailShieldSvg(54)}
-          </div>
-          <div style="font-size:10px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:${victory ? world.accentHex : '#F87171'};">
-            World ${world.id} &middot; Level ${level.id}: ${escapeHtml(level.name)}
-          </div>
-          <h2 style="font-size:26px;font-weight:900;letter-spacing:-0.01em;margin:4px 0 4px;">
-            ${victory ? 'MISSION COMPLETE!' : 'SYSTEM FAILURE!'}
-          </h2>
-          <p style="font-size:12px;color:#CBD5E1;margin:0 0 12px;">
+      this.root.innerHTML = `
+        <div class="sr-backdrop" role="dialog" aria-modal="true" aria-label="Trail Completed">
+          <canvas id="sr-confetti-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+          <div id="sr-victory-card" class="sr-atelier-modal" style="max-width:520px;padding:22px 24px 20px;text-align:center;">
+            <div class="sr-atelier-top-sheen"></div>
+
+            <!-- Top Section: 3D Trophy, Title & Animated Stars -->
+            <div id="sr-v-trophy" style="display:flex;justify-content:center;margin-bottom:2px;">${trophy3DSvg()}</div>
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#18A875;">
+              World ${world.id} &middot; ${escapeHtml(world.name)} &middot; Trail ${level.id}
+            </div>
+            <h2 style="font-size:27px;font-weight:900;letter-spacing:-0.02em;margin:3px 0 10px;color:#F6F8F7;">
+              TRAIL COMPLETED
+            </h2>
+            <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:14px;">
+              ${starsHtml}
+            </div>
+
+            ${unlockBannerHtml}
+
+            <!-- Integrated Score & Rewards Ledger -->
+            <div class="sr-score-ledger" style="margin-bottom:12px;">
+              <div class="sr-ledger-top">
+                <div style="text-align:left;">
+                  <div style="display:flex;align-items:center;gap:8px;font-size:10px;font-weight:800;letter-spacing:0.12em;color:#9FB5B0;">
+                    <span>FINAL SCORE</span>
+                    ${evalRes.isNewRecord ? `<span class="sr-badge" style="background:rgba(232,180,79,0.22);color:#E8B44F;border:1px solid rgba(232,180,79,0.5);">NEW BEST</span>` : ''}
+                  </div>
+                  <div id="sr-res-score" style="font-size:34px;font-weight:900;line-height:1.08;color:#F6F8F7;font-variant-numeric:tabular-nums;">0</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px;text-align:right;">
+                  <div>
+                    <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:#9FB5B0;">BEST </span>
+                    <span style="font-size:15px;font-weight:900;color:#E8B44F;font-variant-numeric:tabular-nums;">${bestShown.toLocaleString()}</span>
+                  </div>
+                  <div>
+                    <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:#9FB5B0;">DISTANCE </span>
+                    <span style="font-size:14px;font-weight:800;color:#48B9E8;font-variant-numeric:tabular-nums;">${Math.floor(distance)}m / ${level.targetDistance}m</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sr-ledger-sub">
+                <div class="sr-ledger-cell">
+                  <div style="font-size:9.5px;font-weight:800;letter-spacing:0.1em;color:#9FB5B0;">COINS EARNED</div>
+                  <div style="font-size:15px;font-weight:900;color:#E8B44F;display:inline-flex;align-items:center;gap:5px;margin-top:2px;">
+                    ${iconCoinSvg(15)} +${evalRes.coinsEarnedTotal}
+                  </div>
+                </div>
+                <div class="sr-ledger-cell">
+                  <div style="font-size:9.5px;font-weight:800;letter-spacing:0.1em;color:#9FB5B0;">XP EARNED</div>
+                  <div style="font-size:15px;font-weight:900;color:#18A875;display:inline-flex;align-items:center;gap:5px;margin-top:2px;">
+                    ${iconXpSvg(15)} +${evalRes.xpAwarded}
+                  </div>
+                </div>
+                <div class="sr-ledger-cell">
+                  <div style="font-size:9.5px;font-weight:800;letter-spacing:0.1em;color:#9FB5B0;">TRAIL RATE</div>
+                  <div style="font-size:15px;font-weight:900;color:#F6F8F7;margin-top:2px;">${evalRes.starsEarned}/3 Stars</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Achievement Objectives Section -->
+            <div class="sr-obj-strip">
+              <div class="sr-obj-pill">
+                <span style="color:#18A875;flex-shrink:0;">${iconCompassSvg(16)}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;color:#9FB5B0;text-transform:uppercase;">Distance</div>
+                  <div style="font-size:12px;font-weight:800;color:#F6F8F7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${Math.floor(distance)}m Reached</div>
+                </div>
+              </div>
+              <div class="sr-obj-pill ${coins >= coinsGoal ? '' : 'is-pending'}">
+                <span style="color:${coins >= coinsGoal ? '#E8B44F' : '#777D83'};flex-shrink:0;">${iconGemSvg(16)}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;color:#9FB5B0;text-transform:uppercase;">Gems</div>
+                  <div style="font-size:12px;font-weight:800;color:#F6F8F7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${coins}/${coinsGoal} Collected</div>
+                </div>
+              </div>
+              <div class="sr-obj-pill ${obstaclesCrossed > 0 ? '' : 'is-pending'}">
+                <span style="color:#48B9E8;flex-shrink:0;">${iconHurdleSvg(16)}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;color:#9FB5B0;text-transform:uppercase;">Obstacles</div>
+                  <div style="font-size:12px;font-weight:800;color:#F6F8F7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${obstaclesCrossed} Crossed</div>
+                </div>
+              </div>
+            </div>
+
+            ${achHtml}
+
+            <!-- Next Trail Preview Section -->
             ${
-              victory
-                ? 'Another world conquered. Your next challenge awaits.'
-                : escapeHtml(crashReason ?? 'Your robot needs a recharge. Ready to try again?')
-            }
-          </p>
-
-          ${victory ? `<div style="display:flex;justify-content:center;gap:8px;margin-bottom:12px;">${starsHtml}</div>` : ''}
-
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;">
-            <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.16);">
-              <div style="font-size:10px;font-weight:800;color:#94A3B8;letter-spacing:0.08em;">FINAL SCORE ${evalRes.isNewRecord ? '<span style="color:#FACC15;">NEW!</span>' : ''}</div>
-              <div id="sr-res-score" style="font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;">0</div>
-            </div>
-            <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.16);">
-              <div style="font-size:10px;font-weight:800;color:#94A3B8;letter-spacing:0.08em;">DISTANCE / TARGET</div>
-              <div style="font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;">${Math.floor(distance)}m <span style="font-size:12px;color:#64748B;">/ ${level.targetDistance}m</span></div>
-            </div>
-            <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.16);">
-              <div style="font-size:10px;font-weight:800;color:#94A3B8;letter-spacing:0.08em;">REWARDS EARNED</div>
-              <div style="font-size:15px;font-weight:800;color:#FCD34D;">+${evalRes.coinsEarnedTotal} Coins &middot; +${evalRes.xpAwarded} XP</div>
-            </div>
-            <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.16);">
-              <div style="font-size:10px;font-weight:800;color:#94A3B8;letter-spacing:0.08em;">BEST SCORE</div>
-              <div style="font-size:18px;font-weight:900;color:#E2E8F0;font-variant-numeric:tabular-nums;">${bestShown.toLocaleString()}</div>
-            </div>
-          </div>
-
-          ${missionsHtml}
-          ${achHtml}
-
-          ${
-            victory && nextLvl
-              ? `<div style="margin-top:12px;padding:9px 12px;border-radius:12px;background:rgba(14,28,52,0.85);border:1px solid ${world.accentHex}44;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-                   <span style="color:#94A3B8;font-weight:700;">Next: <strong style="color:#F8FAFC;">LVL ${nextLvl.id} &middot; ${escapeHtml(nextLvl.name)}</strong></span>
-                   ${nextCountdownSec ? `<span id="sr-next-countdown" style="color:${world.accentHex};font-weight:800;font-variant-numeric:tabular-nums;">${nextCountdownSec}s</span>` : ''}
-                 </div>`
-              : ''
-          }
-
-          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px;">
-            ${
-              victory && nextLvl
-                ? `<button type="button" id="sr-res-next" class="sr-btn sr-btn-success" style="flex:1;min-width:155px;">Next Mission &rarr;</button>`
+              nextLvl
+                ? `<div style="margin-top:12px;padding:9px 12px;border-radius:14px;background:rgba(17,26,25,0.82);border:1px solid rgba(24,168,117,0.28);display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;">
+                     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                       <img src="${nextImg}" alt="${escapeHtml(nextWorldObj.name)}" style="width:64px;height:42px;object-fit:cover;border-radius:9px;border:1px solid rgba(232,180,79,0.45);flex-shrink:0;" />
+                       <div style="min-width:0;">
+                         <div style="font-size:9.5px;font-weight:800;letter-spacing:0.12em;color:#E8B44F;text-transform:uppercase;">Next Trail &middot; Level ${nextLvl.id}</div>
+                         <div style="font-size:14px;font-weight:900;color:#F6F8F7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(nextLvl.name)}</div>
+                         <div style="font-size:10.5px;color:#9FB5B0;">${escapeHtml(nextWorldObj.name)} &middot; Target ${nextLvl.targetDistance}m</div>
+                       </div>
+                     </div>
+                     ${
+                       nextCountdownSec
+                         ? `<span id="sr-next-countdown" style="padding:4px 9px;border-radius:999px;background:rgba(24,168,117,0.18);border:1px solid rgba(24,168,117,0.45);color:#18A875;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;flex-shrink:0;">${nextCountdownSec}s</span>`
+                         : ''
+                     }
+                   </div>`
                 : ''
             }
-            <button type="button" id="sr-res-replay" class="sr-btn ${victory ? 'sr-btn-slate' : 'sr-btn-danger'}" style="${victory ? '' : 'flex:1;'}">
-              ${victory ? 'Replay' : 'Restart Mission'}
-            </button>
-            <button type="button" id="sr-res-map" class="sr-btn sr-btn-slate">Back to Levels</button>
+
+            <!-- Action Buttons -->
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;">
+              ${
+                nextLvl
+                  ? `<button type="button" id="sr-res-next" class="sr-btn sr-btn-victory" style="flex:1.4;min-width:165px;">Next Trail &rarr;</button>`
+                  : ''
+              }
+              <button type="button" id="sr-res-replay" class="sr-btn sr-btn-teal" style="flex:1;min-width:110px;">Replay</button>
+            </div>
+            <div style="margin-top:4px;">
+              <button type="button" id="sr-res-map" class="sr-btn sr-btn-ghost-link">Back to Levels</button>
+            </div>
           </div>
         </div>
-      </div>
-    `;
-
-    // Animated score roll-up
-    const scoreEl = this.root.querySelector('#sr-res-score');
-    if (scoreEl) {
-      const start = performance.now();
-      const dur = 580;
-      const tick = (now: number) => {
-        const p = Math.min(1, (now - start) / dur);
-        const eased = 1 - Math.pow(1 - p, 3);
-        scoreEl.textContent = Math.round(score * eased).toLocaleString();
-        if (p < 1) this.countRafId = requestAnimationFrame(tick);
-      };
-      this.countRafId = requestAnimationFrame(tick);
+      `;
     }
 
-    if (victory) this.startConfetti(world.accentHex);
+    // Restrained GSAP Choreography
+    const modalEl = this.root.querySelector<HTMLElement>('.sr-atelier-modal');
+    if (modalEl) {
+      gsap.fromTo(modalEl, { opacity: 0, y: 18, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: 'power3.out' });
+    }
+    if (victory) {
+      const trophyEl = this.root.querySelector<HTMLElement>('#sr-v-trophy');
+      if (trophyEl) {
+        gsap.fromTo(trophyEl, { opacity: 0, y: -10, scale: 0.78 }, { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: 'back.out(1.4)', delay: 0.08 });
+      }
+      const stars = this.root.querySelectorAll('.sr-v-star');
+      if (stars.length > 0) {
+        gsap.fromTo(
+          stars,
+          { opacity: 0, scale: 0.45 },
+          { opacity: 1, scale: 1, duration: 0.36, stagger: 0.14, delay: 0.16, ease: 'back.out(1.6)' }
+        );
+      }
+      this.startConfetti(world.accentHex);
+    }
+
+    const scoreEl = this.root.querySelector('#sr-res-score');
+    if (scoreEl) {
+      const counter = { val: 0 };
+      this.countTween = gsap.to(counter, {
+        val: score,
+        duration: 0.72,
+        delay: 0.12,
+        ease: 'power2.out',
+        onUpdate: () => {
+          scoreEl.textContent = Math.round(counter.val).toLocaleString();
+        },
+      });
+    }
 
     this.root.querySelector('#sr-res-next')?.addEventListener('click', () => {
       this.cb.onUserInteract();
       this.cb.onCancelAutoAdvance();
-      if (nextLvl) this.cb.onNextLevel(nextLvl);
+      if (!nextLvl) return;
+      const card = this.root.querySelector('#sr-victory-card');
+      if (card) {
+        gsap.to(card, {
+          opacity: 0,
+          scale: 0.97,
+          y: -8,
+          duration: 0.18,
+          ease: 'power2.in',
+          onComplete: () => this.cb.onNextLevel(nextLvl),
+        });
+      } else {
+        this.cb.onNextLevel(nextLvl);
+      }
     });
     this.root.querySelector('#sr-res-replay')?.addEventListener('click', () => {
       this.cb.onUserInteract();
@@ -1051,15 +1434,15 @@ export class RunnerUI {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const palette = [accentHex, '#FACC15', '#38BDF8', '#10B981', '#F8FAFC'];
-    const parts = Array.from({ length: 48 }, () => ({
+    const palette = [accentHex, '#E8B44F', '#18A875', '#48B9E8', '#9875E8'];
+    const parts = Array.from({ length: 42 }, () => ({
       x: Math.random() * canvas.width,
       y: -15 - Math.random() * canvas.height * 0.4,
-      vx: (Math.random() - 0.5) * 2.2,
-      vy: 2.1 + Math.random() * 2.8,
-      s: 4 + Math.random() * 5,
+      vx: (Math.random() - 0.5) * 1.9,
+      vy: 1.9 + Math.random() * 2.5,
+      s: 4 + Math.random() * 4.5,
       r: Math.random() * Math.PI * 2,
-      vr: (Math.random() - 0.5) * 0.2,
+      vr: (Math.random() - 0.5) * 0.16,
       c: palette[Math.floor(Math.random() * palette.length)],
     }));
 
@@ -1077,7 +1460,7 @@ export class RunnerUI {
         ctx.fillRect(-p.s * 0.5, -p.s * 0.28, p.s, p.s * 0.56);
         ctx.restore();
       }
-      if (now - start < 3200) {
+      if (now - start < 2900) {
         this.confettiRafId = requestAnimationFrame(step);
       } else {
         ctx.clearRect(0, 0, canvas.width, canvas.height);

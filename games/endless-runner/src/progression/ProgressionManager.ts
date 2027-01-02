@@ -13,12 +13,12 @@ import type {
 const STORAGE_KEY = 'playgrid-stratos-robot-progress-v3';
 
 const ACHIEVEMENT_CATALOG: Record<string, { title: string; description: string }> = {
-  'world-1-clear': { title: 'Cyber City Cleared', description: 'Completed all 5 Cyber City missions!' },
-  'world-2-clear': { title: 'Factory Dominator', description: 'Conquered the Abyssal Factory!' },
-  'world-3-clear': { title: 'Quantum Ace', description: 'Mastered the Quantum Frontier!' },
-  'world-4-clear': { title: 'Lava Survivor', description: 'Cleared Lava Core!' },
-  'world-5-clear': { title: 'Cryo Specialist', description: 'Beat the Frozen Nexus!' },
-  'omega-champion': { title: 'Omega Champion', description: 'Conquered Level 30: The Last Horizon!' },
+  'world-1-clear': { title: 'Woodland Conqueror', description: 'Completed all 5 trails across Green Forest!' },
+  'world-2-clear': { title: 'Riverbend Master', description: 'Mastered all 5 River Crossing bridge sprints!' },
+  'world-3-clear': { title: 'Alpine Ridge Ace', description: 'Conquered every high-altitude Mountain Trail!' },
+  'world-4-clear': { title: 'Golden Valley Nomad', description: 'Cleared all 5 trails of the Autumn Forest!' },
+  'world-5-clear': { title: 'Lagoon Horizon', description: 'Conquered the Tropical Paradise trails!' },
+  'omega-champion': { title: 'Sky Valley Champion', description: 'Conquered Level 30: The Last Horizon!' },
 };
 
 function createDefaultProgress(): RunnerProgressState {
@@ -208,10 +208,12 @@ export class ProgressionManager {
     this.state.playerLevel = Math.max(1, 1 + Math.floor(this.state.xp / 400));
 
     let unlockedNextLevel: RunnerLevel | undefined;
+    let didUnlockNextLevel = false;
     if (completedTarget && level.id < RUNNER_LEVELS.length) {
       const nextId = level.id + 1;
       if (nextId > this.state.highestUnlockedLevel) {
         this.state.highestUnlockedLevel = nextId;
+        didUnlockNextLevel = true;
         unlockedNextLevel = RUNNER_LEVELS.find((l) => l.id === nextId);
       } else {
         unlockedNextLevel = RUNNER_LEVELS.find((l) => l.id === nextId);
@@ -247,6 +249,7 @@ export class ProgressionManager {
       bonusCoinsAwarded,
       newlyCompletedMissions,
       unlockedNextLevel,
+      didUnlockNextLevel,
       unlockedAchievement,
     };
   }

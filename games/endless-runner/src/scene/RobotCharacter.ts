@@ -1,450 +1,507 @@
 import {
+  AbstractMesh,
+  Animation,
+  AnimationGroup,
   Color3,
   Mesh,
   MeshBuilder,
   PBRMaterial,
+  Quaternion,
   Scene,
+  SceneLoader,
+  ShadowGenerator,
   StandardMaterial,
   TransformNode,
+  Vector3,
 } from '@babylonjs/core';
+import '@babylonjs/core/Animations/animatable';
+import '@babylonjs/loaders/glTF';
 import type { RobotAnimState, RobotSkinSpec } from '../types.js';
 
+/**
+ * Realistic Human 3D Athlete Runner (/stratos-runner/models/runner.glb)
+ * driven by Mixamo-compatible skeletal AnimationGroups (idle, run, walk, sneak_pose, agree, sad_pose)
+ * retargeted onto the character's skeleton with smooth speed synchronization and natural posture.
+ */
 export class RobotCharacter {
   public readonly root: TransformNode;
-  private bodyPivot: TransformNode;
-  private headPivot: TransformNode;
-  private leftArmPivot: TransformNode;
-  private rightArmPivot: TransformNode;
-  private leftLegPivot: TransformNode;
-  private rightLegPivot: TransformNode;
+  private modelPivot: TransformNode;
+  private loadedMeshes: AbstractMesh[] = [];
+  private boneNodes = new Map<string, TransformNode>();
+  private animGroups = new Map<string, AnimationGroup>();
+  private activeGroup: AnimationGroup | null = null;
+  private blendFromGroup: AnimationGroup | null = null;
+  private blendElapsed = 1;
+  private readonly blendDuration = 0.14;
+  private modelLoaded = false;
+  private readyPromise: Promise<void> = Promise.resolve();
+
   private shieldSphere: Mesh;
   private boostRing: Mesh;
-
-  private bodyMat: PBRMaterial;
-  private armorMat: PBRMaterial;
-  private accentMat: PBRMaterial;
-  private jointMat: PBRMaterial;
-  private visorMat: PBRMaterial;
-  private eyeMat: StandardMaterial;
-  private coreMat: StandardMaterial;
+  private contactShadow: Mesh;
   private shieldMat: StandardMaterial;
   private boostMat: StandardMaterial;
+  private shadowMat: StandardMaterial;
 
-  private eyeNodes: Mesh[] = [];
   private animTime = 0;
   private landSquash = 0;
   private currentSkin: RobotSkinSpec;
+  private state: RobotAnimState = 'idle';
+  private disposed = false;
 
-  constructor(scene: Scene, skin: RobotSkinSpec) {
+  constructor(private scene: Scene, skin: RobotSkinSpec, private shadowGen?: ShadowGenerator | null) {
     this.currentSkin = skin;
-    this.root = new TransformNode('robotRunnerRoot', scene);
+    this.root = new TransformNode('humanRunnerRoot', scene);
 
-    this.bodyPivot = new TransformNode('robotBodyPivot', scene);
-    this.bodyPivot.parent = this.root;
-    this.bodyPivot.position.set(0, 1.0, 0);
+    this.modelPivot = new TransformNode('humanRunnerPivot', scene);
+    this.modelPivot.parent = this.root;
+    this.modelPivot.scaling.setAll(1.16);
+    // 0 faces +Z downrange away from chase camera along the trail
+    this.modelPivot.rotation.y = 0;
 
-    // Metallic sci-fi PBR materials
-    this.bodyMat = new PBRMaterial('botBodyMat', scene);
-    this.bodyMat.albedoColor = Color3.FromHexString(skin.bodyHex);
-    this.bodyMat.metallic = skin.metalness * 0.85;
-    this.bodyMat.roughness = Math.min(0.46, skin.roughness + 0.1);
+    this.shadowMat = new StandardMaterial('runnerShadowMat', scene);
+    this.shadowMat.diffuseColor = new Color3(0.02, 0.04, 0.02);
+    this.shadowMat.emissiveColor = Color3.Black();
+    this.shadowMat.alpha = 0.42;
+    this.shadowMat.disableLighting = true;
 
-    this.armorMat = new PBRMaterial('botArmorMat', scene);
-    this.armorMat.albedoColor = Color3.FromHexString(skin.armorHex);
-    this.armorMat.metallic = skin.metalness;
-    this.armorMat.roughness = skin.roughness;
-    this.armorMat.clearCoat.isEnabled = true;
-    this.armorMat.clearCoat.intensity = 0.72;
+    this.contactShadow = MeshBuilder.CreateDisc('runnerContactShadow', { radius: 0.62, tessellation: 22 }, scene);
+    this.contactShadow.parent = this.root;
+    this.contactShadow.rotation.x = Math.PI / 2;
+    this.contactShadow.position.set(0, 0.02, 0);
+    this.contactShadow.material = this.shadowMat;
+    this.contactShadow.isPickable = false;
 
-    this.accentMat = new PBRMaterial('botAccentMat', scene);
-    this.accentMat.albedoColor = Color3.FromHexString(skin.accentHex);
-    this.accentMat.emissiveColor = Color3.FromHexString(skin.accentHex).scale(0.32);
-    this.accentMat.metallic = 0.82;
-    this.accentMat.roughness = 0.2;
+    this.shieldMat = new StandardMaterial('runnerShieldMat', scene);
+    this.shieldMat.diffuseColor = new Color3(0.22, 0.78, 0.96);
+    this.shieldMat.emissiveColor = new Color3(0.12, 0.45, 0.65);
+    this.shieldMat.alpha = 0.22;
+    this.shieldMat.wireframe = true;
 
-    this.jointMat = new PBRMaterial('botJointMat', scene);
-    this.jointMat.albedoColor = new Color3(0.36, 0.42, 0.5);
-    this.jointMat.metallic = 0.9;
-    this.jointMat.roughness = 0.28;
-
-    this.visorMat = new PBRMaterial('botVisorMat', scene);
-    this.visorMat.albedoColor = new Color3(0.03, 0.05, 0.09);
-    this.visorMat.metallic = 0.35;
-    this.visorMat.roughness = 0.08;
-    this.visorMat.clearCoat.isEnabled = true;
-
-    this.eyeMat = new StandardMaterial('botEyeMat', scene);
-    const eyeCol = Color3.FromHexString(skin.eyeHex);
-    this.eyeMat.diffuseColor = eyeCol;
-    this.eyeMat.emissiveColor = eyeCol;
-
-    this.coreMat = new StandardMaterial('botCoreMat', scene);
-    const coreCol = Color3.FromHexString(skin.accentHex);
-    this.coreMat.diffuseColor = coreCol;
-    this.coreMat.emissiveColor = coreCol;
-
-    // Armored Torso Core + Mechanical Spine + Glowing Chest Reactor
-    const torso = MeshBuilder.CreateCapsule(
-      'botTorso',
-      { height: 0.9, radius: 0.34, tessellation: 14 },
-      scene
-    );
-    torso.parent = this.bodyPivot;
-    torso.position.set(0, 0.28, 0);
-    torso.scaling.set(1.08, 0.98, 0.86);
-    torso.material = this.bodyMat;
-
-    const chestPlate = MeshBuilder.CreateBox(
-      'botChestPlate',
-      { width: 0.68, height: 0.44, depth: 0.34 },
-      scene
-    );
-    chestPlate.parent = this.bodyPivot;
-    chestPlate.position.set(0, 0.38, 0.08);
-    chestPlate.material = this.armorMat;
-
-    // Glowing Chest Reactor Core Ring
-    const coreFrame = MeshBuilder.CreateTorus(
-      'botCoreFrame',
-      { diameter: 0.24, thickness: 0.045, tessellation: 18 },
-      scene
-    );
-    coreFrame.parent = this.bodyPivot;
-    coreFrame.position.set(0, 0.38, 0.255);
-    coreFrame.rotation.x = Math.PI / 2;
-    coreFrame.material = this.jointMat;
-
-    const coreOrb = MeshBuilder.CreateCylinder(
-      'botCoreOrb',
-      { diameter: 0.19, height: 0.06, tessellation: 16 },
-      scene
-    );
-    coreOrb.parent = this.bodyPivot;
-    coreOrb.position.set(0, 0.38, 0.26);
-    coreOrb.rotation.x = Math.PI / 2;
-    coreOrb.material = this.coreMat;
-
-    // Pelvis Joint Block
-    const pelvis = MeshBuilder.CreateBox(
-      'botPelvis',
-      { width: 0.56, height: 0.18, depth: 0.36 },
-      scene
-    );
-    pelvis.parent = this.bodyPivot;
-    pelvis.position.set(0, -0.05, 0);
-    pelvis.material = this.jointMat;
-
-    // Twin Thruster Jetpack Backpack
-    const pack = MeshBuilder.CreateBox(
-      'botPack',
-      { width: 0.48, height: 0.46, depth: 0.22 },
-      scene
-    );
-    pack.parent = this.bodyPivot;
-    pack.position.set(0, 0.34, -0.32);
-    pack.material = this.armorMat;
-
-    for (const sx of [-0.14, 0.14]) {
-      const nozzle = MeshBuilder.CreateCylinder(
-        `botNozzle-${sx}`,
-        { diameterTop: 0.1, diameterBottom: 0.14, height: 0.2, tessellation: 10 },
-        scene
-      );
-      nozzle.parent = pack;
-      nozzle.position.set(sx, -0.22, -0.02);
-      nozzle.material = this.jointMat;
-
-      const glow = MeshBuilder.CreateSphere(`botThruster-${sx}`, { diameter: 0.1, segments: 8 }, scene);
-      glow.parent = nozzle;
-      glow.position.y = -0.1;
-      glow.material = this.coreMat;
-    }
-
-    // Rounded Futuristic Robot Head + Glass Visor + Expressive LED Eyes
-    this.headPivot = new TransformNode('botHeadPivot', scene);
-    this.headPivot.parent = this.bodyPivot;
-    this.headPivot.position.set(0, 0.96, 0.02);
-
-    const head = MeshBuilder.CreateSphere('botHead', { diameter: 0.72, segments: 18 }, scene);
-    head.parent = this.headPivot;
-    head.scaling.set(1.1, 0.94, 1.0);
-    head.material = this.armorMat;
-
-    const visor = MeshBuilder.CreateSphere('botVisor', { diameter: 0.62, segments: 16 }, scene);
-    visor.parent = this.headPivot;
-    visor.position.set(0, 0.0, 0.14);
-    visor.scaling.set(1.04, 0.7, 0.72);
-    visor.material = this.visorMat;
-
-    // Ear Sensor Pods + Bobble Antenna
-    for (const side of [-1, 1]) {
-      const pod = MeshBuilder.CreateCylinder(
-        `botEar-${side}`,
-        { diameter: 0.24, height: 0.12, tessellation: 12 },
-        scene
-      );
-      pod.rotation.z = Math.PI / 2;
-      pod.parent = this.headPivot;
-      pod.position.set(side * 0.4, 0.02, 0);
-      pod.material = this.accentMat;
-    }
-
-    const antStem = MeshBuilder.CreateCylinder('botAntStem', { diameter: 0.04, height: 0.28, tessellation: 8 }, scene);
-    antStem.parent = this.headPivot;
-    antStem.position.set(0, 0.44, -0.02);
-    antStem.material = this.jointMat;
-
-    const antOrb = MeshBuilder.CreateSphere('botAntOrb', { diameter: 0.12, segments: 10 }, scene);
-    antOrb.parent = this.headPivot;
-    antOrb.position.set(0, 0.59, -0.02);
-    antOrb.material = this.coreMat;
-
-    // Expressive LED Eyes
-    this.eyeNodes = [];
-    for (const side of [-1, 1]) {
-      const eye = MeshBuilder.CreateBox(
-        `botLedEye-${side}`,
-        { width: 0.15, height: 0.12, depth: 0.05 },
-        scene
-      );
-      eye.parent = this.headPivot;
-      eye.position.set(side * 0.14, 0.02, 0.35);
-      eye.material = this.eyeMat;
-      this.eyeNodes.push(eye);
-    }
-
-    // Mechanical Articulated Arms with Shoulder Joints & Hands
-    const buildArm = (side: -1 | 1) => {
-      const p = new TransformNode(`botArmPivot-${side}`, scene);
-      p.parent = this.bodyPivot;
-      p.position.set(side * 0.46, 0.5, 0);
-
-      const shoulder = MeshBuilder.CreateSphere(`botShoulder-${side}`, { diameter: 0.22, segments: 10 }, scene);
-      shoulder.parent = p;
-      shoulder.material = this.jointMat;
-
-      const upper = MeshBuilder.CreateCylinder(`botUpperArm-${side}`, { diameter: 0.13, height: 0.34, tessellation: 10 }, scene);
-      upper.parent = p;
-      upper.position.set(0, -0.18, 0);
-      upper.material = this.bodyMat;
-
-      const forearm = MeshBuilder.CreateBox(`botForearm-${side}`, { width: 0.17, height: 0.28, depth: 0.18 }, scene);
-      forearm.parent = p;
-      forearm.position.set(0, -0.42, 0.05);
-      forearm.rotation.x = -0.25;
-      forearm.material = this.armorMat;
-
-      const hand = MeshBuilder.CreateSphere(`botHand-${side}`, { diameter: 0.18, segments: 8 }, scene);
-      hand.parent = p;
-      hand.position.set(0, -0.58, 0.09);
-      hand.material = this.accentMat;
-      return p;
-    };
-
-    // Mechanical Articulated Legs with Hip Joints & Thruster Boots
-    const buildLeg = (side: -1 | 1) => {
-      const p = new TransformNode(`botLegPivot-${side}`, scene);
-      p.parent = this.bodyPivot;
-      p.position.set(side * 0.19, -0.12, 0);
-
-      const hip = MeshBuilder.CreateSphere(`botHip-${side}`, { diameter: 0.2, segments: 10 }, scene);
-      hip.parent = p;
-      hip.material = this.jointMat;
-
-      const thigh = MeshBuilder.CreateCylinder(`botThigh-${side}`, { diameter: 0.17, height: 0.38, tessellation: 10 }, scene);
-      thigh.parent = p;
-      thigh.position.set(0, -0.2, 0);
-      thigh.material = this.bodyMat;
-
-      const knee = MeshBuilder.CreateSphere(`botKnee-${side}`, { diameter: 0.18, segments: 8 }, scene);
-      knee.parent = p;
-      knee.position.set(0, -0.42, 0.03);
-      knee.material = this.accentMat;
-
-      const shin = MeshBuilder.CreateBox(`botShin-${side}`, { width: 0.2, height: 0.34, depth: 0.22 }, scene);
-      shin.parent = p;
-      shin.position.set(0, -0.6, 0.0);
-      shin.material = this.armorMat;
-
-      const foot = MeshBuilder.CreateBox(`botFoot-${side}`, { width: 0.24, height: 0.14, depth: 0.4 }, scene);
-      foot.parent = p;
-      foot.position.set(0, -0.78, 0.09);
-      foot.material = this.jointMat;
-
-      const sole = MeshBuilder.CreateBox(`botSole-${side}`, { width: 0.25, height: 0.04, depth: 0.41 }, scene);
-      sole.parent = p;
-      sole.position.set(0, -0.84, 0.09);
-      sole.material = this.coreMat;
-      return p;
-    };
-
-    this.leftArmPivot = buildArm(-1);
-    this.rightArmPivot = buildArm(1);
-    this.leftLegPivot = buildLeg(-1);
-    this.rightLegPivot = buildLeg(1);
-
-    // Energy Shield Aura Dome
-    this.shieldMat = new StandardMaterial('botShieldMat', scene);
-    this.shieldMat.diffuseColor = new Color3(0.22, 0.85, 1.0);
-    this.shieldMat.emissiveColor = new Color3(0.14, 0.6, 0.96);
-    this.shieldMat.alpha = 0.26;
-    this.shieldSphere = MeshBuilder.CreateSphere('botShieldDome', { diameter: 2.45, segments: 16 }, scene);
-    this.shieldSphere.parent = this.bodyPivot;
-    this.shieldSphere.position.set(0, 0.32, 0);
+    this.shieldSphere = MeshBuilder.CreateSphere('runnerShieldSphere', { diameter: 2.35, segments: 14 }, scene);
+    this.shieldSphere.parent = this.root;
+    this.shieldSphere.position.set(0, 1.05, 0);
     this.shieldSphere.material = this.shieldMat;
     this.shieldSphere.isVisible = false;
+    this.shieldSphere.isPickable = false;
 
-    // Speed Boost Ring Aura
-    this.boostMat = new StandardMaterial('botBoostMat', scene);
-    this.boostMat.diffuseColor = new Color3(1.0, 0.78, 0.18);
-    this.boostMat.emissiveColor = new Color3(0.95, 0.52, 0.1);
-    this.boostMat.alpha = 0.55;
-    this.boostRing = MeshBuilder.CreateTorus('botBoostRing', { diameter: 1.75, thickness: 0.09, tessellation: 18 }, scene);
+    this.boostMat = new StandardMaterial('runnerBoostMat', scene);
+    this.boostMat.diffuseColor = new Color3(1.0, 0.84, 0.35);
+    this.boostMat.emissiveColor = new Color3(0.9, 0.68, 0.2);
+    this.boostMat.alpha = 0.75;
+
+    this.boostRing = MeshBuilder.CreateTorus('runnerBoostRing', { diameter: 1.45, thickness: 0.07, tessellation: 24 }, scene);
     this.boostRing.parent = this.root;
-    this.boostRing.position.set(0, 0.92, -0.45);
-    this.boostRing.rotation.x = Math.PI / 2;
+    this.boostRing.position.set(0, 0.14, 0);
     this.boostRing.material = this.boostMat;
     this.boostRing.isVisible = false;
+    this.boostRing.isPickable = false;
+
+    const hasGl =
+      Boolean((scene.getEngine() as unknown as { _gl?: unknown })._gl) ||
+      Boolean((scene.getEngine() as { isWebGPU?: boolean }).isWebGPU);
+
+    if (hasGl && typeof window !== 'undefined') {
+      this.readyPromise = this.loadHumanCharacter();
+    }
+  }
+
+  public whenModelReady(): Promise<void> {
+    return this.readyPromise;
+  }
+
+  private async loadHumanCharacter(): Promise<void> {
+    try {
+      const [charRes, animContainer] = await Promise.all([
+        SceneLoader.ImportMeshAsync('', '/stratos-runner/models/', 'runner.glb', this.scene),
+        SceneLoader.LoadAssetContainerAsync('/stratos-runner/models/', 'runner_anims.glb', this.scene),
+      ]);
+
+      if (this.disposed) {
+        charRes.meshes.forEach((m) => m.dispose());
+        charRes.animationGroups.forEach((g) => g.dispose());
+        animContainer.dispose();
+        return;
+      }
+
+      this.loadedMeshes = charRes.meshes;
+      for (const m of charRes.meshes) {
+        if (!m.parent) {
+          m.parent = this.modelPivot;
+        }
+        m.isPickable = false;
+        if (m.material instanceof PBRMaterial) {
+          m.material.roughness = Math.max(0.45, m.material.roughness ?? 0.55);
+          m.material.metallic = Math.min(0.18, m.material.metallic ?? 0.08);
+        }
+        if (this.shadowGen && m.getTotalVertices() > 0) {
+          this.shadowGen.addShadowCaster(m);
+        }
+      }
+
+      for (const ag of charRes.animationGroups) {
+        ag.stop();
+        ag.dispose();
+      }
+
+      for (const tn of charRes.transformNodes) {
+        this.boneNodes.set(tn.name, tn);
+      }
+
+      // Build source node map so we can compute exact bind-pose world rotations for both skeletons
+      const srcBoneNodes = new Map<string, TransformNode>();
+      for (const tn of animContainer.transformNodes) {
+        srcBoneNodes.set(tn.name, tn);
+      }
+      const gltfRoots = new Set<unknown>();
+      if (charRes.meshes[0]) gltfRoots.add(charRes.meshes[0]);
+      if (animContainer.meshes[0]) gltfRoots.add(animContainer.meshes[0]);
+
+      const getCharacterSpaceRestQuat = (node: TransformNode | null | undefined): Quaternion => {
+        if (!node) return Quaternion.Identity();
+        const chain: TransformNode[] = [];
+        let cur: unknown = node;
+        while (cur && cur instanceof TransformNode && !gltfRoots.has(cur) && cur !== this.modelPivot) {
+          chain.push(cur);
+          cur = cur.parent;
+        }
+        let acc = Quaternion.Identity();
+        for (let i = chain.length - 1; i >= 0; i--) {
+          const r = chain[i].rotationQuaternion ?? Quaternion.FromEulerVector(chain[i].rotation);
+          acc = acc.multiply(r);
+        }
+        return acc;
+      };
+
+      // Retarget Mixamo skeletal animations from runner_anims.glb onto Michelle's mixamorig:* bones
+      // using bind-pose conjugation: q_dst = inv(W_dst(parent)) * (W_src(parent) * q_src * inv(W_src(bone))) * W_dst(bone)
+      for (const srcGroup of animContainer.animationGroups) {
+        const key = srcGroup.name.toLowerCase();
+        const retargeted = new AnimationGroup(key, this.scene);
+        for (const ta of srcGroup.targetedAnimations) {
+          const targetName = (ta.target as { name?: string })?.name;
+          if (!targetName) continue;
+          const destBone = this.boneNodes.get(targetName);
+          if (!destBone) continue;
+
+          if (ta.animation.targetProperty !== 'rotationQuaternion') continue;
+
+          const srcBone = srcBoneNodes.get(targetName);
+          const dstParentWorldInv = Quaternion.Inverse(
+            getCharacterSpaceRestQuat(destBone.parent instanceof TransformNode ? destBone.parent : null)
+          );
+          const dstBoneWorld = getCharacterSpaceRestQuat(destBone);
+          const srcParentWorld = getCharacterSpaceRestQuat(
+            srcBone?.parent instanceof TransformNode ? srcBone.parent : null
+          );
+          const srcBoneWorldInv = Quaternion.Inverse(getCharacterSpaceRestQuat(srcBone));
+
+          const clonedAnim = ta.animation.clone();
+          clonedAnim.name = `${key}-${targetName}`;
+          const keys = clonedAnim.getKeys().map((k) => {
+            const qSrc = k.value as Quaternion;
+            const worldDelta = srcParentWorld.multiply(qSrc).multiply(srcBoneWorldInv);
+            return {
+              frame: k.frame,
+              value: dstParentWorldInv.multiply(worldDelta).multiply(dstBoneWorld),
+            };
+          });
+          clonedAnim.setKeys(keys);
+          retargeted.addTargetedAnimation(clonedAnim, destBone);
+        }
+        retargeted.normalize(srcGroup.from, srcGroup.to);
+        this.animGroups.set(key, retargeted);
+      }
+
+      animContainer.dispose();
+
+      // Build expressive skeletal pose/transition clips (jump, fall, land, slide, sprint) from validated Xbot curves
+      const buildDerivedClip = (
+        clipName: string,
+        srcName: string,
+        frameFraction: number,
+        overrides?: (boneName: string, baseQ: Quaternion) => Quaternion
+      ): void => {
+        const src = this.animGroups.get(srcName) ?? this.animGroups.get('run');
+        if (!src) return;
+        const derived = new AnimationGroup(clipName, this.scene);
+        const span = Math.max(0.01, src.to - src.from);
+        const sampleFrame = src.from + span * frameFraction;
+        for (const ta of src.targetedAnimations) {
+          const keys = ta.animation.getKeys();
+          if (keys.length === 0) continue;
+          let best = keys[0];
+          let minDiff = Infinity;
+          for (const k of keys) {
+            const d = Math.abs(k.frame - sampleFrame);
+            if (d < minDiff) {
+              minDiff = d;
+              best = k;
+            }
+          }
+          const q = (best.value as Quaternion).clone();
+          const finalQ = overrides ? overrides((ta.target as { name?: string })?.name ?? '', q) : q;
+          const anim = new Animation(
+            `${clipName}-${(ta.target as { name?: string })?.name ?? 'b'}`,
+            'rotationQuaternion',
+            30,
+            Animation.ANIMATIONTYPE_QUATERNION,
+            Animation.ANIMATIONLOOPMODE_CYCLE
+          );
+          anim.setKeys([
+            { frame: 0, value: finalQ.clone() },
+            { frame: 15, value: finalQ.clone() },
+          ]);
+          derived.addTargetedAnimation(anim, ta.target);
+        }
+        derived.normalize(0, 15);
+        this.animGroups.set(clipName, derived);
+      };
+
+      const idleGroup = this.animGroups.get('idle');
+      const idleMap = new Map<string, Quaternion>();
+      if (idleGroup) {
+        for (const ta of idleGroup.targetedAnimations) {
+          const bn = (ta.target as { name?: string })?.name;
+          const k0 = ta.animation.getKeys()[0];
+          if (bn && k0) idleMap.set(bn, (k0.value as Quaternion).clone());
+        }
+      }
+
+      // Airborne leap (peak stride frame of Mixamo run with slight leg curl)
+      buildDerivedClip('jump', 'run', 0.14);
+      // Descent prep (smooth blend halfway toward grounded idle stance)
+      buildDerivedClip('fall', 'run', 0.36, (bn, q) => {
+        const iq = idleMap.get(bn);
+        return iq ? Quaternion.Slerp(q, iq, 0.42) : q;
+      });
+      // Landing cushion knee compression
+      buildDerivedClip('land', 'sneak_pose', 0.5, (bn, q) => {
+        const rq = idleMap.get(bn);
+        return rq ? Quaternion.Slerp(q, rq, 0.32) : q;
+      });
+      // Dedicated low athletic crouch slide
+      buildDerivedClip('slide', 'sneak_pose', 0.5);
+
+      this.modelLoaded = true;
+      this.applySkin(this.currentSkin);
+      this.playSkeletalState(this.state);
+    } catch {
+      // Fail gracefully if WebGL/network unavailable
+    }
+  }
+
+  private pickAnimForState(st: RobotAnimState): { name: string; loop: boolean; speed: number } {
+    if (st === 'run') return { name: 'run', loop: true, speed: 0.84 };
+    if (st === 'sprint') return { name: 'run', loop: true, speed: 1.05 };
+    if (st === 'jump') return { name: 'jump', loop: true, speed: 1.0 };
+    if (st === 'fall') return { name: 'fall', loop: true, speed: 1.0 };
+    if (st === 'land') return { name: 'land', loop: false, speed: 1.0 };
+    if (st === 'slide') return { name: 'slide', loop: true, speed: 1.0 };
+    if (st === 'celebrate') return { name: 'agree', loop: true, speed: 1.05 };
+    if (st === 'crash') return { name: 'sad_pose', loop: true, speed: 1.0 };
+    return { name: 'idle', loop: true, speed: 1.0 };
+  }
+
+  private playSkeletalState(st: RobotAnimState): void {
+    if (this.animGroups.size === 0) return;
+    const spec = this.pickAnimForState(st);
+    const next =
+      this.animGroups.get(spec.name) ??
+      this.animGroups.get('run') ??
+      this.animGroups.get('idle') ??
+      Array.from(this.animGroups.values())[0] ??
+      null;
+    if (!next) return;
+
+    if (this.activeGroup === next && next.isPlaying) {
+      next.speedRatio = spec.speed;
+      return;
+    }
+
+    if (this.blendFromGroup && this.blendFromGroup !== next && this.blendFromGroup !== this.activeGroup) {
+      this.blendFromGroup.stop();
+    }
+
+    if (this.activeGroup && this.activeGroup !== next) {
+      this.blendFromGroup = this.activeGroup;
+      this.blendElapsed = 0;
+      next.weight = 0;
+    } else {
+      this.blendFromGroup = null;
+      this.blendElapsed = this.blendDuration;
+      next.weight = 1;
+    }
+
+    next.reset();
+    next.start(spec.loop, spec.speed, next.from, next.to, false);
+    this.activeGroup = next;
+  }
+
+  public freezePose(animName: string, frame: number): void {
+    const ag = this.animGroups.get(animName.toLowerCase()) ?? this.animGroups.get('run') ?? null;
+    if (!ag) return;
+    for (const g of this.animGroups.values()) {
+      if (g !== ag) g.stop();
+    }
+    ag.reset();
+    ag.start(true, 1.0, ag.from, ag.to, false);
+    ag.goToFrame(frame);
+    ag.pause();
+    this.activeGroup = ag;
   }
 
   public applySkin(skin: RobotSkinSpec): void {
-    if (skin.id === this.currentSkin.id) return;
     this.currentSkin = skin;
-    this.bodyMat.albedoColor = Color3.FromHexString(skin.bodyHex);
-    this.bodyMat.metallic = skin.metalness * 0.85;
-    this.bodyMat.roughness = Math.min(0.46, skin.roughness + 0.1);
-
-    this.armorMat.albedoColor = Color3.FromHexString(skin.armorHex);
-    this.armorMat.metallic = skin.metalness;
-    this.armorMat.roughness = skin.roughness;
-
-    const ac = Color3.FromHexString(skin.accentHex);
-    this.accentMat.albedoColor = ac;
-    this.accentMat.emissiveColor = ac.scale(0.32);
-    this.coreMat.diffuseColor = ac;
-    this.coreMat.emissiveColor = ac;
-
-    const ec = Color3.FromHexString(skin.eyeHex);
-    this.eyeMat.diffuseColor = ec;
-    this.eyeMat.emissiveColor = ec;
+    const acc = Color3.FromHexString(skin.accentHex);
+    this.boostMat.diffuseColor = acc;
+    this.boostMat.emissiveColor = acc.scale(0.8);
+    // Keep Michelle's natural human appearance (face, clothes, shoes) intact while tinting trail ring
+    for (const m of this.loadedMeshes) {
+      if (m.material instanceof PBRMaterial) {
+        m.material.albedoColor = Color3.Lerp(Color3.White(), Color3.FromHexString(skin.armorHex), 0.16);
+      }
+    }
   }
 
   public triggerLandSquash(): void {
-    this.landSquash = 1;
+    this.landSquash = 0.22;
   }
 
-  public setPowerUpAura(hasShield: boolean, hasBoost: boolean): void {
+  public setPowerUpVisuals(hasShield: boolean, hasBoost: boolean): void {
     this.shieldSphere.isVisible = hasShield;
     this.boostRing.isVisible = hasBoost;
   }
 
+  public setPowerUpAura(hasShield: boolean, hasBoost: boolean): void {
+    this.setPowerUpVisuals(hasShield, hasBoost);
+  }
+
   public updateAnimation(dt: number, state: RobotAnimState, speed: number): void {
-    if (this.landSquash > 0) this.landSquash = Math.max(0, this.landSquash - dt * 6);
-    const squash = 1 - this.landSquash * 0.14;
-    const stretch = 1 + this.landSquash * 0.12;
-    this.bodyPivot.scaling.set(stretch, squash, stretch);
+    this.update(dt, state, speed, this.root.position.x, this.root.position.y, 0);
+  }
 
-    // Expressive LED eye states
-    if (state === 'crash') {
-      const failCol = new Color3(1.0, 0.25, 0.28);
-      this.eyeMat.emissiveColor = failCol;
-      this.eyeNodes.forEach((e, idx) => {
-        e.scaling.set(1.25, 0.42, 1);
-        e.rotation.z = idx === 0 ? -0.35 : 0.35;
-      });
-    } else if (state === 'celebrate') {
-      this.eyeMat.emissiveColor = Color3.FromHexString(this.currentSkin.eyeHex);
-      this.eyeNodes.forEach((e) => {
-        e.scaling.set(1.15, 1.25, 1);
-        e.rotation.z = 0;
-      });
-    } else {
-      this.eyeMat.emissiveColor = Color3.FromHexString(this.currentSkin.eyeHex);
-      this.eyeNodes.forEach((e) => {
-        e.scaling.set(1.0, 1.0, 1);
-        e.rotation.z = 0;
-      });
+  public getAnimDebugInfo(): {
+    modelLoaded: boolean;
+    animationGroupCount: number;
+    runningGroupPlaying: boolean;
+    runningGroupCurrentFrame: number;
+    state: string;
+  } {
+    const run = this.animGroups.get('run');
+    const a = run?.animatables?.[0] ?? this.activeGroup?.animatables?.[0];
+    return {
+      modelLoaded: this.modelLoaded,
+      animationGroupCount: this.animGroups.size,
+      runningGroupPlaying: Boolean(run?.isPlaying),
+      runningGroupCurrentFrame: a ? Number(a.masterFrame.toFixed(3)) : -1,
+      state: this.state,
+    };
+  }
+
+  public update(
+    dt: number,
+    state: RobotAnimState,
+    speed: number,
+    xPos: number,
+    yPos: number,
+    lateralVel: number
+  ): void {
+    const safeDt = Math.min(0.05, Math.max(0.001, dt));
+    this.animTime += safeDt;
+
+    if (this.state !== state) {
+      this.state = state;
+      this.playSkeletalState(state);
     }
 
-    if (state === 'idle') {
-      this.animTime += dt * 3.0;
-      this.bodyPivot.position.y += (0.98 + Math.sin(this.animTime) * 0.04 - this.bodyPivot.position.y) * Math.min(1, dt * 10);
-      this.bodyPivot.rotation.set(0.05, Math.sin(this.animTime * 0.45) * 0.08, 0);
-      this.headPivot.rotation.set(-0.04, Math.sin(this.animTime * 0.65) * 0.14, 0);
-      this.leftArmPivot.rotation.set(0.1, 0, -0.18);
-      this.rightArmPivot.rotation.set(0.1, 0, 0.18);
-      this.leftLegPivot.rotation.x = 0;
-      this.rightLegPivot.rotation.x = 0;
-      return;
+    // Smooth cross-fade weight blending between outgoing and incoming skeletal clips
+    if (this.blendFromGroup && this.activeGroup && this.blendElapsed < this.blendDuration) {
+      this.blendElapsed = Math.min(this.blendDuration, this.blendElapsed + safeDt);
+      const t = this.blendElapsed / this.blendDuration;
+      this.blendFromGroup.weight = Math.max(0, 1 - t);
+      this.activeGroup.weight = Math.min(1, t);
+      if (t >= 1) {
+        this.blendFromGroup.stop();
+        this.blendFromGroup.weight = 1;
+        this.blendFromGroup = null;
+      }
+    } else if (this.activeGroup) {
+      this.activeGroup.weight = 1;
     }
 
-    if (state === 'celebrate') {
-      this.animTime += dt * 6.4;
-      const hop = Math.abs(Math.sin(this.animTime)) * 0.42;
-      this.bodyPivot.position.y = 0.98 + hop;
-      this.bodyPivot.rotation.set(-0.06, Math.sin(this.animTime * 0.5) * 0.25, 0);
-      this.headPivot.rotation.set(-0.06, 0, Math.sin(this.animTime) * 0.1);
-      this.leftArmPivot.rotation.set(-2.5 + Math.sin(this.animTime * 2) * 0.28, 0, -0.35);
-      this.rightArmPivot.rotation.set(-2.5 - Math.sin(this.animTime * 2) * 0.28, 0, 0.35);
-      this.leftLegPivot.rotation.x = Math.sin(this.animTime) * 0.3;
-      this.rightLegPivot.rotation.x = -Math.sin(this.animTime) * 0.3;
-      return;
+    if (this.landSquash > 0) {
+      this.landSquash = Math.max(0, this.landSquash - safeDt * 1.4);
     }
 
-    if (state === 'crash') {
-      this.animTime += dt * 4.5;
-      this.bodyPivot.position.y += (0.72 - this.bodyPivot.position.y) * Math.min(1, dt * 10);
-      this.bodyPivot.rotation.x += (-0.52 - this.bodyPivot.rotation.x) * Math.min(1, dt * 10);
-      this.headPivot.rotation.z = Math.sin(this.animTime * 2) * 0.2;
-      this.leftArmPivot.rotation.set(-0.55, 0, -0.75);
-      this.rightArmPivot.rotation.set(-0.55, 0, 0.75);
-      this.leftLegPivot.rotation.x = 0.5;
-      this.rightLegPivot.rotation.x = -0.35;
-      return;
+    this.root.position.set(xPos, yPos, 0);
+
+    const shadowScale = Math.max(0.35, 1 - yPos * 0.18);
+    this.contactShadow.position.y = -yPos + 0.025;
+    this.contactShadow.scaling.setAll(shadowScale);
+    this.shadowMat.alpha = Math.max(0.12, 0.42 * shadowScale);
+
+    const squashY = this.landSquash > 0 ? -Math.sin((this.landSquash / 0.22) * Math.PI) * 0.12 : 0;
+    const isRunning = state === 'run' || state === 'sprint';
+    const cadenceRate = (this.activeGroup?.speedRatio ?? 0.9) * 8.2;
+    const runBob = isRunning ? Math.abs(Math.sin(this.animTime * cadenceRate)) * 0.055 : 0;
+    const hipSwayX = isRunning ? Math.sin(this.animTime * cadenceRate * 0.5) * 0.032 : 0;
+    const slideY = state === 'slide' ? -0.34 : -0.04;
+    this.modelPivot.position.set(hipSwayX, slideY + squashY + runBob, 0);
+
+    // Gentle athletic lean into lane turns, natural pelvic sway, and forward momentum
+    const bankRoll = Math.max(-0.18, Math.min(0.18, -lateralVel * 0.015));
+    const strideRoll = isRunning ? Math.sin(this.animTime * cadenceRate * 0.5) * 0.032 : 0;
+    const strideYaw = isRunning ? Math.cos(this.animTime * cadenceRate * 0.5) * 0.038 : 0;
+    const forwardPitch =
+      state === 'slide'
+        ? -0.38
+        : state === 'jump'
+          ? -0.08
+          : state === 'fall'
+            ? 0.06
+            : isRunning
+              ? Math.min(0.085, 0.03 + (speed - 20) * 0.0018)
+              : 0;
+    if (!this.root.rotationQuaternion) {
+      this.root.rotationQuaternion = Quaternion.Identity();
+    }
+    const targetRot = Quaternion.FromEulerAngles(forwardPitch, strideYaw, bankRoll + strideRoll);
+    Quaternion.SlerpToRef(this.root.rotationQuaternion, targetRot, Math.min(1, safeDt * 12), this.root.rotationQuaternion);
+
+    if (this.activeGroup && (state === 'run' || state === 'sprint')) {
+      // Natural human stride cadence (0.78..1.08 ratio keeps 0.70s clip realistic and un-rushed)
+      const baseCadence = 0.78 + Math.max(0, speed - 20) * 0.011;
+      this.activeGroup.speedRatio = Math.min(state === 'sprint' ? 1.12 : 1.02, Math.max(0.76, baseCadence));
     }
 
-    if (state === 'slide') {
-      this.bodyPivot.position.y += (0.44 - this.bodyPivot.position.y) * Math.min(1, dt * 18);
-      this.bodyPivot.rotation.x += (-1.08 - this.bodyPivot.rotation.x) * Math.min(1, dt * 18);
-      this.headPivot.rotation.x = 0.54;
-      this.leftArmPivot.rotation.set(-0.55, 0, -0.45);
-      this.rightArmPivot.rotation.set(-0.55, 0, 0.45);
-      this.leftLegPivot.rotation.x = 0.15;
-      this.rightLegPivot.rotation.x = -0.25;
-      return;
-    }
-
-    if (state === 'jump') {
-      this.bodyPivot.position.y += (1.06 - this.bodyPivot.position.y) * Math.min(1, dt * 14);
-      this.bodyPivot.rotation.x += (0.26 - this.bodyPivot.rotation.x) * Math.min(1, dt * 12);
-      this.headPivot.rotation.x = -0.18;
-      this.leftArmPivot.rotation.set(-1.3, 0, -0.26);
-      this.rightArmPivot.rotation.set(0.55, 0, 0.26);
-      this.leftLegPivot.rotation.x = -0.72;
-      this.rightLegPivot.rotation.x = 0.52;
-      return;
-    }
-
-    // Crisp Mechanical Sprint Gait scaled to real speed
-    this.animTime += dt * Math.max(8, speed * 0.42);
-    const swing = Math.sin(this.animTime) * 0.85;
-    const bounce = Math.abs(Math.sin(this.animTime)) * 0.12;
-    this.bodyPivot.position.y += (0.98 + bounce - this.bodyPivot.position.y) * Math.min(1, dt * 18);
-    this.bodyPivot.rotation.set(0.22, Math.sin(this.animTime) * 0.09, 0);
-    this.headPivot.rotation.set(-0.15, -Math.sin(this.animTime) * 0.05, 0);
-    this.leftArmPivot.rotation.set(-swing * 0.88, 0, -0.16);
-    this.rightArmPivot.rotation.set(swing * 0.88, 0, 0.16);
-    this.leftLegPivot.rotation.x = swing;
-    this.rightLegPivot.rotation.x = -swing;
-
-    if (this.boostRing.isVisible) this.boostRing.rotation.z += dt * 7;
     if (this.shieldSphere.isVisible) {
-      const s = 1 + Math.sin(this.animTime * 0.5) * 0.04;
-      this.shieldSphere.scaling.setAll(s);
+      this.shieldSphere.rotation.y += safeDt * 1.4;
+      this.shieldSphere.rotation.x += safeDt * 0.6;
+    }
+    if (this.boostRing.isVisible) {
+      this.boostRing.rotation.y += safeDt * 4.5;
     }
   }
 
   public dispose(): void {
-    this.root.dispose(false, true);
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const g of this.animGroups.values()) {
+      g.stop();
+      g.dispose();
+    }
+    this.animGroups.clear();
+    this.boneNodes.clear();
+    this.loadedMeshes.forEach((m) => m.dispose());
+    this.loadedMeshes = [];
+    this.contactShadow.dispose();
+    this.shieldSphere.dispose();
+    this.boostRing.dispose();
+    this.shieldMat.dispose();
+    this.boostMat.dispose();
+    this.shadowMat.dispose();
+    this.modelPivot.dispose();
+    this.root.dispose();
   }
 }

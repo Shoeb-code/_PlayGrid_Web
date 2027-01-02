@@ -5,6 +5,7 @@ import {
   RUNNER_WORLDS,
   getLevelsByWorld,
 } from '../src/config/levels.js';
+import { RunnerPhysics } from '../src/physics/RunnerPhysics.js';
 import { ProgressionManager } from '../src/progression/ProgressionManager.js';
 
 describe('Stratos Runner 3D — 30-Level Dark Futuristic Robot Campaign', () => {
@@ -126,5 +127,45 @@ describe('Stratos Runner 3D — 30-Level Dark Futuristic Robot Campaign', () => 
     // Golden Elite locked until Level 20 cleared
     expect(prog.canUnlockSkin('golden-elite').canBuy).toBe(false);
     expect(prog.canUnlockSkin('golden-elite').reason).toBe('Clear Level 20');
+  });
+
+  it('detects Rapier3D ground contact, obstacle hits strictly once, jump/slide clears, and single coin triggers', async () => {
+    const physics = await RunnerPhysics.create();
+    expect(physics).not.toBeNull();
+    if (!physics) return;
+
+    // 1. Grounded contact on bridge road
+    const gRes = physics.step(1 / 60, 0, 0, false, [], []);
+    expect(gRes.grounded).toBe(true);
+    expect(gRes.groundY).toBe(0);
+
+    // 2. Low log obstacle hits standing athlete strictly once across consecutive frames
+    const lowObs = [{ id: 101, kind: 'low' as const, x: 0, z: 0.1 }];
+    const hit1 = physics.step(1 / 60, 0, 0, false, lowObs, []);
+    expect(hit1.hitObstacleIds).toEqual([101]);
+    const hit2 = physics.step(1 / 60, 0, 0, false, lowObs, []);
+    expect(hit2.hitObstacleIds).toEqual([]);
+
+    // 3. Jumping high clears low obstacle cleanly
+    const jumpObs = [{ id: 102, kind: 'low' as const, x: 0, z: 0.1 }];
+    const jumpClear = physics.step(1 / 60, 0, 1.9, false, jumpObs, []);
+    expect(jumpClear.hitObstacleIds).toEqual([]);
+
+    // 4. Sliding clears overhead canopy arch cleanly, while standing hits it
+    const archObs = [{ id: 103, kind: 'overhead' as const, x: 0, z: 0.1 }];
+    const slideClear = physics.step(1 / 60, 0, 0, true, archObs, []);
+    expect(slideClear.hitObstacleIds).toEqual([]);
+    const archObsStand = [{ id: 104, kind: 'overhead' as const, x: 0, z: 0.1 }];
+    const standHit = physics.step(1 / 60, 0, 0, false, archObsStand, []);
+    expect(standHit.hitObstacleIds).toEqual([104]);
+
+    // 5. Coin sensor collects strictly once per coin
+    const coins = [{ id: 201, x: 0, y: 0.96, z: 0.1, radius: 0.92 }];
+    const pick1 = physics.step(1 / 60, 0, 0, false, [], coins);
+    expect(pick1.collectedPickupIds).toEqual([201]);
+    const pick2 = physics.step(1 / 60, 0, 0, false, [], coins);
+    expect(pick2.collectedPickupIds).toEqual([]);
+
+    physics.dispose();
   });
 });

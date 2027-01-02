@@ -1,10 +1,10 @@
 export type WorldSlug =
-  | 'cyber-city'
-  | 'abyssal-factory'
-  | 'quantum-frontier'
-  | 'lava-core'
-  | 'frozen-nexus'
-  | 'omega-dimension';
+  | 'green-forest'
+  | 'river-crossing'
+  | 'mountain-trail'
+  | 'autumn-forest'
+  | 'tropical-paradise'
+  | 'sky-valley';
 
 export type LevelDifficulty =
   | 'beginner'
@@ -28,16 +28,21 @@ export type ObstacleKind =
   | 'overhead'
   | 'moving_gate'
   | 'gear'
-  | 'boulder';
+  | 'boulder'
+  | 'energy_barrier'
+  | 'crystal_cluster'
+  | 'bridge_gap';
 
 export type PowerUpKind = 'magnet' | 'shield' | 'boost' | 'double_coins';
 
 export type RobotAnimState =
   | 'idle'
   | 'run'
+  | 'sprint'
   | 'jump'
-  | 'slide'
+  | 'fall'
   | 'land'
+  | 'slide'
   | 'crash'
   | 'celebrate';
 
@@ -160,5 +165,6 @@ export interface RunEvaluationResult {
   bonusCoinsAwarded: number;
   newlyCompletedMissions: RunnerMission[];
   unlockedNextLevel?: RunnerLevel;
+  didUnlockNextLevel?: boolean;
   unlockedAchievement?: RunnerAchievement;
 }
